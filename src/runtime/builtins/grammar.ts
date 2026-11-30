@@ -1347,7 +1347,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
         }),
     },
     name: {
-        def: tag("name", regex(/[_\p{L}][_\p{L}\p{N}]*/u)),
+        def: tag("name", regex(/[_\p{XID_Start}][_\p{XID_Continue}]*/u)),
         run: makeFormFunc(function* (task, env, traceback, handlers, node) {
             const name = leafText(node);
             const { 0: value, 1: exists } = env.get(name);
