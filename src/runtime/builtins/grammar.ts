@@ -34,12 +34,11 @@ import {
     walkCombinator,
     yes,
 } from "@r47onfire/nebula";
-import { BNameError } from "../../errors";
+import { BNameError, NotImplementedError } from "../../errors";
 import type { Stringable } from "../../obj/protocol";
 import { objectValues } from "../../utils";
 import { callValue } from "../call";
 import { handleError } from "../trycatch";
-import type { FormFunc } from "../vm";
 import {
     decimalValue,
     hexEscape,
@@ -50,6 +49,7 @@ import {
     numberValue,
     stringValue,
 } from "./grammar_handlers";
+import { BackolonGrammarHooks } from "./hooks";
 
 // TODO: add rocket operator => - what precedence? what does it even do?
 // TODO: tweak strong blocks to allow do and begin blocks to be passed to a parameter to an implicit call
@@ -83,10 +83,7 @@ import {
  * on `assign_op` -- so `a += b` is not misread as a binary `+` followed by a
  * prefix `=` assignment -- and then cuts to commit the level.
  */
-export const backolonGrammar = defineGrammar<{
-    run?: FormFunc;
-    pure?: boolean;
-}>({
+export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
     blank: { def: ignored(rep(false, alt(regex(/\s*/), rule("comment")))) },
     blank_required: { def: nonempty(rule("blank")) },
     blank_sameline: { def: sameline(rule("blank_required")) },
@@ -165,9 +162,25 @@ export const backolonGrammar = defineGrammar<{
             kw("keyword", "let"),
             alt(rule("let_loop_block"), rule("let_block"), rule("simple_let")),
         ),
+        run: makeFormFunc(function* (task, env, traceback, handlers, node) {
+            return yield* task.eval(
+                node.children[0]!,
+                env,
+                traceback,
+                handlers,
+                [],
+            );
+        }),
     },
     // add a blank node before to prevent the single rule wrapped from being elided
-    simple_let: { def: seq(ignored(nothing()), rule("let_header")) },
+    simple_let: {
+        def: seq(ignored(nothing()), rule("let_header")),
+        run: makeFormFunc(function* (task, env, traceback, handlers, node) {
+            let name = node.children[0];
+            console.log(name);
+            throw NotImplementedError;
+        }),
+    },
     let_header: {
         def: bind(
             "guard",
@@ -1182,15 +1195,20 @@ export const backolonGrammar = defineGrammar<{
         run: hexEscape,
     },
     i_u_escape: {
-        def: seq(ignored(lit("u")), cut(), regex(/[0-9a-f]{4}/)),
+        def: seq(
+            ignored(regex(/u/i)),
+            regex(/[0-9a-f]/),
+            cut(),
+            regex(/[0-9a-f]{3}/),
+        ),
         pure: true,
         run: hexEscape,
     },
     i_U_escape: {
         def: seq(
-            ignored(lit("U")),
-            cut(),
+            ignored(regex(/u/i)),
             ignored(lit("{")),
+            cut(),
             regex(/[0-9a-f]+/),
             ignored(lit("}")),
         ),

@@ -62,8 +62,8 @@ export const makeFormFunc = (
  * The text a leaf form wraps: a name's identifier, a number's digits, a string
  * part's characters -- always the leaf's one text child.
  */
-export const leafText = (node: CSTNode<any>): string =>
-    node.children![0]!.text!;
+export const leafText = ({ children: { 0: a, 1: b } }: CSTNode<any>): string =>
+    a!.text! + (b?.text ?? "");
 
 const pureValueCache = new WeakMap<CSTNode<any>, any>();
 

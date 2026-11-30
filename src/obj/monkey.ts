@@ -567,7 +567,7 @@ BigInt.prototype.__eq__ = new Builtin(function* (
 
 // booleans are 0/1 in numeric contexts (bool is an int subclass), so
 // every numeric method delegates to Number's with the value converted
-Object.setPrototypeOf(Boolean.prototype, Number.prototype);
+Reflect.setPrototypeOf(Boolean.prototype, Number.prototype);
 
 String.prototype.__add__ = new Builtin(function* (
     this: string,

@@ -84,7 +84,7 @@ export class Env {
                 this,
                 traceback,
                 handlers,
-                new BTypeError("backolon.variable.unshadowable", name),
+                new BTypeError("backolon.variable.unshadowable", [name]),
             );
         this.addFast(name, value);
     }
@@ -152,7 +152,7 @@ export class Env {
                 this,
                 traceback,
                 handlers,
-                new BNameError("backolon.variable.nonexistent", name),
+                new BNameError("backolon.variable.nonexistent", [name]),
             );
         if (res.constants.has(name))
             return yield* handleError(
@@ -160,7 +160,7 @@ export class Env {
                 this,
                 traceback,
                 handlers,
-                new BTypeError("backolon.variable.readonly", name),
+                new BTypeError("backolon.variable.readonly", [name]),
             );
         res.bindings.set(name, value);
         const w = this.watchers.get(name);

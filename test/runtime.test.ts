@@ -184,7 +184,7 @@ describe("eval", () => {
     testTest(test, "interpolated strings process escapes", (vm) => {
         expectEval(vm, '"hello"', "hello", []);
         expectEval(vm, '"a\\nb"', "a\nb", []);
-        expectEval(vm, '"\\x41\\u0042\\U{43}"', "\x41\u0042\U{43}", []);
+        expectEval(vm, '"\\x41\\u0042\\u{43}"', "\x41\u0042\u{43}", []);
         expectEval(vm, '"\\a"', "\x07", []);
     });
 
@@ -528,7 +528,7 @@ describe("homoiconicity", () => {
         testTest(test, "simple eval in original environment", (vm) => {
             expectEval(vm, "let x = `(print 1); x()", undefined, ["1"]);
         });
-        testTest(test, "eval in constructed environment", (vm) => {
+        testTest(test, "eval in constructed environment using blocks", (vm) => {
             expectEval(
                 vm,
                 "let x = `(say 1); x [say: fn(x) print x, x end]",
