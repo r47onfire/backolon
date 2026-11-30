@@ -18,6 +18,7 @@ import {
     Mathable,
     Negateable,
     NotImplemented,
+    Sized,
     Stringable,
 } from "./protocol";
 
@@ -26,18 +27,21 @@ declare global {
     interface BigInt extends Mathable, Negateable, Absable, Comparable {}
     /** Bool is treated as an int subclass */
     interface Boolean extends Number {}
-    interface String extends Comparable {
+    interface String extends Comparable, Sized {
         __add__: Callable<typeof ONE_ARG_SIG, string | typeof NotImplemented>;
         __mul__: Callable<typeof ONE_ARG_SIG, string | typeof NotImplemented>;
         __rmul__: Callable<typeof ONE_ARG_SIG, string | typeof NotImplemented>;
     }
-    interface Array<T> {
+    interface Array<T> extends Sized {
         __add__: Callable<typeof ONE_ARG_SIG, T[] | typeof NotImplemented>;
         __mul__: Callable<typeof ONE_ARG_SIG, T[] | typeof NotImplemented>;
         __rmul__: Callable<typeof ONE_ARG_SIG, T[] | typeof NotImplemented>;
         __eq__: Callable<typeof ONE_ARG_SIG, boolean | typeof NotImplemented>;
         __ne__: Callable<typeof ONE_ARG_SIG, boolean | typeof NotImplemented>;
     }
+    interface Map<K, V> extends Sized {}
+    interface Set<T> extends Sized {}
+
     // object implements only the default identity __eq__/__ne__
     // and the default __str__
     interface Object extends Comparable, Stringable {
@@ -751,13 +755,17 @@ Array.prototype.__eq__ = new Builtin(function* (
     return true;
 }, ONE_ARG_SIG);
 
-Array.prototype.__bool__ =
-    String.prototype.__bool__ =
-    Map.prototype.__bool__ =
-    Set.prototype.__bool__ =
-        new Builtin(function* (this: any[]) {
-            return this.length > 0;
-        }, NO_ARGS_SIG);
+Array.prototype.__len__ = String.prototype.__len__ = new Builtin(function* (
+    this: unknown[] | string,
+) {
+    return this.length;
+}, NO_ARGS_SIG);
+
+Map.prototype.__len__ = Set.prototype.__len__ = new Builtin(function* (
+    this: Map<unknown, unknown> | Set<unknown>,
+) {
+    return this.size;
+}, NO_ARGS_SIG);
 
 /**
  * Non-enumerable so it doesn't leak into every single for-in loop everywhere
@@ -804,7 +812,20 @@ objectMethod(
 
 objectMethod(
     "__bool__",
-    new Builtin(function* (this: any) {
+    new Builtin(function* (this: any, task, env, traceback, handlers) {
+        const result: number | typeof NotImplemented = this.__len__
+            ? yield* callValue(
+                  task,
+                  env,
+                  traceback,
+                  handlers,
+                  this.__len__,
+                  this,
+                  [],
+                  true,
+              )
+            : NotImplemented;
+        if (result !== NotImplemented) return result > 0;
         return Boolean(this);
     }, ONE_ARG_SIG),
 );

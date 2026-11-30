@@ -398,7 +398,7 @@ describe("operators", () => {
         expectEvalError(
             vm,
             "'hello' + 1",
-            "backolon.operator.binary.wrong_type",
+            "backolon.operator.binary.incompatible_types",
         );
     });
     testTest(test, "sub", (vm) => {

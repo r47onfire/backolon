@@ -39,7 +39,7 @@ describe("Number", () => {
         expect(v("add", 5.5, 3n)).toBe(8.5);
         expect(v("add", 3n, 5)).toBe(8n);
         expect(() => v("add", 5, "a")).toThrow(
-            new BTypeError("backolon.operator.binary.wrong_type"),
+            new BTypeError("backolon.operator.binary.incompatible_types"),
         );
     });
 
@@ -58,7 +58,7 @@ describe("Number", () => {
         // a string on the right repeats: its reflected dunder handles it
         expect(v("mul", 4, "a")).toBe("aaaa");
         expect(() => v("mul", 4, {})).toThrow(
-            "backolon.operator.binary.wrong_type",
+            "backolon.operator.binary.incompatible_types",
         );
     });
 
@@ -85,7 +85,7 @@ describe("Number", () => {
         expect(v("lt", 5, true)).toBeFalse();
         expect(v("ge", 5, 5n)).toBeTrue();
         expect(() => v("lt", 5, "a")).toThrow(
-            new BTypeError("backolon.operator.binary.wrong_type"),
+            new BTypeError("backolon.operator.binary.incompatible_types"),
         );
     });
 
@@ -106,7 +106,7 @@ describe("BigInt", () => {
         expect(v("add", 5n, 3.5)).toBe(8.5);
         expect(v("add", 3, 5n)).toBe(8n);
         expect(() => v("add", 5n, "a")).toThrow(
-            new BTypeError("backolon.operator.binary.wrong_type"),
+            new BTypeError("backolon.operator.binary.incompatible_types"),
         );
     });
 
@@ -129,7 +129,7 @@ describe("BigInt", () => {
         expect(v("div", 10n, 5n)).toBe(2n);
         expect(() => v("div", 10n, 0n)).toThrow(BValueError);
         expect(() => v("div", 5n, "a")).toThrow(
-            new BTypeError("backolon.operator.binary.wrong_type"),
+            new BTypeError("backolon.operator.binary.incompatible_types"),
         );
     });
 
@@ -139,7 +139,7 @@ describe("BigInt", () => {
         expect(v("lt", 5n, 5.5)).toBeTrue();
         expect(v("gt", 10n, true)).toBeTrue();
         expect(() => v("lt", 5n, "a")).toThrow(
-            new BTypeError("backolon.operator.binary.wrong_type"),
+            new BTypeError("backolon.operator.binary.incompatible_types"),
         );
         expect(v("eq", 5n, 5)).toBeTrue();
         expect(v("eq", 5n, 5.5)).toBeFalse();
@@ -173,7 +173,7 @@ describe("String", () => {
     test("add concatenates strings only", () => {
         expect(v("add", "ab", "cd")).toBe("abcd");
         expect(() => v("add", "ab", 1)).toThrow(
-            new BTypeError("backolon.operator.binary.wrong_type"),
+            new BTypeError("backolon.operator.binary.incompatible_types"),
         );
     });
 
@@ -183,7 +183,7 @@ describe("String", () => {
         expect(v("mul", "ab", 2n)).toBe("abab");
         expect(v("mul", 3, "ab")).toBe("ababab");
         expect(() => v("mul", "ab", 1.5)).toThrow(
-            new BTypeError("backolon.operator.binary.wrong_type"),
+            new BTypeError("backolon.operator.binary.incompatible_types"),
         );
     });
 
@@ -191,7 +191,7 @@ describe("String", () => {
         expect(v("lt", "abc", "abd")).toBeTrue();
         expect(v("ge", "abc", "abc")).toBeTrue();
         expect(() => v("lt", "a", 1)).toThrow(
-            new BTypeError("backolon.operator.binary.wrong_type"),
+            new BTypeError("backolon.operator.binary.incompatible_types"),
         );
         expect(v("eq", "a", "a")).toBeTrue();
         expect(v("eq", "a", 1)).toBeFalse();
@@ -205,7 +205,7 @@ describe("Array", () => {
         expect(v("add", a, [3])).toEqual([1, 2, 3]);
         expect(a).toEqual([1, 2]);
         expect(() => v("add", a, 5)).toThrow(
-            new BTypeError("backolon.operator.binary.wrong_type"),
+            new BTypeError("backolon.operator.binary.incompatible_types"),
         );
     });
 
@@ -215,7 +215,7 @@ describe("Array", () => {
         expect(v("mul", [1], -3)).toEqual([]);
         expect(v("mul", 2, [1])).toEqual([1, 1]);
         expect(() => v("mul", [1], "a")).toThrow(
-            new BTypeError("backolon.operator.binary.wrong_type"),
+            new BTypeError("backolon.operator.binary.incompatible_types"),
         );
     });
 

@@ -1,4 +1,5 @@
-import { issubclass, LinkedList } from "@r47onfire/game-math";
+import { LinkedList } from "@r47onfire/game-math";
+import { BTypeError } from "../errors";
 import { StackTreeNode } from "../errors/compress";
 import { callValue, type Env, type Task, type TaskGen } from "../runtime";
 import { TryCatchHandler } from "../runtime/trycatch";
@@ -8,7 +9,8 @@ import {
     ONE_ARG_SIG,
     Signature,
 } from "./builtin_function";
-import { BTypeError } from "../errors";
+
+export const NotImplemented = Symbol("NotImplemented");
 
 /** A class of wrappers, as threaded through the evaluation context. */
 export type WrapperClass = abstract new (...args: any[]) => Wrapper;
@@ -84,6 +86,10 @@ export interface Absable {
     __abs__: Callable<typeof NO_ARGS_SIG, any>;
 }
 
+export interface Sized {
+    __len__: Callable<typeof NO_ARGS_SIG, number | typeof NotImplemented>;
+}
+
 /** A value that can turn itself into a string, e.g. for interpolation. */
 export interface Stringable {
     __str__: Callable<typeof NO_ARGS_SIG, string>;
@@ -105,8 +111,6 @@ export interface Comparable {
     __eq__?: Callable<typeof ONE_ARG_SIG, boolean | typeof NotImplemented>;
     __ne__?: Callable<typeof ONE_ARG_SIG, boolean | typeof NotImplemented>;
 }
-
-export const NotImplemented = Symbol("NotImplemented");
 
 export function* bool(
     task: Task,
@@ -173,7 +177,7 @@ export function* runBinaryMethod(
           )
         : NotImplemented;
     if (result !== NotImplemented) return result;
-    throw new BTypeError("backolon.operator.binary.wrong_type", [
+    throw new BTypeError("backolon.operator.binary.incompatible_types", [
         op,
         left,
         right,

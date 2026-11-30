@@ -6,7 +6,7 @@ export type BackolonErrorArgs = {
     "backolon.variable.nonexistent": [name: string];
     "backolon.variable.readonly": [name: string];
     "backolon.variable.unshadowable": [name: string];
-    "backolon.operator.binary.wrong_type": [op: string, left: any, right: any];
+    "backolon.operator.binary.incompatible_types": [op: string, left: any, right: any];
     "backolon.operator.divide_by_zero": [left: any, right: any];
     "backolon.operator.unary.wrong_type": [op: string, obj: any];
     "backolon.operator.compare.wrong_type": [op: string, left: any, right: any];
@@ -39,11 +39,11 @@ export const english: Record<BackolonErrorMessageKey, string> = {
     "backolon.variable.nonexistent": "variable {0} not found",
     "backolon.variable.readonly": "{0} is a constant",
     "backolon.variable.unshadowable": "{0} is special and cannot be shadowed",
-    "backolon.operator.binary.wrong_type":
+    "backolon.operator.binary.incompatible_types":
         "unsupported operation {0} for {1|type} and {2|type}",
     "backolon.operator.divide_by_zero": "attempted division by zero",
     "backolon.operator.unary.wrong_type":
-        "unsupported operaton {0} on {1|type}",
+        "unsupported operation {0} on {1|type}",
     "backolon.operator.compare.wrong_type":
         "cannot compare {1|type} and {2|type}",
     "backolon.operator.compare.unorderable":
@@ -52,7 +52,7 @@ export const english: Record<BackolonErrorMessageKey, string> = {
     "backolon.call.not_callable": "{0|type} is not callable",
     "backolon.call.duplicate_argument": "duplicate keyword argument {0}",
     "backolon.call.lazy_computed":
-        "cannot unpack iterable into lazy argument {0}",
+        "cannot unpack iterable into lazy parameter {0}",
     "backolon.call.missing_argument": "missing value for required argument {0}",
     "backolon.call.too_many_arguments": "too many arguments",
     "backolon.call.unknown_keyword": "unknown keyword argument {0}",
@@ -65,12 +65,12 @@ export const english: Record<BackolonErrorMessageKey, string> = {
     "backolon.block.not_a_mapping": "block requires a mapping argument",
     "backolon.eval.unknown_cst_type": "unknown CST node type {0}",
     "backolon.eval.cst_type_not_runnable": "CST type {0} has no implementation",
-    "backolon.eval.not_a_cst_node": "cannot run {0} as a CST node",
+    "backolon.eval.not_a_cst_node": "cannot run {0|type} as a CST node",
     "backolon.eval.async":
         "attempted an asynchronous operation in a synchronous context",
     "backolon.string.unknown_escape": "unknown escape {0}",
     "backolon.import.main_cycle": "main module imported itself",
-    "backolon.import.circular": "circular import from {}", // TODO: how to format a list?
+    "backolon.import.circular": "circular import from {0|map{.href}|join{ <- }}",
     "backolon.import.unresolvable": "could not resolve {0.href}",
     "backolon.import.not_found": "module {0.href} not found",
 };
