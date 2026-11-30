@@ -1,6 +1,6 @@
 import { isArray } from "lib0/array";
 import { abs, max } from "lib0/math";
-import { BTypeError, BValueError, DivideByZeroError } from "../errors/classes";
+import { BValueError, DivideByZeroError } from "../errors/classes";
 import { callValue } from "../runtime/call";
 import { handleError } from "../runtime/trycatch";
 import {
@@ -15,17 +15,15 @@ import {
     CallableObject,
     Comparable,
     ComparisonOp,
+    Mathable,
     Negateable,
     NotImplemented,
-    ReflectedMathable,
     Stringable,
 } from "./protocol";
 
 declare global {
-    interface Number
-        extends ReflectedMathable, Negateable, Absable, Comparable {}
-    interface BigInt
-        extends ReflectedMathable, Negateable, Absable, Comparable {}
+    interface Number extends Mathable, Negateable, Absable, Comparable {}
+    interface BigInt extends Mathable, Negateable, Absable, Comparable {}
     /** Bool is treated as an int subclass */
     interface Boolean extends Number {}
     interface String extends Comparable {
@@ -34,15 +32,17 @@ declare global {
         __rmul__: Callable<typeof ONE_ARG_SIG, string | typeof NotImplemented>;
     }
     interface Array<T> {
-        __add__: Callable<typeof ONE_ARG_SIG, any[] | typeof NotImplemented>;
-        __mul__: Callable<typeof ONE_ARG_SIG, any[] | typeof NotImplemented>;
-        __rmul__: Callable<typeof ONE_ARG_SIG, any[] | typeof NotImplemented>;
+        __add__: Callable<typeof ONE_ARG_SIG, T[] | typeof NotImplemented>;
+        __mul__: Callable<typeof ONE_ARG_SIG, T[] | typeof NotImplemented>;
+        __rmul__: Callable<typeof ONE_ARG_SIG, T[] | typeof NotImplemented>;
         __eq__: Callable<typeof ONE_ARG_SIG, boolean | typeof NotImplemented>;
         __ne__: Callable<typeof ONE_ARG_SIG, boolean | typeof NotImplemented>;
     }
     // object implements only the default identity __eq__/__ne__
     // and the default __str__
-    interface Object extends Comparable, Stringable {}
+    interface Object extends Comparable, Stringable {
+        __bool__: Callable<typeof NO_ARGS_SIG, boolean>;
+    }
 
     interface Function extends CallableObject<typeof ARGUMENTS_SIG, unknown> {}
 }
@@ -751,16 +751,25 @@ Array.prototype.__eq__ = new Builtin(function* (
     return true;
 }, ONE_ARG_SIG);
 
+Array.prototype.__bool__ =
+    String.prototype.__bool__ =
+    Map.prototype.__bool__ =
+    Set.prototype.__bool__ =
+        new Builtin(function* (this: any[]) {
+            return this.length > 0;
+        }, NO_ARGS_SIG);
+
+/**
+ * Non-enumerable so it doesn't leak into every single for-in loop everywhere
+ * and break everything
+ */
 const objectMethod = (method: string, f: Builtin<any>) =>
     Reflect.defineProperty(Object.prototype, method, {
         value: f,
         writable: true,
         configurable: true,
+        enumerable: false,
     });
-// the default equality every value inherits: identity. these two are
-// non-enumerable (unlike the assignments above) because an enumerable
-// property on Object.prototype would leak into every for-in loop in the
-// host
 objectMethod(
     "__eq__",
     new Builtin(function* (
@@ -771,7 +780,7 @@ objectMethod(
         handlers,
         other,
     ) {
-        return this === other ? true : NotImplemented;
+        return this === other || NotImplemented;
     }, ONE_ARG_SIG),
 );
 
@@ -790,6 +799,13 @@ objectMethod(
             true,
         );
         return result === NotImplemented ? result : !result;
+    }, ONE_ARG_SIG),
+);
+
+objectMethod(
+    "__bool__",
+    new Builtin(function* (this: any) {
+        return Boolean(this);
     }, ONE_ARG_SIG),
 );
 

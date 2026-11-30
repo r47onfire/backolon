@@ -70,15 +70,12 @@ export const isWrapper = (x: unknown): x is Wrapper =>
     (typeof x === "object" || typeof x === "function") &&
     "__unwrap__" in x;
 
-// The operator protocols below: a dunder is a Builtin, called through
-// callValue like any other Callable.
-export interface Mathable {
+export interface NoncommutativeMathable {
     __add__: Callable<typeof ONE_ARG_SIG, any>;
     __sub__: Callable<typeof ONE_ARG_SIG, any>;
     __mul__: Callable<typeof ONE_ARG_SIG, any>;
     __div__: Callable<typeof ONE_ARG_SIG, any>;
     __matmul__?: Callable<typeof ONE_ARG_SIG, any>;
-    __rmatmul__?: Callable<typeof ONE_ARG_SIG, any>;
 }
 export interface Negateable {
     __neg__: Callable<typeof NO_ARGS_SIG, any>;
@@ -92,11 +89,12 @@ export interface Stringable {
     __str__: Callable<typeof NO_ARGS_SIG, string>;
 }
 
-export interface ReflectedMathable extends Mathable {
+export interface Mathable extends NoncommutativeMathable {
     __radd__: Callable<typeof ONE_ARG_SIG, any>;
     __rsub__: Callable<typeof ONE_ARG_SIG, any>;
     __rmul__: Callable<typeof ONE_ARG_SIG, any>;
     __rdiv__: Callable<typeof ONE_ARG_SIG, any>;
+    __rmatmul__?: Callable<typeof ONE_ARG_SIG, any>;
 }
 
 export interface Comparable {
@@ -109,6 +107,28 @@ export interface Comparable {
 }
 
 export const NotImplemented = Symbol("NotImplemented");
+
+export function* bool(
+    task: Task,
+    env: Env,
+    traceback: LinkedList<StackTreeNode>,
+    handlers: LinkedList<TryCatchHandler>,
+    value: any,
+): TaskGen<boolean> {
+    while (typeof value !== "boolean") {
+        value = yield* callValue(
+            task,
+            env,
+            traceback,
+            handlers,
+            value.__bool__,
+            value,
+            [],
+            true,
+        );
+    }
+    return value;
+}
 
 /**
  * Runs a binary method handler on the two left and right objects, by first
