@@ -1,12 +1,13 @@
 import { LinkedList } from "@r47onfire/game-math";
-import { CSTNode, cut, ignored, lit, regex, seq } from "@r47onfire/nebula";
+import { CSTNode } from "@r47onfire/nebula";
 import { abs } from "lib0/math";
 import { BSyntaxError, BTypeError } from "../../errors/classes";
 import { StackTreeNode } from "../../errors/compress";
 import { Builtin, Signature } from "../../obj/builtin_function";
 import { Env } from "../env";
 import { handleError, TryCatchHandler } from "../trycatch";
-import type { FormFunc, Task, TaskGen } from "../vm";
+import type { Task, TaskGen } from "../vm";
+import { BackolonGrammarHooks } from "./hooks";
 
 /**
  * The signature every run handler is called with: one argument, the form being
@@ -32,7 +33,7 @@ export const makeFormFunc = (
         handlers: LinkedList<TryCatchHandler>,
         node: CSTNode<any>,
     ) => TaskGen<any>,
-): FormFunc =>
+): BackolonGrammarHooks["run"] =>
     new Builtin<Signature<["node"], never, [], never>, any>(function* (
         task,
         env,

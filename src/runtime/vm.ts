@@ -6,8 +6,7 @@ import {
 import { CSTNode, Memo } from "@r47onfire/nebula";
 import { BaseBackolonError, BTypeError, RuntimeError } from "../errors";
 import { StackEntryKind, type StackTreeNode, tbAdd } from "../errors/compress";
-import type { Signature } from "../obj/builtin_function";
-import { type Callable, isWrapper, type WrapperClass } from "../obj/protocol";
+import { isWrapper, type WrapperClass } from "../obj/protocol";
 import { BackolonAuditEvents } from "./audit";
 import { backolonGrammar } from "./builtins/grammar";
 import { callValue } from "./call";
@@ -17,15 +16,6 @@ import { loadModuleText } from "./modules/loader";
 import { Module } from "./modules/module";
 import { TaskEvents } from "./taskEvents";
 import { handleError, TryCatchHandler } from "./trycatch";
-
-/**
- * The standardized call shape for grammar entries: a form handler is a Callable
- * whose one argument is the form being evaluated. The environment and the rest
- * of the context reach it the same way they reach every callable -- as the
- * shared context parameters of the call itself (see {@link BuiltinFunc} in
- * obj/protocol).
- */
-export type FormFunc = Callable<Signature<["node"]>, any>;
 
 export type TaskGen<T> = Generator<PromiseLike<any>, T, any>;
 
