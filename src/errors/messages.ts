@@ -6,7 +6,13 @@ export type BackolonErrorArgs = {
     "backolon.variable.nonexistent": [name: string];
     "backolon.variable.readonly": [name: string];
     "backolon.variable.unshadowable": [name: string];
-    "backolon.operator.binary.incompatible_types": [op: string, left: any, right: any];
+    "backolon.variable.invalid_assignment": [target: any];
+    "backolon.variable.destructure_mismatch": [value: any];
+    "backolon.operator.binary.incompatible_types": [
+        op: string,
+        left: any,
+        right: any,
+    ];
     "backolon.operator.divide_by_zero": [left: any, right: any];
     "backolon.operator.unary.wrong_type": [op: string, obj: any];
     "backolon.operator.compare.wrong_type": [op: string, left: any, right: any];
@@ -39,6 +45,8 @@ export const english: Record<BackolonErrorMessageKey, string> = {
     "backolon.variable.nonexistent": "variable {0} not found",
     "backolon.variable.readonly": "{0} is a constant",
     "backolon.variable.unshadowable": "{0} is special and cannot be shadowed",
+    "backolon.variable.invalid_assignment": "cannot assign to {0|type}",
+    "backolon.variable.destructure_mismatch": "cannot destructure {0|type}",
     "backolon.operator.binary.incompatible_types":
         "unsupported operation {0} for {1|type} and {2|type}",
     "backolon.operator.divide_by_zero": "attempted division by zero",
@@ -70,7 +78,8 @@ export const english: Record<BackolonErrorMessageKey, string> = {
         "attempted an asynchronous operation in a synchronous context",
     "backolon.string.unknown_escape": "unknown escape {0}",
     "backolon.import.main_cycle": "main module imported itself",
-    "backolon.import.circular": "circular import from {0|map{.href}|join{ <- }}",
+    "backolon.import.circular":
+        "circular import from {0|map{.href}|join{ <- }}",
     "backolon.import.unresolvable": "could not resolve {0.href}",
     "backolon.import.not_found": "module {0.href} not found",
 };

@@ -1,8 +1,9 @@
 import { LinkedList } from "@r47onfire/game-math";
-import { BTypeError } from "../errors";
+import type { CSTNode } from "@r47onfire/nebula";
+import { BNameError, BTypeError } from "../errors";
 import { StackTreeNode } from "../errors/compress";
 import { callValue, type Env, type Task, type TaskGen } from "../runtime";
-import { TryCatchHandler } from "../runtime/trycatch";
+import { handleError, TryCatchHandler } from "../runtime/trycatch";
 import {
     Builtin,
     NO_ARGS_SIG,
@@ -287,4 +288,250 @@ export function* compare(
         left,
         right,
     ]);
+}
+
+/**
+ * The signature of a reference's `__set__` (one lazy parameter which gets the
+ * right-hand side {@link CSTNode})
+ */
+export const SET_SIG: Signature<["value"], never, [], never> = {
+    byName: { value: { kind: "lazy" } },
+    head: ["value"],
+    tail: [],
+};
+
+/**
+ * A reference to an assignable slot, with hooks to read and write it.
+ *
+ * Assignment has no grammar hook. Instead, forms that produce locations (a
+ * name, an indexing) evaluate to a Ref, and {@link Task.eval}'s unwrap loop
+ * reads it for any caller that did not whitelist wrappers -- so a Ref only
+ * survives into the hands of the assignment machinery, which is the one caller
+ * that whitelists {@link Wrapper} for its target.
+ *
+ * Per-location assignment semantics live in Ref subclasses. A subclass that
+ * only stores values overrides {@link setValue}; a subclass that wants control
+ * over the right-hand side's evaluation overrides {@link assign} as well.
+ */
+export abstract class Ref extends Wrapper {
+    /**
+     * Assign the right-hand side form to this location, as a Callable in its
+     * own right: a Builtin around the subclass's assign, so it keeps its
+     * behavior when extracted and passed to callValue on its own. A subclass
+     * may replace it with another Callable after super().
+     */
+    readonly __set__ = new Builtin(
+        (
+            task: Task,
+            env: Env,
+            traceback: LinkedList<StackTreeNode>,
+            handlers: LinkedList<TryCatchHandler>,
+            form: unknown,
+        ) => this.assign(task, env, traceback, handlers, form as CSTNode<any>),
+        SET_SIG,
+    );
+    /**
+     * The default assignment: evaluate the form, store the value, and return it
+     * (assignment is an expression). Overriding this -- not {@link Ref.setValue}
+     * -- is how a location defers or skips the right-hand side's evaluation.
+     */
+    *assign(
+        task: Task,
+        env: Env,
+        traceback: LinkedList<StackTreeNode>,
+        handlers: LinkedList<TryCatchHandler>,
+        form: CSTNode<any>,
+    ): TaskGen<any> {
+        const value = yield* task.eval(form, env, traceback, handlers, []);
+        yield* this.setValue(task, env, traceback, handlers, value);
+        return value;
+    }
+    /** Store an already-computed value in this location. */
+    abstract setValue(
+        task: Task,
+        env: Env,
+        traceback: LinkedList<StackTreeNode>,
+        handlers: LinkedList<TryCatchHandler>,
+        value: any,
+    ): TaskGen<void>;
+}
+
+/** A reference to a variable: reads and writes go through the Env. */
+export class NameRef extends Ref {
+    constructor(
+        /**
+         * The environment the name was looked up in (Env finds the scope that
+         * defines it).
+         */
+        readonly env: Env,
+        readonly name: string,
+    ) {
+        super();
+    }
+    protected *unwrap(
+        task: Task,
+        env: Env,
+        traceback: LinkedList<StackTreeNode>,
+        handlers: LinkedList<TryCatchHandler>,
+    ): TaskGen<any> {
+        const { 0: value, 1: exists } = this.env.get(this.name);
+        if (!exists) {
+            return yield* handleError(
+                task,
+                env,
+                traceback,
+                handlers,
+                new BNameError("backolon.variable.nonexistent", [this.name]),
+            );
+        }
+        return value;
+    }
+    *setValue(
+        task: Task,
+        env: Env,
+        traceback: LinkedList<StackTreeNode>,
+        handlers: LinkedList<TryCatchHandler>,
+        value: any,
+    ): TaskGen<void> {
+        yield* this.env.set(this.name, value, task, traceback, handlers);
+    }
+}
+
+/**
+ * A reference to `container[key]`: the container and key are evaluated once,
+ * when the ref is built.
+ */
+export class IndexRef extends Ref {
+    constructor(
+        readonly container: any,
+        readonly key: any,
+    ) {
+        super();
+    }
+    protected *unwrap(): TaskGen<any> {
+        return this.container[this.key];
+    }
+    *setValue(
+        task: Task,
+        env: Env,
+        traceback: LinkedList<StackTreeNode>,
+        handlers: LinkedList<TryCatchHandler>,
+        value: any,
+    ): TaskGen<void> {
+        this.container[this.key] = value;
+    }
+}
+
+/** Read a wrapper's current value: call its `__unwrap__`. */
+export function* readRef(
+    task: Task,
+    env: Env,
+    traceback: LinkedList<StackTreeNode>,
+    handlers: LinkedList<TryCatchHandler>,
+    wrapper: Wrapper,
+): TaskGen<any> {
+    return yield* callValue(
+        task,
+        env,
+        traceback,
+        handlers,
+        wrapper.__unwrap__,
+        wrapper,
+        [],
+        true,
+    );
+}
+
+/**
+ * Evaluate a target form and return the reference it denotes: the form is
+ * evaluated whitelisting every wrapper, and the result must be writable -- a
+ * {@link Ref}, or any wrapper carrying a `__set__`. Anything else is not an
+ * assignment target.
+ */
+export function* resolveTarget(
+    task: Task,
+    env: Env,
+    traceback: LinkedList<StackTreeNode>,
+    handlers: LinkedList<TryCatchHandler>,
+    targetNode: CSTNode<any>,
+): TaskGen<Wrapper> {
+    let resolved = yield* task.eval(targetNode, env, traceback, handlers, [
+        Wrapper,
+    ]);
+    for (;;) {
+        if (isWrapper(resolved) && (resolved as any).__set__ !== undefined)
+            return resolved;
+        resolved = yield* handleError(
+            task,
+            env,
+            traceback,
+            handlers,
+            new BTypeError("backolon.variable.invalid_assignment", [resolved]),
+        );
+    }
+}
+
+/**
+ * Assign the right-hand side form to a target form: resolve the target, then
+ * call its `__set__`.
+ *
+ * @returns The assigned value.
+ */
+export function* assignTarget(
+    task: Task,
+    env: Env,
+    traceback: LinkedList<StackTreeNode>,
+    handlers: LinkedList<TryCatchHandler>,
+    targetNode: CSTNode<any>,
+    valueNode: CSTNode<any>,
+): TaskGen<any> {
+    const target = yield* resolveTarget(
+        task,
+        env,
+        traceback,
+        handlers,
+        targetNode,
+    );
+    return yield* callValue(
+        task,
+        env,
+        traceback,
+        handlers,
+        (target as any).__set__,
+        target,
+        [valueNode],
+        false,
+    );
+}
+
+/**
+ * Write an already-computed value into a resolved target, as compound
+ * assignment and destructuring do: there is no form left to be lazy with, so a
+ * host Ref is written through {@link Ref.setValue} directly, and a
+ * script-defined `__set__` is called with the value (which requires its
+ * parameter to be a normal one -- a lazy `__set__` raises
+ * `backolon.call.lazy_computed`, by the usual computed-call rule).
+ */
+export function* setTargetValue(
+    task: Task,
+    env: Env,
+    traceback: LinkedList<StackTreeNode>,
+    handlers: LinkedList<TryCatchHandler>,
+    target: Wrapper,
+    value: any,
+): TaskGen<void> {
+    if (target instanceof Ref) {
+        yield* target.setValue(task, env, traceback, handlers, value);
+        return;
+    }
+    yield* callValue(
+        task,
+        env,
+        traceback,
+        handlers,
+        (target as any).__set__,
+        target,
+        [value],
+        true,
+    );
 }

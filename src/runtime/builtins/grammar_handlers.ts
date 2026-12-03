@@ -1,12 +1,25 @@
 import { LinkedList } from "@r47onfire/game-math";
 import { CSTNode } from "@r47onfire/nebula";
+import { isArray } from "lib0/array";
 import { abs } from "lib0/math";
 import { BSyntaxError, BTypeError } from "../../errors/classes";
 import { StackTreeNode } from "../../errors/compress";
 import { Builtin, Signature } from "../../obj/builtin_function";
+import {
+    bool,
+    IndexRef,
+    NameRef,
+    NotImplemented,
+    readRef,
+    resolveTarget,
+    runBinaryMethod,
+    setTargetValue,
+} from "../../obj/protocol";
+import { callValue } from "../call";
 import { Env } from "../env";
 import { handleError, TryCatchHandler } from "../trycatch";
 import type { Task, TaskGen } from "../vm";
+import { assignForm, destructure } from "./destructure";
 import { BackolonGrammarHooks } from "./hooks";
 
 /**
@@ -189,3 +202,406 @@ export const knownEscape = makeFormFunc(
         return decoded;
     },
 );
+
+type FormImpl = Parameters<typeof makeFormFunc>[0];
+type DestructureImpl = (
+    task: Task,
+    env: Env,
+    traceback: LinkedList<StackTreeNode>,
+    handlers: LinkedList<TryCatchHandler>,
+    node: CSTNode<any>,
+    value: any,
+    create: boolean,
+) => TaskGen<any>;
+
+/**
+ * The signature every destructure handler is called with: the target form, the
+ * value being distributed into it, and whether name leaves declare (a
+ * declaration) or are written through (an assignment).
+ */
+const DESTRUCTURE_SIG: Signature<
+    ["node", "value", "create"],
+    never,
+    [],
+    never
+> = {
+    byName: {
+        node: { kind: "normal" },
+        value: { kind: "normal" },
+        create: { kind: "normal" },
+    },
+    head: ["node", "value", "create"],
+    tail: [],
+};
+
+/**
+ * Build a destructure handler from its implementation, the way
+ * {@link makeFormFunc} builds a run handler.
+ */
+export const makeDestructureFunc = (
+    impl: DestructureImpl,
+): BackolonGrammarHooks["destructure"] =>
+    new Builtin<Signature<["node", "value", "create"], never, [], never>, any>(
+        function* (task, env, traceback, handlers, node, value, create) {
+            while (!(node instanceof CSTNode)) {
+                node = yield* handleError(
+                    task,
+                    env,
+                    traceback,
+                    handlers,
+                    new BTypeError("backolon.eval.not_a_cst_node"),
+                );
+            }
+            return yield* impl(
+                task,
+                env,
+                traceback,
+                handlers,
+                node as CSTNode<any>,
+                value,
+                create as boolean,
+            );
+        },
+        DESTRUCTURE_SIG,
+    );
+
+/**
+ * A name evaluates to a reference to the variable. Evaluation reads the
+ * reference for any caller that did not whitelist wrappers, so the read --
+ * including the error for a name that does not exist -- happens in the
+ * reference's unwrap, not here.
+ */
+export const nameValue: FormImpl = function* (
+    task,
+    env,
+    traceback,
+    handlers,
+    node,
+) {
+    return new NameRef(env, leafText(node));
+};
+
+/** Destructuring into a name: declare it, or write through its reference. */
+export const nameDestructure: DestructureImpl = function* (
+    task,
+    env,
+    traceback,
+    handlers,
+    node,
+    value,
+    create,
+) {
+    const name = leafText(node);
+    if (create) {
+        yield* env.add(name, value, task, traceback, handlers);
+    } else {
+        yield* setTargetValue(
+            task,
+            env,
+            traceback,
+            handlers,
+            new NameRef(env, name),
+            value,
+        );
+    }
+};
+
+/**
+ * An indexing evaluates to a reference to the member: the base is evaluated,
+ * then each (operator, member) link builds an IndexRef over the previous link's
+ * value. Only the last link stays a reference; the evaluation of the whole form
+ * reads it, as with a name.
+ */
+export const indexingValue: FormImpl = function* (
+    task,
+    env,
+    traceback,
+    handlers,
+    node,
+) {
+    const children = node.children!;
+    let current = yield* task.eval(children[0]!, env, traceback, handlers, []);
+    for (let i = 1; i + 1 < children.length; i += 2) {
+        const op = children[i]!;
+        const member = children[i + 1]!;
+        if (
+            op.type === "null_dot" &&
+            (current === null || current === undefined)
+        )
+            return current;
+        const key =
+            member.type === "name"
+                ? leafText(member)
+                : yield* task.eval(member, env, traceback, handlers, []);
+        const ref = new IndexRef(current, key);
+        current =
+            i + 2 < children.length
+                ? yield* readRef(task, env, traceback, handlers, ref)
+                : ref;
+    }
+    return current;
+};
+
+/**
+ * A call: evaluate the callee, then call it with the argument forms, which the
+ * call machinery binds against its signature. If the callee returns a reference
+ * it is returned as-is; the caller of the whole form decides whether it is read
+ * (the usual case) or assigned through.
+ */
+export const callImpl: FormImpl = function* (
+    task,
+    env,
+    traceback,
+    handlers,
+    node,
+) {
+    const { 0: calleeNode, 1: argsNode } = node.children!;
+    const callee = yield* task.eval(calleeNode!, env, traceback, handlers, []);
+    return yield* callValue(
+        task,
+        env,
+        traceback,
+        handlers,
+        callee,
+        undefined,
+        argsNode!.children!.slice(),
+        false,
+    );
+};
+
+/**
+ * A collection literal: an object if it has keyword items, an array otherwise.
+ * (A collection with keyword items is a map; positional items among them are
+ * not yet meaningful and are skipped.)
+ */
+export const collectionValue: FormImpl = function* (
+    task,
+    env,
+    traceback,
+    handlers,
+    node,
+) {
+    const children = node.children!;
+    if (children.some((item) => item.type === "kw")) {
+        const obj: Record<string, any> = {};
+        for (const item of children) {
+            if (item.type !== "kw") continue;
+            const { 0: keyNode, 1: valueNode } = item.children!;
+            obj[leafText(keyNode!)] = yield* task.eval(
+                valueNode!,
+                env,
+                traceback,
+                handlers,
+                [],
+            );
+        }
+        return obj;
+    }
+    const arr: any[] = [];
+    for (const item of children)
+        arr.push(yield* task.eval(item, env, traceback, handlers, []));
+    return arr;
+};
+
+/**
+ * Destructuring into a collection pattern: the value's parts go to the
+ * corresponding subpatterns -- by position for a list pattern, by key for a map
+ * pattern.
+ */
+export const collectionDestructure: DestructureImpl = function* (
+    task,
+    env,
+    traceback,
+    handlers,
+    node,
+    value,
+    create,
+) {
+    const children = node.children!;
+    const mismatch = () =>
+        handleError(
+            task,
+            env,
+            traceback,
+            handlers,
+            new BTypeError("backolon.variable.destructure_mismatch", [value]),
+        );
+    if (children.some((item) => item.type === "kw")) {
+        if (value === null || typeof value !== "object")
+            return yield* mismatch();
+        for (const item of children) {
+            if (item.type !== "kw") continue;
+            const { 0: keyNode, 1: subpattern } = item.children!;
+            yield* destructure(
+                task,
+                env,
+                traceback,
+                handlers,
+                subpattern!,
+                value[leafText(keyNode!)],
+                create,
+            );
+        }
+        return;
+    }
+    if (!isArray(value)) return yield* mismatch();
+    for (let i = 0; i < children.length; i++) {
+        yield* destructure(
+            task,
+            env,
+            traceback,
+            handlers,
+            children[i]!,
+            value[i],
+            create,
+        );
+    }
+};
+
+/**
+ * An assignment operator's implementation. `op` is "=" for a plain assignment,
+ * "&&" or "||" for a short-circuiting one, or a binary operator's name ("add",
+ * "mul", ...) for a compound one.
+ */
+const assignmentImpl = (op: string): FormImpl =>
+    function* (task, env, traceback, handlers, node) {
+        const { 0: targetNode, 1: valueNode } = node.children!;
+        if (op === "=")
+            return yield* assignForm(
+                task,
+                env,
+                traceback,
+                handlers,
+                targetNode!,
+                valueNode!,
+            );
+        // Every other assignment resolves the target once, reads it,
+        // combines, and writes the result back through the same reference:
+        // the target's parts are evaluated exactly once.
+        const target = yield* resolveTarget(
+            task,
+            env,
+            traceback,
+            handlers,
+            targetNode!,
+        );
+        const current = yield* readRef(task, env, traceback, handlers, target);
+        if (op === "&&" || op === "||") {
+            const truthy = yield* bool(task, env, traceback, handlers, current);
+            if ((op === "&&") !== truthy) return current;
+            const value = yield* task.eval(
+                valueNode!,
+                env,
+                traceback,
+                handlers,
+                [],
+            );
+            yield* setTargetValue(
+                task,
+                env,
+                traceback,
+                handlers,
+                target,
+                value,
+            );
+            return value;
+        }
+        const rhs = yield* task.eval(valueNode!, env, traceback, handlers, []);
+        let result: any = NotImplemented;
+        let usedInplaceMethod = false;
+        const iMethod = current?.[`__i${op}__`];
+        if (iMethod !== undefined) {
+            result = yield* callValue(
+                task,
+                env,
+                traceback,
+                handlers,
+                iMethod,
+                current,
+                [rhs],
+                true,
+            );
+            usedInplaceMethod = true;
+        }
+        if (result === NotImplemented)
+            result = yield* runBinaryMethod(
+                task,
+                env,
+                traceback,
+                handlers,
+                op,
+                current,
+                rhs,
+            );
+        if (!usedInplaceMethod)
+            yield* setTargetValue(
+                task,
+                env,
+                traceback,
+                handlers,
+                target,
+                result,
+            );
+        return result;
+    };
+
+/** A ready run handler for an assignment operator node. */
+export const assignmentRun = (op: string): BackolonGrammarHooks["run"] =>
+    makeFormFunc(assignmentImpl(op));
+
+/** `value -> target`: an assignment with the value on the left. */
+export const assignRevImpl: FormImpl = function* (
+    task,
+    env,
+    traceback,
+    handlers,
+    node,
+) {
+    const { 0: valueNode, 1: targetNode } = node.children!;
+    return yield* assignForm(
+        task,
+        env,
+        traceback,
+        handlers,
+        targetNode!,
+        valueNode!,
+    );
+};
+
+/**
+ * A simple `let`: each binding's value is destructured into its pattern,
+ * declaring the pattern's names. A bare binding initializes to null.
+ */
+export const simpleLetImpl: FormImpl = function* (
+    task,
+    env,
+    traceback,
+    handlers,
+    node,
+) {
+    const bindings = node.children![0]!;
+    for (const binding of bindings.children!) {
+        if (binding.type === "name") {
+            yield* env.add(leafText(binding), null, task, traceback, handlers);
+        } else {
+            const { 0: pattern, 1: valueNode } = binding.children!;
+            const value = yield* task.eval(
+                valueNode!,
+                env,
+                traceback,
+                handlers,
+                [],
+            );
+            yield* destructure(
+                task,
+                env,
+                traceback,
+                handlers,
+                pattern!,
+                value,
+                true,
+            );
+        }
+    }
+    return null;
+};

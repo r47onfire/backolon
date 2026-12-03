@@ -9,9 +9,16 @@ import {
     Importer,
     IndexResolver,
     Module,
+    type TaskGen,
 } from "../src";
-import { ARGUMENTS_SIG, Builtin } from "../src/obj/builtin_function";
+import {
+    ARGUMENTS_SIG,
+    Builtin,
+    NO_ARGS_SIG,
+    type Signature,
+} from "../src/obj/builtin_function";
 import { Finder } from "../src/runtime/modules/finder";
+import { IndexRef, Ref } from "../src/obj/protocol";
 
 type VFS = Record<string, string>;
 
@@ -605,5 +612,180 @@ describe("recursion stress tests with memoization", () => {
             new Array(2 ** x).fill(1),
             [],
         );
+    });
+});
+
+describe("assignment through references", () => {
+    const TWO_ARGS_SIG: Signature<["a", "b"], never, [], never> = {
+        byName: { a: { kind: "normal" }, b: { kind: "normal" } },
+        head: ["a", "b"],
+        tail: [],
+    };
+    const indexingBuiltin = () =>
+        new Builtin(
+            (_task: any, _env: any, _tb: any, _h: any, arr: any, i: any) =>
+                new IndexRef(arr, i),
+            TWO_ARGS_SIG,
+        );
+    const mockBuiltin = () => {
+        const state = { count: 0 };
+        const fn = new Builtin(() => ++state.count, NO_ARGS_SIG);
+        return { fn, state };
+    };
+
+    testTest(test, "assigning to a name writes it", (vm) => {
+        expect(vm.evalStr("x = 5\nx", { x: 1 })).toBe(5);
+    });
+    testTest(
+        test,
+        "assigning through an indexing writes the container",
+        (vm) => {
+            const arr = [1, 2, 3];
+            expect(vm.evalStr("arr.(0) = 99\narr.(0)", { arr })).toBe(99);
+            expect(arr).toEqual([99, 2, 3]);
+            const obj: Record<string, any> = { y: 0 };
+            expect(vm.evalStr("obj.y = 3\nobj.y", { obj })).toBe(3);
+            expect(obj.y).toBe(3);
+        },
+    );
+    testTest(test, "parentheses forward the reference", (vm) => {
+        expect(vm.evalStr("(x) = 5\nx", { x: 1 })).toBe(5);
+    });
+    testTest(test, "assign_rev puts the value on the left", (vm) => {
+        expect(vm.evalStr("42 -> x\nx", { x: 0 })).toBe(42);
+    });
+    testTest(test, "compound assignment on a name", (vm) => {
+        expect(vm.evalStr("x += 5\nx", { x: 10 })).toBe(15);
+    });
+    testTest(
+        test,
+        "compound assignment evaluates an indexing target once",
+        (vm) => {
+            const arr = [10, 20, 30];
+            const pick = mockBuiltin();
+            const pickKey = new Builtin(() => {
+                pick.state.count++;
+                return 1;
+            }, NO_ARGS_SIG);
+            expect(
+                vm.evalStr("arr.(pick()) += 5\narr", {
+                    arr,
+                    pick: pickKey,
+                }),
+            ).toEqual([10, 25, 30]);
+            expect(pick.state.count).toBe(1);
+        },
+    );
+    testTest(test, "logical assignment short-circuits", (vm) => {
+        const tick = mockBuiltin();
+        expect(
+            vm.evalStr("flag &&= tick()", { flag: false, tick: tick.fn }),
+        ).toBe(false);
+        expect(tick.state.count).toBe(0);
+        expect(
+            vm.evalStr("flag ||= tick()", { flag: false, tick: tick.fn }),
+        ).toBe(1);
+        expect(tick.state.count).toBe(1);
+        expect(
+            vm.evalStr("flag and= tick()", { flag: true, tick: tick.fn }),
+        ).toBe(2);
+        expect(tick.state.count).toBe(2);
+        expect(
+            vm.evalStr("flag or= tick()", { flag: true, tick: tick.fn }),
+        ).toBe(1);
+        expect(tick.state.count).toBe(2);
+    });
+    testTest(test, "can assign through a ref returned by a call", (vm) => {
+        const arr = [1, 2, 3];
+        const at = indexingBuiltin();
+        expect(vm.evalStr("at(arr, 0) = 99", { arr, at })).toBe(99);
+        expect(arr[0]).toBe(99);
+        // and in value position the same call just reads
+        expect(vm.evalStr("at(arr, 0)", { arr, at })).toBe(99);
+    });
+    testTest(test, "call returning non-ref is not assignable", (vm) => {
+        const plain = new Builtin(() => 42, NO_ARGS_SIG);
+        expect(() => vm.evalStr("plain() = 1", { plain })).toThrow(
+            "backolon.variable.invalid_assignment",
+        );
+    });
+    testTest(test, "literal is not assignable", (vm) => {
+        expectEvalError(vm, "5 = 3", "backolon.variable.invalid_assignment");
+    });
+    testTest(test, "__set__ receives the value form unevaluated", (vm) => {
+        class TestRef extends Ref {
+            form: any = null;
+            stored: any = null;
+            protected *unwrap(): any {
+                return this.stored;
+            }
+            *setValue(
+                _task: any,
+                _env: any,
+                _tb: any,
+                _h: any,
+                value: any,
+            ): TaskGen<void> {
+                this.stored = value;
+            }
+            override *assign(
+                _task: any,
+                _env: any,
+                _tb: any,
+                _h: any,
+                form: any,
+            ): TaskGen<any> {
+                this.form = form;
+                return null;
+            }
+        }
+        const deferred = new TestRef();
+        const slot = new Builtin(() => deferred, NO_ARGS_SIG);
+        const tick = mockBuiltin();
+        vm.evalStr("slot() = tick()", { slot, tick: tick.fn });
+        expect(tick.state.count).toBe(0);
+        expect(deferred.form).not.toBeNull();
+        // a plain name assignment through the same machinery evaluates once
+        vm.evalStr("x = tick()", { x: 0, tick: tick.fn });
+        expect(tick.state.count).toBe(1);
+    });
+});
+
+describe("destructuring (draft)", () => {
+    testTest(test, "let with a list pattern", (vm) => {
+        expectEval(vm, "let [a, b] = [1, 2]\nb", 2, []);
+    });
+    testTest(test, "let with a map pattern", (vm) => {
+        expectEval(vm, "let [x: v] = [x: 42]\nv", 42, []);
+    });
+    testTest(test, "nested patterns", (vm) => {
+        expectEval(vm, "let [[a], [k: b]] = [[1], [k: 2]]\nb", 2, []);
+    });
+    testTest(test, "bare let binding", (vm) => {
+        expectEval(vm, "let x\nx", null, []);
+    });
+    testTest(test, "swap", (vm) => {
+        expect(vm.evalStr("[a, b] = [b, a]\na", { a: 1, b: 2 })).toBe(2);
+    });
+    testTest(test, "mixed destructuring and declaration", (vm) => {
+        const arr = [0, 0];
+        expect(vm.evalStr("let [arr.(1), y] = [7, 8]\ny", { arr })).toBe(8);
+        expect(arr).toEqual([0, 7]);
+    });
+    describe("errors", () => {
+        testTest(test, "destructure non-list into list pattern", (vm) => {
+            expectEvalError(
+                vm,
+                "let [a] = 5",
+                "backolon.variable.destructure_mismatch",
+            );
+        });
+        testTest(test, "assignment destructuring to undefined name", (vm) => {
+            expectEvalError(
+                vm,
+                "[nope] = [1]",
+                "backolon.variable.nonexistent",
+            );
+        });
     });
 });
