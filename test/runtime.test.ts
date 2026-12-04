@@ -692,7 +692,7 @@ describe("assignment through references", () => {
         expect(tick.state.count).toBe(2);
         expect(
             vm.evalStr("flag or= tick()", { flag: true, tick: tick.fn }),
-        ).toBe(1);
+        ).toBe(true);
         expect(tick.state.count).toBe(2);
     });
     testTest(test, "can assign through a ref returned by a call", (vm) => {
@@ -700,9 +700,35 @@ describe("assignment through references", () => {
         const at = indexingBuiltin();
         expect(vm.evalStr("at(arr, 0) = 99", { arr, at })).toBe(99);
         expect(arr[0]).toBe(99);
-        // and in value position the same call just reads
-        expect(vm.evalStr("at(arr, 0)", { arr, at })).toBe(99);
+        // the call's result is the reference itself, a value: reading it
+        // takes an explicit deref
+        expect(vm.evalStr("*at(arr, 0)", { arr, at })).toBe(99);
     });
+    testTest(
+        test,
+        "a reference is a value: it can be stored and passed around",
+        async (vm) => {
+            // (the ; separators matter: a line starting with * would otherwise
+            // continue the previous line's expression as a multiplication, as
+            // with any binary operator)
+            expect(vm.evalStr("let r = &x; *r = 5; x", { x: 1 })).toBe(5);
+            expect(vm.evalStr("let s = &y; *s", { y: 2 })).toBe(2);
+            const arr = [1, 2];
+            expect(
+                vm.evalStr("let t = &arr.(0); *t = 7; arr.(0)", { arr }),
+            ).toBe(7);
+        },
+    );
+    testTest(test, "dereferencing a non-reference is an error", async (vm) => {
+        expectEvalError(vm, "*5", "backolon.operator.unary.wrong_type");
+    });
+    testTest(
+        test,
+        "taking the reference of a non-target is an error",
+        async (vm) => {
+            expectEvalError(vm, "&5", "backolon.variable.invalid_assignment");
+        },
+    );
     testTest(test, "call returning non-ref is not assignable", (vm) => {
         const plain = new Builtin(() => 42, NO_ARGS_SIG);
         expect(() => vm.evalStr("plain() = 1", { plain })).toThrow(
@@ -716,7 +742,7 @@ describe("assignment through references", () => {
         class TestRef extends Ref {
             form: any = null;
             stored: any = null;
-            protected *unwrap(): any {
+            *getValue(_task: any, _env: any, _tb: any, _h: any): TaskGen<any> {
                 return this.stored;
             }
             *setValue(

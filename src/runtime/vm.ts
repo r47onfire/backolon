@@ -6,7 +6,7 @@ import {
 import { CSTNode, Memo } from "@r47onfire/nebula";
 import { BaseBackolonError, BTypeError, RuntimeError } from "../errors";
 import { StackEntryKind, type StackTreeNode, tbAdd } from "../errors/compress";
-import { isWrapper, type WrapperClass } from "../obj/protocol";
+import { FORWARD, isWrapper, type WrapperClass } from "../obj/protocol";
 import { BackolonAuditEvents } from "./audit";
 import { backolonGrammar } from "./builtins/grammar";
 import { callValue } from "./call";
@@ -179,13 +179,6 @@ const enum ResumeStatus {
 export class Task extends EventDispatcher<TaskEvents> {
     grammar = backolonGrammar;
     memo: Memo<any> = {};
-    /**
-     * The wrapper whitelist of the {@link Task.eval} whose run handler is
-     * currently executing on this task: the dynamic context a forwarding form
-     * forwards with (see {@link Task.evalForwarding}). Evaluation is
-     * single-threaded within a task, so one field, saved and restored around
-     * each handler call, is the whole stack.
-     */
     #forwardWrappers: WrapperClass[] = [];
     gen!: TaskGen<any>;
     constructor(
@@ -281,13 +274,19 @@ export class Task extends EventDispatcher<TaskEvents> {
      * carrying an `__unwrap__` method is a wrapper; unless it is an instance of
      * one of the wrapper classes the caller is prepared to receive, it is
      * replaced by its unwrapped value.
+     *
+     * Passing {@link FORWARD} instead of a whitelist means this form is merely
+     * a thin wrapper and has the same value semantics as the thing it's now
+     * evaluating, so a wrapper the form produces reaches the original caller
+     * instead of being unwrapped on the way through. A form that needs a
+     * subform's evaluated value should not use FORWARD.
      */
     *eval(
         form: CSTNode<any>,
         env: Env,
         traceback: LinkedList<StackTreeNode>,
         handlers: LinkedList<TryCatchHandler>,
-        wrappers: WrapperClass[],
+        wrappers: WrapperClass[] | typeof FORWARD,
     ): TaskGen<any> {
         const rule = this.grammar[form.type];
         if (!rule) {
@@ -318,8 +317,10 @@ export class Task extends EventDispatcher<TaskEvents> {
                 new BTypeError("backolon.eval.cst_type_not_runnable", [form]),
             );
         }
+        const effective =
+            wrappers === FORWARD ? this.#forwardWrappers : wrappers;
         const outerWrappers = this.#forwardWrappers;
-        this.#forwardWrappers = wrappers;
+        this.#forwardWrappers = effective;
         let x: any;
         try {
             x = yield* callValue(
@@ -335,7 +336,7 @@ export class Task extends EventDispatcher<TaskEvents> {
         } finally {
             this.#forwardWrappers = outerWrappers;
         }
-        while (isWrapper(x) && !wrappers.some((cls) => x instanceof cls)) {
+        while (isWrapper(x) && !effective.some((cls) => x instanceof cls)) {
             x = yield* callValue(
                 this,
                 env,
@@ -348,28 +349,5 @@ export class Task extends EventDispatcher<TaskEvents> {
             );
         }
         return x;
-    }
-    /**
-     * Evaluate a form whose value the current form merely forwards -- a
-     * parenthesized form's inner form, a sequence's last form: the wrapper
-     * whitelist of the eval that invoked the current form's handler applies to
-     * it unchanged, so a wrapper it produces (a reference, say) reaches the
-     * original caller instead of being read on the way through. A form that
-     * consumes a subform's value uses {@link Task.eval} with an explicit
-     * whitelist (usually none), never this.
-     */
-    *evalForwarding(
-        form: CSTNode<any>,
-        env: Env,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-    ): TaskGen<any> {
-        return yield* this.eval(
-            form,
-            env,
-            traceback,
-            handlers,
-            this.#forwardWrappers,
-        );
     }
 }

@@ -2,7 +2,7 @@ import type { LinkedList } from "@r47onfire/game-math";
 import type { CSTNode } from "@r47onfire/nebula";
 import { Env } from "..";
 import type { StackTreeNode } from "../../errors";
-import { assignTarget, resolveTarget, setTargetValue } from "../../obj";
+import { directAssign, nodeToRef } from "../../obj";
 import { callValue } from "../call";
 import type { TryCatchHandler } from "../trycatch";
 import { type Task, type TaskGen } from "../vm";
@@ -45,14 +45,13 @@ export function* destructure(
             true,
         );
     }
-    yield* setTargetValue(
+    yield* (yield* nodeToRef(
         task,
         env,
         traceback,
         handlers,
-        yield* resolveTarget(task, env, traceback, handlers, assignmentTarget),
-        assignedValue,
-    );
+        assignmentTarget,
+    )).setValue(task, env, traceback, handlers, assignedValue);
 }
 
 /**
@@ -63,7 +62,7 @@ export function* destructure(
  * single location, assigned through its reference's `__set__`, which receives
  * the value form unevaluated.
  */
-export function* assignForm(
+export function* assignOrDestructure(
     task: Task,
     env: Env,
     traceback: LinkedList<StackTreeNode>,
@@ -85,7 +84,7 @@ export function* assignForm(
         );
         return value;
     }
-    return yield* assignTarget(
+    return yield* directAssign(
         task,
         env,
         traceback,

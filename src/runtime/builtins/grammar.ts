@@ -34,16 +34,17 @@ import {
     walkCombinator,
     yes,
 } from "@r47onfire/nebula";
-import type { Stringable } from "../../obj/protocol";
+import { FORWARD, type Stringable } from "../../obj/protocol";
 import { objectValues } from "../../utils";
 import { callValue } from "../call";
 import {
-    assignmentRun,
+    makeAugmentedAssignment,
     assignRevImpl,
     callImpl,
     collectionDestructure,
     collectionValue,
     decimalValue,
+    derefImpl,
     hexEscape,
     indexingValue,
     integerValue,
@@ -54,6 +55,7 @@ import {
     nameDestructure,
     nameValue,
     numberValue,
+    refImpl,
     simpleLetImpl,
     stringValue,
 } from "./grammar_handlers";
@@ -138,12 +140,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
                 // only the last form's value is the sequence's value, so
                 // only it is forwarded; the rest are evaluated for effect
                 result = yield* i === children.length - 1
-                    ? task.evalForwarding(
-                          children[i]!,
-                          env,
-                          traceback,
-                          handlers,
-                      )
+                    ? task.eval(children[i]!, env, traceback, handlers, FORWARD)
                     : task.eval(children[i]!, env, traceback, handlers, []);
             return result;
         }),
@@ -181,11 +178,12 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             alt(rule("let_loop_block"), rule("let_block"), rule("simple_let")),
         ),
         run: makeFormFunc(function* (task, env, traceback, handlers, node) {
-            return yield* task.evalForwarding(
+            return yield* task.eval(
                 node.children[0]!,
                 env,
                 traceback,
                 handlers,
+                FORWARD,
             );
         }),
     },
@@ -692,8 +690,14 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             rule("normal_assign"),
         ),
     },
-    old_assign: { def: op("operator", "<-"), run: assignmentRun("=") },
-    normal_assign: { def: op("operator", "="), run: assignmentRun("=") },
+    old_assign: {
+        def: op("operator", "<-"),
+        run: makeAugmentedAssignment("="),
+    },
+    normal_assign: {
+        def: op("operator", "="),
+        run: makeAugmentedAssignment("="),
+    },
     // an augmented assignment is a base operator followed by =; each one
     // gets its own rule named after the whole operator (add_assign for +=)
     // so that binary_op's name adoption keeps which operation it is,
@@ -702,59 +706,59 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
     // name already says which operation it is
     logical_and_assign: {
         def: seq(ignored(rule("logical_and")), ignored(rule("normal_assign"))),
-        run: assignmentRun("&&"),
+        run: makeAugmentedAssignment("&&"),
     },
     logical_or_assign: {
         def: seq(ignored(rule("logical_or")), ignored(rule("normal_assign"))),
-        run: assignmentRun("||"),
+        run: makeAugmentedAssignment("||"),
     },
     bitwise_and_assign: {
         def: seq(ignored(rule("bitwise_and")), ignored(rule("normal_assign"))),
-        run: assignmentRun("bitwise_and"),
+        run: makeAugmentedAssignment("bitwise_and"),
     },
     bitwise_or_assign: {
         def: seq(ignored(rule("bitwise_or")), ignored(rule("normal_assign"))),
-        run: assignmentRun("bitwise_or"),
+        run: makeAugmentedAssignment("bitwise_or"),
     },
     bitwise_xor_assign: {
         def: seq(ignored(rule("bitwise_xor")), ignored(rule("normal_assign"))),
-        run: assignmentRun("bitwise_xor"),
+        run: makeAugmentedAssignment("bitwise_xor"),
     },
     shift_left_assign: {
         def: seq(ignored(rule("shift_left")), ignored(rule("normal_assign"))),
-        run: assignmentRun("shift_left"),
+        run: makeAugmentedAssignment("shift_left"),
     },
     shift_right_assign: {
         def: seq(ignored(rule("shift_right")), ignored(rule("normal_assign"))),
-        run: assignmentRun("shift_right"),
+        run: makeAugmentedAssignment("shift_right"),
     },
     add_assign: {
         def: seq(ignored(rule("add")), ignored(rule("normal_assign"))),
-        run: assignmentRun("add"),
+        run: makeAugmentedAssignment("add"),
     },
     sub_assign: {
         def: seq(ignored(rule("sub")), ignored(rule("normal_assign"))),
-        run: assignmentRun("sub"),
+        run: makeAugmentedAssignment("sub"),
     },
     mul_assign: {
         def: seq(ignored(rule("mul")), ignored(rule("normal_assign"))),
-        run: assignmentRun("mul"),
+        run: makeAugmentedAssignment("mul"),
     },
     div_assign: {
         def: seq(ignored(rule("div")), ignored(rule("normal_assign"))),
-        run: assignmentRun("div"),
+        run: makeAugmentedAssignment("div"),
     },
     mod_assign: {
         def: seq(ignored(rule("mod")), ignored(rule("normal_assign"))),
-        run: assignmentRun("mod"),
+        run: makeAugmentedAssignment("mod"),
     },
     format_assign: {
         def: seq(ignored(rule("format")), ignored(rule("normal_assign"))),
-        run: assignmentRun("format"),
+        run: makeAugmentedAssignment("format"),
     },
     pow_assign: {
         def: seq(ignored(rule("pow")), ignored(rule("normal_assign"))),
-        run: assignmentRun("pow"),
+        run: makeAugmentedAssignment("pow"),
     },
 
     // right associative
@@ -1108,8 +1112,8 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
     unquote_splicing: { def: op("operator", "$.") },
     special: { def: op("operator", "@") },
     lazy: { def: op("operator", "^") },
-    ref: { def: op("operator", "&") },
-    deref: { def: op("operator", "*") },
+    ref: { def: op("operator", "&"), run: makeFormFunc(refImpl) },
+    deref: { def: op("operator", "*"), run: makeFormFunc(derefImpl) },
     member_prefix_op: {
         def: alt(rule("sym"), rule("unique_sym"), rule("option")),
     },
@@ -1290,7 +1294,10 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             ),
         ),
         run: makeFormFunc(function* (task, env, traceback, handlers, node) {
-            return new RegExp(node.children![0]!.text!, node.children![1]!.text!);
+            return new RegExp(
+                node.children![0]!.text!,
+                node.children![1]!.text!,
+            );
         }),
     },
     boolean: {
@@ -1372,11 +1379,12 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
         // a reference, when it produces one -- passes through, and the
         // caller of the whole form decides whether it is read
         run: makeFormFunc(function* (task, env, traceback, handlers, node) {
-            return yield* task.evalForwarding(
+            return yield* task.eval(
                 node.children![0]!,
                 env,
                 traceback,
                 handlers,
+                FORWARD,
             );
         }),
     },
