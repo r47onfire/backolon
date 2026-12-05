@@ -210,11 +210,17 @@ export function* runBinaryMethod(
           )
         : NotImplemented;
     if (result !== NotImplemented) return result;
-    throw new BTypeError("backolon.operator.binary.incompatible_types", [
-        op,
-        left,
-        right,
-    ]);
+    return yield* handleError(
+        task,
+        env,
+        traceback,
+        handlers,
+        new BTypeError("backolon.operator.binary.incompatible_types", [
+            op,
+            left,
+            right,
+        ]),
+    );
 }
 export type ComparisonOp = "lt" | "gt" | "le" | "ge" | "eq" | "ne";
 
@@ -310,16 +316,28 @@ export function* compare(
     if (op === "eq") return left === right;
     if (op === "ne") return left !== right;
     if (!hasOrderingMethod(left) && !hasOrderingMethod(right)) {
-        throw new BTypeError("backolon.operator.compare.unorderable", [
+        return yield* handleError(
+            task,
+            env,
+            traceback,
+            handlers,
+            new BTypeError("backolon.operator.compare.unorderable", [
+                left,
+                right,
+            ]),
+        );
+    }
+    return yield* handleError(
+        task,
+        env,
+        traceback,
+        handlers,
+        new BTypeError("backolon.operator.compare.wrong_type", [
+            op,
             left,
             right,
-        ]);
-    }
-    throw new BTypeError("backolon.operator.compare.wrong_type", [
-        op,
-        left,
-        right,
-    ]);
+        ]),
+    );
 }
 
 /**
