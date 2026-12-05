@@ -11,12 +11,13 @@ import { AnyTuple, Identifier, Tuple } from "../utils";
  * the traceback and handler stacks), and then the call's own arguments. See
  * {@link Signature} for the order the arguments are passed.
  *
- * Note that a builtin function that is meant to _return_ a generator to be
- * usable by Backolon code, must instead return the generator _from_ another
- * generator or promise. This is because any generator-like return value will be
- * interpreted as a {@link TaskGen}, and if it is directly returned, the values
- * it yields will be exhausted and fed back into it immediately by the TaskGen
- * driver loop, instead of letting the Backolon code use it.
+ * Note that a builtin function that is meant to _return_ a Javascript generator
+ * to be usable by Backolon code, must instead return the generator _from_
+ * another Javascript generator or promise. This is because any generator-like
+ * return value will be interpreted as a {@link TaskGen}, and if it is directly
+ * returned, the values it yields will be exhausted and fed back into it
+ * immediately by the TaskGen driver loop, instead of letting the Backolon code
+ * use it.
  */
 export type BuiltinFunc<P extends Signature, R = unknown> = (
     task: Task,
@@ -27,20 +28,53 @@ export type BuiltinFunc<P extends Signature, R = unknown> = (
 ) => TaskGen<R> | PromiseLike<R> | R;
 
 /**
+ * The key a native callable's signature is read by. Signature resolution
+ * reduces a callable down its `__call__` chain to the native implementation at
+ * the bottom and reads the signature from there under this symbol. From a
+ * Backolon script's perspective, the signature can only be implicitly defined
+ * by assigning something that implements this symbol.
+ */
+export const SIGNATURE = Symbol("__signature__");
+
+/**
+ * Base class for anything that can be called natively. It implements
+ * {@link SIGNATURE}.
+ */
+export abstract class NativelyCallable<P extends Signature, R> {
+    readonly [SIGNATURE]: P;
+    constructor(signature: P) {
+        this[SIGNATURE] = signature;
+    }
+    abstract run(
+        task: Task,
+        env: Env,
+        traceback: LinkedList<StackTreeNode>,
+        handlers: LinkedList<TryCatchHandler>,
+        thisArg: any,
+        realArgs: Tuple<any, SignatureToParameters<P>["length"]>,
+    ): TaskGen<R>;
+}
+
+/**
  * A real function wrapped up as a Callable, together with the signature its
  * calls are bound and evaluated against. This is the bottom of every `__call__`
- * chain: {@link callvalue} unwraps layers of duck-typed callables until it
+ * chain: {@link callValue} unwraps layers of duck-typed callables until it
  * reaches a Builtin, and the Builtin's function is the one real function it
- * calls. A Builtin carries its signature directly, rather than behind a
- * `__signature__` callable: signature lookup checks for a Builtin first.
+ * calls. A Builtin knows its own signature: it carries it under
+ * {@link SIGNATURE}, where signature resolution reads it.
  */
-export class Builtin<P extends Signature, R = unknown> {
+export class Builtin<P extends Signature, R = unknown> extends NativelyCallable<
+    P,
+    R
+> {
     constructor(
         /** @see {@link BuiltinFunc} */
         readonly func: BuiltinFunc<P, R>,
         /** @see {@link Signature} */
-        readonly signature: P,
-    ) {}
+        signature: P,
+    ) {
+        super(signature);
+    }
     *run(
         task: Task,
         env: Env,

@@ -17,8 +17,8 @@ export type BackolonErrorArgs = {
     "backolon.operator.unary.wrong_type": [op: string, obj: any];
     "backolon.operator.compare.wrong_type": [op: string, left: any, right: any];
     "backolon.operator.compare.unorderable": [left: any, right: any];
-    "backolon.call.no_signature": [obj: any];
     "backolon.call.not_callable": [obj: any];
+    "backolon.call.implemented_by_self": [obj: any, parents: any[]];
     "backolon.call.duplicate_argument": [name: Identifier];
     "backolon.call.lazy_computed": [name: Identifier];
     "backolon.call.missing_argument": [name: Identifier];
@@ -56,8 +56,9 @@ export const english: Record<BackolonErrorMessageKey, string> = {
         "cannot compare {1|type} and {2|type}",
     "backolon.operator.compare.unorderable":
         "{0|type} and {1|type} can't be ordered",
-    "backolon.call.no_signature": "{0|type} is missing a signature",
     "backolon.call.not_callable": "{0|type} is not callable",
+    "backolon.call.implemented_by_self":
+        "{0} cannot be its own call implementation",
     "backolon.call.duplicate_argument": "duplicate keyword argument {0}",
     "backolon.call.lazy_computed":
         "cannot unpack iterable into lazy parameter {0}",

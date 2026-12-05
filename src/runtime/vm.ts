@@ -212,11 +212,11 @@ export class Task extends EventDispatcher<TaskEvents> {
     }
     /**
      * Advance the task by one step: resume its generator, delivering the
-     * settlement of the promise it last yielded (see {@link #resume}), and run
-     * it until it yields its next promise or finishes. Finishing records
-     * {@link result} and emits the task's `finish` event with the return value;
-     * an error escaping the generator emits `error` and is rethrown. Does
-     * nothing if the task is done or still parked on a promise.
+     * settlement of the promise it last yielded, and run it until it yields its
+     * next promise or finishes. Finishing records {@link result} and emits the
+     * task's `finish` event with the return value; an error escaping the
+     * generator emits `error` and is rethrown. Does nothing if the task is done
+     * or still parked on a promise.
      */
     step(): void {
         if (!this.isRunnable()) return;

@@ -12,6 +12,13 @@ export interface TryCatchHandler {
     handler: Builtin<typeof BLOCK_SIG, unknown>;
 }
 
+/**
+ * Throws an error into Backolon code, without unwinding the call stack, so that
+ * error handlers can resume the error site with a replacement result.
+ *
+ * If nothing handles the error, _then_ the error is thrown as a Javascript
+ * error.
+ */
 export function* handleError(
     task: Task,
     env: Env,

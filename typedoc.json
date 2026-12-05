@@ -15,6 +15,9 @@
     "externalSymbolLinkMappings": {
         "bun": {
             "BunPlugin": "https://bun.com/docs/bundler/plugins"
+        },
+        "@r47onfire/nebula": {
+            "CSTNode": "https://r47onfire.github.io/nebula/classes/nebula.CSTNode.html"
         }
     },
     "sort": [
@@ -27,7 +30,7 @@
     "llmsTxt": true,
     "llmsTxtOutDir": "docs",
     "out": "./docs/js/",
-    "projectDocuments": ["guides/index.md"],
+    "projectDocuments": ["guides/*.md"],
     "readme": "docs_readme.md",
     "searchInDocuments": true,
     "sourceLinkTemplate": "https://github.com/r47onfire/backolon/blob/main/src/{path}#L{line}",

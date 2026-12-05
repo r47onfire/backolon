@@ -869,6 +869,34 @@ describe("compound assignment", () => {
     });
 });
 
+describe("signature resolution", () => {
+    testTest(
+        test,
+        "layers of __call__ reduce to the bottom implementation's signature",
+        (vm) => {
+            const inner: any = {
+                __call__: new Builtin(
+                    (_t: any, _e: any, _tb: any, _h: any, x: any) => x + 1,
+                    ONE_ARG_SIG,
+                ),
+            };
+            const outer: any = { __call__: inner };
+            expect(vm.evalStr("f(41)", { f: outer })).toBe(42);
+        },
+    );
+    testTest(
+        test,
+        "a __call__ chain that never bottoms out has no signature",
+        (vm) => {
+            const obj: any = { __call__: null };
+            obj.__call__ = obj;
+            expect(() => vm.evalStr("f()", { f: obj })).toThrow(
+                "backolon.call.implemented_by_self",
+            );
+        },
+    );
+});
+
 describe("destructuring", () => {
     testTest(test, "let with a list pattern", (vm) => {
         expectEval(vm, "let [a, b] = [1, 2]\nb", 2, []);

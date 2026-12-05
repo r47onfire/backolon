@@ -1001,8 +1001,3 @@ Function.prototype.__call__ = new Builtin(function* (
     task.vm.emit("call_js_function", [this, args]);
     return this(...args);
 }, ARGUMENTS_SIG);
-
-Function.prototype.__signature__ = new Builtin(
-    () => ARGUMENTS_SIG,
-    NO_ARGS_SIG,
-);

@@ -1,39 +1,340 @@
 # Types & Enums
 
+## doc
+
+### `DocNode`
+Documentation tree markup node
+
+- I = italics
+- B = bold
+- P = paragraph
+- C = inline code
+- U = unordered list (bullets)
+- O = ordered list (numbers)
+- L = list item
+- R = reference to another function/macro
+```ts
+string | ["i", ...DocNode[]] | ["b", ...DocNode[]] | ["p", ...DocNode[]] | ["c", ...DocNode[]] | ["u", ...DocNode[]] | ["o", ...DocNode[]] | ["l", index: number | null, ...DocNode[]] | ["r", code: string] | ["r", display: string, group: string | undefined, path: string]
+```
+
+### `DocMetadata`
+Documentation metadata tags, from header
+**Properties:**
+- `tag: string`
+- `type: string` (optional)
+- `name: DocNode` (optional)
+- `default: string` (optional)
+- `flags: string[]` (optional)
+- `groups: DocMetadata[]` (optional)
+- `description: DocNode[]` (optional)
+
+### `DocMetadataParser`
+Metadata parser that takes the lines on and after the tag and parses it into
+a DocMetadata
+```ts
+(lines: string[], tag: string) => Omit<DocMetadata, "groups">
+```
+
+### `Doc`
+Parsed documentation data for something (e.g. builtin function, lambda)
+**Properties:**
+- `meta: DocMetadata[]` — Rendered header data
+- `body: DocNode[]` — Rendered body documentation data. each outer list is a single paragraph
+
+### `HasDocstring`
+Interface for a thing that has a docstring.
+**Properties:**
+- `doc: string`
+
+## errors
+
+### `StackTreeNode`
+Tree node representing a compressed stack trace
+```ts
+Readonly<{ leaf: false; count: number; children: StackTreeNode[]; hash: number } | { leaf: true; name: Identifier | undefined; location: Span; kind: StackEntryKind; hash: number }>
+```
+
+### `BackolonErrorArgs`
+
+### `BackolonErrorMessageKey`
+```ts
+keyof BackolonErrorArgs
+```
+
+### `StackEntryKind`
+- `SYNTAX` = `0`
+- `FUNCTION` = `1`
+- `MACRO_EXPANSION_RESULT` = `2`
+- `PARAMETER` = `3`
+- `CONTROL_FLOW` = `4`
+
+## obj
+
+### `BuiltinFunc`
+A real function, ready to be wrapped in a Builtin: it is called with
+the task, the shared context every callable receives (the environment, and
+the traceback and handler stacks), and then the call's own arguments. See
+Signature for the order the arguments are passed.
+
+Note that a builtin function that is meant to _return_ a Javascript generator
+to be usable by Backolon code, must instead return the generator _from_
+another Javascript generator or promise. This is because any generator-like
+return value will be interpreted as a TaskGen, and if it is directly
+returned, the values it yields will be exhausted and fed back into it
+immediately by the TaskGen driver loop, instead of letting the Backolon code
+use it.
+```ts
+(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, args: SignatureToParameters<P>) => TaskGen<R> | PromiseLike<R> | R
+```
+
+### `ParamKind`
+How a parameter's argument is supplied to it: a "normal" parameter binds the
+argument's value; a "lazy" parameter (a macro parameter) binds the argument's
+raw form, unevaluated; a "block" parameter binds the argument's form wrapped
+as a block -- a callable that evaluates the form in the caller's scope when
+invoked. A lazy or block parameter cannot be given an already-computed
+value.
+```ts
+"normal" | "lazy" | "block"
+```
+
+### `SignatureParam`
+One parameter of a Signature: one field of the call's argument record,
+destructured into the callee's scope when the call is bound.
+**Properties:**
+- `kind: ParamKind`
+- `opt: boolean` (optional) — True if the parameter is optional
+- `defaultForm: CSTNode<any>` (optional) — The form that fills the parameter when no argument is given, processed
+the same way an argument would be: evaluated for a normal parameter,
+bound as-is for a lazy one, wrapped as a block for a block one. Only
+meaningful when SignatureParam.opt is true.
+
+### `Signature`
+How a callable takes its arguments: although it isn't actually implemented
+that way for performance reasons, for all intents and purposes a call is
+always passed a single mixed-positional-and-keyword collection/record, and
+the signature destructures its values into into the named parameters.
+
+Positional arguments fill the head parameters from the front of the
+argument list and the tail parameters from the back; whatever is left
+between them goes to the posRest parameter, and keyword arguments fill
+(non-rest) parameters by name, with whatever is left over going to the
+kwRest parameter. If it's not possible to put an argument somewhere
+(e.g. too many arguments when there isn't a positional rest parameter), an
+error is thrown.
+
+The signature also drives evaluation: when a call's arguments are still raw
+forms, callValue processes each one according to its parameter's
+ParamKind.
+
+callValue passes the callee the bound values in the order: head
+values, the positional rest collection, tail values, and the keyword rest
+record.
+**Properties:**
+- `byName: Record<H[number] | P | T[number] | K, SignatureParam>` — Lookup table mapping name to actual parameter metadata.
+- `head: H` — The parameters anchored to the start of the call site.
+- `posRest: P` (optional) — Binds the positional arguments left between head and tail.
+- `tail: T` — The parameters anchored to the start of the call site.
+- `kwRest: K` (optional) — Binds the keyword arguments no named parameter claimed.
+- `closureEnv: Env` (optional) — Closure env for creating the dynamic scope for evaluating defaults in.
+
+### `SignatureToParameters`
+```ts
+T extends Signature<infer H, infer P, infer T, infer K> ? [...AnyTuple<H, unknown>, ...([P] extends [never] ? [] : [unknown[]]), ...AnyTuple<T, unknown>, ...([K] extends [never] ? [] : [Record<K, unknown>])] : never
+```
+
+### `WrapperClass`
+A class of wrappers, as threaded through the evaluation context.
+```ts
+(args: any[]) => Wrapper
+```
+
+### `CallableObject`
+A duck-typed callable: its `__call__` is another Callable. Layers wrap layers
+until a native implementation (a NativelyCallable) bottoms the chain
+out; the signature a call is bound against is that bottom implementation's
+own, read under SIGNATURE.
+**Properties:**
+- `__call__: Callable<P, R>`
+
+### `Callable`
+Anything that can be called through callValue: either a duck-typed object
+whose `__call__` is another Callable, or a NativelyCallable wrapping
+a real function. A raw Javascript function is not Callable by itself, but
+importing Backolon monkey-patches a `__call__` implementation into
+`Function.prototype`.
+```ts
+CallableObject<P, R> | NativelyCallable<P, R>
+```
+
+### `NoncommutativeMathable`
+**Properties:**
+- `__add__: Callable<Signature<["arg"], never, [], never>, any>`
+- `__sub__: Callable<Signature<["arg"], never, [], never>, any>`
+- `__mul__: Callable<Signature<["arg"], never, [], never>, any>`
+- `__div__: Callable<Signature<["arg"], never, [], never>, any>`
+- `__matmul__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+
+### `Negateable`
+**Properties:**
+- `__neg__: Callable<Signature<[], never, [], never>, any>`
+
+### `Absable`
+**Properties:**
+- `__abs__: Callable<Signature<[], never, [], never>, any>`
+
+### `Sized`
+**Properties:**
+- `__len__: Callable<Signature<[], never, [], never>, number | typeof NotImplemented>`
+
+### `Stringable`
+A value that can turn itself into a string, e.g. for interpolation.
+**Properties:**
+- `__str__: Callable<Signature<[], never, [], never>, string>`
+
+### `Mathable`
+**Properties:**
+- `__radd__: Callable<Signature<["arg"], never, [], never>, any>`
+- `__rsub__: Callable<Signature<["arg"], never, [], never>, any>`
+- `__rmul__: Callable<Signature<["arg"], never, [], never>, any>`
+- `__rdiv__: Callable<Signature<["arg"], never, [], never>, any>`
+- `__rmatmul__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+- `__add__: Callable<Signature<["arg"], never, [], never>, any>`
+- `__sub__: Callable<Signature<["arg"], never, [], never>, any>`
+- `__mul__: Callable<Signature<["arg"], never, [], never>, any>`
+- `__div__: Callable<Signature<["arg"], never, [], never>, any>`
+- `__matmul__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+
+### `Comparable`
+**Properties:**
+- `__lt__: Callable<Signature<["arg"], never, [], never>, boolean | typeof NotImplemented>` (optional)
+- `__gt__: Callable<Signature<["arg"], never, [], never>, boolean | typeof NotImplemented>` (optional)
+- `__le__: Callable<Signature<["arg"], never, [], never>, boolean | typeof NotImplemented>` (optional)
+- `__ge__: Callable<Signature<["arg"], never, [], never>, boolean | typeof NotImplemented>` (optional)
+- `__eq__: Callable<Signature<["arg"], never, [], never>, boolean | typeof NotImplemented>` (optional)
+- `__ne__: Callable<Signature<["arg"], never, [], never>, boolean | typeof NotImplemented>` (optional)
+
+### `ComparisonOp`
+```ts
+"lt" | "gt" | "le" | "ge" | "eq" | "ne"
+```
+
 ## runtime
+
+### `BackolonAuditEvents`
+Map of the audit events a BackolonVM can emit through its event
+dispatcher, from event name to payload type. These events mark operations
+that are potentially unsafe or reach outside the sandbox (host-language
+interop), so an embedding application can hook, log, or veto them. Additional
+events may be registered by index signature.
+**Properties:**
+- `add_audit_hook: void`
+- `call_js_function: [f: Function, args: any[]]`
+- `object_get_prop: [key: PropertyKey, o: any]`
+- `object_set_prop: [key: PropertyKey, o: any, value: any]`
+- `object_del_prop: [key: PropertyKey, o: any]`
+- `loop_check: number`
+
+### `TaskEvents`
+Map of the lifecycle events that a Task can emit.
+**Properties:**
+- `finish: any`
+- `error: BaseBackolonError`
+
+### `TaskGen`
+```ts
+Generator<PromiseLike<any>, T, any>
+```
+
+## runtime/builtins
+
+### `BackolonGrammarHooks`
+**Properties:**
+- `run: Callable<Signature<["node"], Identifier, Identifier[], Identifier>, any>` (optional) — Handler to handle when this grammar node is evaluated. The single
+argument is the node being evaluated.
+- `pure: boolean` (optional) — Flag to note to a parent node that the result of evaluating this node is
+safe to cache.
+- `destructure: Callable<Signature<["node", "value", "create"], never, [], never>, any>` (optional) — Handler to handle when this node is the target of an assignment or a
+declaration and the value being distributed is composite: the form knows
+how the value's parts correspond to its subpatterns.
+
+The parameters are:
+
+- The target expression that is being assigned or declared into
+- The (already evaluated) value being destructured
+- Whether new variables should be declared (true for a declaration, false
+  for an assignment)
+
+An implementation distributes the value by calling `destructure` (in
+builtins/destructure.ts) on each subpattern with the corresponding part
+of the value. A node with no destructure handler is treated as a single
+target: it is resolved to a reference and the whole value is written
+through it.
+
+## runtime/modules
 
 ### `JSModule`
 Interface for what a Javascript module needs to comply with to be able to be
 imported.
 
-### `JSONModule`
-Interface for a JSON module object
-**Properties:**
-- `code: any[]`
-- `files: string[]`
-- `sourceMap: string` (optional)
+## utils
 
-### `JSONSourceMap`
-Not a sourcemap-V3 since the mappings don't have any concept of "compiled
-line/pos".
-**Properties:**
-- `contents: string[]`
-- `mappings: [start: number, end: number][][]`
+### `Tuple`
+A tuple of exactly `N` elements of type `T` (or a plain `T[]` when `N` is a
+general `number`).
+```ts
+N extends N ? number extends N ? T[] : _TupleOf<T, N, []> : never
+```
 
-### `BackolonVMState`
-The part of BackolonVM state captured by JEB's state snapshot/rollback
-mechanism. Module loading state is represented as each cached module's
-`parent` link (see Module.parent); restoring it makes half-loaded
-modules look unloaded again.
-**Properties:**
-- `moduleLoad: (Module | null)[]`
-- `parser: any`
-- `resetParser: boolean`
+### `_TupleOf`
+Recursive builder for Tuple: prepends `T` until `R` has `N` elements.
+```ts
+R["length"] extends N ? R : _TupleOf<T, N, [T, ...R]>
+```
 
-### `ModuleCacheEntry`
-Everything the VM tracks about one registered module.
-**Properties:**
-- `mod: Module`
-- `src: SourceTracker | undefined` — The module's source, once a loader has provided it.
-- `map: Span[]` — Source spans registered for this module; a span's index in this array is
-part of its Location.
+### `AnyTuple`
+```ts
+{ [I in keyof T]: E }
+```
+
+### `Writable`
+`T` with all `readonly` modifiers removed.
+```ts
+{ -readonly [P in keyof T]: T[P] }
+```
+
+### `WrapUnionMembers`
+```ts
+T extends unknown ? [T] : never
+```
+
+### `CombinationTupleMembers`
+```ts
+T extends [] ? T : T extends [infer F, ...(infer R)] ? [...WrapUnionMembers<F>, ...CombinationTupleMembers<R>] : never
+```
+
+### `NoDuplicateElements`
+```ts
+T extends [] ? [] : T extends [infer F, ...(infer R)] ? F extends R[number] ? never : [F, ...NoDuplicateElements<R>] : never
+```
+
+### `UnionPermutations`
+```ts
+NoDuplicateElements<CombinationTupleMembers<Tuple<U, L>>>
+```
+
+### `DropFirst`
+A tuple/array type with its first element removed.
+```ts
+T extends [any, ...(infer Rest)] ? Rest : []
+```
+
+### `Identifier`
+A variable name: either a string, or a symbol (as produced by gensym).
+
+Note that when `Identifier`s are used as object keys, you should use
+`Reflect.ownKeys()` instead of `Object.keys()` since the latter only returns
+the string properties and skips symbols.
+```ts
+string | symbol
+```

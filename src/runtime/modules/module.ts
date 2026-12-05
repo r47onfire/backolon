@@ -1,9 +1,10 @@
 import { Env } from "../env";
+import type { BackolonVM } from "../vm";
 
 /**
  * A Backolon module: one loaded (or still loading) source file, with its own
  * global environment, its identity URL, and its named exports. Modules are
- * created and cached by {@link BackolonVM.createModule}.
+ * created and cached by {@link BackolonVM.createAndCacheModule}.
  */
 export class Module extends Env {
     // TODO: add parser modifications

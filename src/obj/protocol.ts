@@ -6,9 +6,11 @@ import { callValue, type Env, type Task, type TaskGen } from "../runtime";
 import { handleError, TryCatchHandler } from "../runtime/trycatch";
 import {
     Builtin,
+    NativelyCallable,
     NO_ARGS_SIG,
     ONE_ARG_SIG,
     Signature,
+    SIGNATURE,
 } from "./builtin_function";
 
 export const NotImplemented = Symbol("NotImplemented");
@@ -17,24 +19,24 @@ export const NotImplemented = Symbol("NotImplemented");
 export type WrapperClass = abstract new (...args: any[]) => Wrapper;
 
 /**
- * A duck-typed callable: its `__call__` is another Callable, and its
- * `__signature__` says how a call to it is bound. Layers wrap layers until a
- * {@link Builtin} bottoms the chain out.
+ * A duck-typed callable: its `__call__` is another Callable. Layers wrap layers
+ * until a native implementation (a {@link NativelyCallable}) bottoms the chain
+ * out; the signature a call is bound against is that bottom implementation's
+ * own, read under {@link SIGNATURE}.
  */
 export interface CallableObject<P extends Signature, R = unknown> {
     __call__: Callable<P, R>;
-    __signature__: Callable<Signature<[], never, [], never>, P>;
 }
 
 /**
  * Anything that can be called through callValue: either a duck-typed object
- * whose `__call__` is another Callable, or a {@link Builtin} wrapping a real
- * function. A raw function is not itself a Callable -- it joins the protocol
- * through its `__call__` property, a getter on Function.prototype that
- * manufactures a Builtin for it.
+ * whose `__call__` is another Callable, or a {@link NativelyCallable} wrapping
+ * a real function. A raw Javascript function is not Callable by itself, but
+ * importing Backolon monkey-patches a `__call__` implementation into
+ * `Function.prototype`.
  */
 export type Callable<P extends Signature<any> = Signature<never>, R = unknown> =
-    CallableObject<P, R> | Builtin<P, R>;
+    CallableObject<P, R> | NativelyCallable<P, R>;
 
 /**
  * A value that wraps another value: produces the wrapped value from
@@ -557,10 +559,8 @@ export class None
     override *assign(): TaskGen<any> {
         return this;
     }
-    /** Calls are discarded as well. */
+    /** Calls are discarded as well: everything lazy, returns the None. */
     readonly __call__ = new Builtin(() => this, LAZY_ARGUMENTS_SIG);
-    /** Everything lazy. */
-    readonly __signature__ = new Builtin(() => LAZY_ARGUMENTS_SIG, NO_ARGS_SIG);
 }
 
 /**
