@@ -2,6 +2,7 @@ export * from "./audit";
 export * from "./block";
 export * from "./builtins";
 export * from "./call";
+export * from "./context";
 export * from "./doargs";
 export * from "./env";
 export * from "./modules";

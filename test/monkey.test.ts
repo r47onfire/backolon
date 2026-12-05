@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { BackolonVM, Env, Importer, IndexResolver, Task } from "../src";
+import {
+    BackolonVM,
+    Context,
+    Env,
+    Importer,
+    IndexResolver,
+    Task,
+} from "../src";
 import { BTypeError, BValueError } from "../src/errors/classes";
 import { Builtin, ONE_ARG_SIG } from "../src/obj/builtin_function";
 import {
@@ -13,6 +20,7 @@ import "../src/obj/monkey";
 const vm = new BackolonVM(new Importer(new IndexResolver(), []));
 const task = new Task(vm, "test", 0);
 const env = new Env();
+const ctx = new Context(task, env, null, null);
 
 const drive = (gen: Generator<any, any, any>): any => {
     let step = gen.next();
@@ -22,15 +30,15 @@ const drive = (gen: Generator<any, any, any>): any => {
 
 /** Run a binary operation the way the language does: left <op> right. */
 const v = (op: string, left: any, right: any): any =>
-    drive(runBinaryMethod(task, env, null, null, op, left, right));
+    drive(runBinaryMethod(ctx, op, left, right));
 
 /** Run a unary dunder: unary operations have no reflected form to try. */
 const u = (dunder: any, thisArg: any): any =>
-    drive(dunder.run(task, env, null, null, thisArg, []));
+    drive(dunder.run(ctx, thisArg, []));
 
 /** Run a comparison the way the language does: left <op> right. */
 const cmp = (left: any, right: any, op: ComparisonOp): any =>
-    drive(compare(task, env, null, null, left, right, op));
+    drive(compare(ctx, left, right, op));
 
 describe("Number", () => {
     test("add, including the bigint mixing rules", () => {
@@ -270,26 +278,12 @@ describe("totalOrdering", () => {
         // derived by ruling outcomes out
         const sortable = (x: number): any => ({
             x,
-            __lt__: new Builtin(function* (
-                this: any,
-                _task,
-                _env,
-                _traceback,
-                _handlers,
-                other: any,
-            ) {
+            __lt__: new Builtin(function* (this: any, _ctx, other: any) {
                 return typeof other?.x === "number"
                     ? this.x < other.x
                     : NotImplemented;
             }, ONE_ARG_SIG),
-            __eq__: new Builtin(function* (
-                this: any,
-                _task,
-                _env,
-                _traceback,
-                _handlers,
-                other: any,
-            ) {
+            __eq__: new Builtin(function* (this: any, _ctx, other: any) {
                 return typeof other?.x === "number"
                     ? this.x === other.x
                     : NotImplemented;
@@ -318,14 +312,7 @@ describe("totalOrdering", () => {
         // is answered by the mirrored call, right.__gt__(left)
         const gtOnly = (x: number): any => {
             const o: any = { x };
-            o.__gt__ = new Builtin(function* (
-                this: any,
-                _task,
-                _env,
-                _traceback,
-                _handlers,
-                other: any,
-            ) {
+            o.__gt__ = new Builtin(function* (this: any, _ctx, other: any) {
                 return typeof other?.x === "number"
                     ? this.x > other.x
                     : NotImplemented;
@@ -359,14 +346,7 @@ describe("totalOrdering", () => {
             calls.push("__lt__");
             return true;
         }, ONE_ARG_SIG);
-        o.__eq__ = new Builtin(function* (
-            this: any,
-            _task,
-            _env,
-            _traceback,
-            _handlers,
-            other: any,
-        ) {
+        o.__eq__ = new Builtin(function* (this: any, _ctx, other: any) {
             return typeof other?.x === "number"
                 ? this.x === other.x
                 : NotImplemented;

@@ -6,6 +6,7 @@ import {
     BackolonVM,
     BTypeError,
     Builtin,
+    Context,
     Env,
     Importer,
     IndexResolver,
@@ -69,15 +70,14 @@ const makeGrammar = (order: string[]) =>
         number: {
             def: nothing(),
             run: new Builtin(
-                ((_t: any, _e: any, _tb: any, _h: any, n: CSTNode<any>) =>
-                    Number(leafText(n))) as any,
+                ((_ctx: any, n: CSTNode<any>) => Number(leafText(n))) as any,
                 FORM_SIG,
             ),
         },
         name: {
             def: nothing(),
             run: new Builtin(
-                ((_t: any, _e: any, _tb: any, _h: any, n: CSTNode<any>) => {
+                ((_ctx: any, n: CSTNode<any>) => {
                     const text = leafText(n);
                     order.push(text);
                     return text;
@@ -88,28 +88,17 @@ const makeGrammar = (order: string[]) =>
         collection: {
             def: nothing(),
             run: new Builtin(
-                function* (
-                    task: Task,
-                    env: Env,
-                    tb: any,
-                    h: any,
-                    n: CSTNode<any>,
-                ) {
+                function* (ctx: Context, n: CSTNode<any>) {
                     if (n.children.some((c) => c.type === "kw")) {
                         const out: Record<string, any> = {};
                         for (const k of n.children)
-                            out[leafText(k.children[0]!)] = yield* task.eval(
-                                k.children[1]!,
-                                env,
-                                tb,
-                                h,
-                                [],
-                            );
+                            out[leafText(k.children[0]!)] =
+                                yield* ctx.task.eval(k.children[1]!, ctx, []);
                         return out;
                     }
                     const out: any[] = [];
                     for (const c of n.children)
-                        out.push(yield* task.eval(c, env, tb, h, []));
+                        out.push(yield* ctx.task.eval(c, ctx, []));
                     return out;
                 } as any,
                 FORM_SIG,
@@ -145,7 +134,7 @@ const sig = (
 const probe = (s: Signature) => {
     let got: any[] | undefined;
     const callee = new Builtin(
-        ((_t: any, _e: any, _tb: any, _h: any, ...args: any[]) => {
+        ((_ctx: any, ...args: any[]) => {
             got = args;
             return args;
         }) as any,
@@ -170,10 +159,7 @@ const callForms = (
     const p = probe(s);
     drive(
         callValue(
-            task,
-            new Env(),
-            null as any,
-            null as any,
+            new Context(task, new Env(), null, null),
             p.callee as any,
             undefined,
             forms,
@@ -187,10 +173,7 @@ const callValues = (s: Signature, values: any[]) => {
     const p = probe(s);
     drive(
         callValue(
-            null as any,
-            null as any,
-            null as any,
-            null as any,
+            new Context(null as any, null as any, null, null),
             p.callee as any,
             undefined,
             values,
@@ -257,10 +240,7 @@ describe("doargs", () => {
         const p = probe(sig([["blk", { kind: "block" }]]));
         drive(
             callValue(
-                task,
-                new Env(),
-                null as any,
-                null as any,
+                new Context(task, new Env(), null, null),
                 p.callee as any,
                 undefined,
                 argsOf("f(5)"),
@@ -271,10 +251,7 @@ describe("doargs", () => {
         expect(block).toBeInstanceOf(Builtin);
         const value = drive(
             callValue(
-                task,
-                new Env(),
-                null as any,
-                null as any,
+                new Context(task, new Env(), null, null),
                 block,
                 undefined,
                 [],

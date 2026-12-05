@@ -27,10 +27,10 @@ class TestFinder extends Finder {
     match(url: URL) {
         return this;
     }
-    *stat(task: any, env: any, traceback: any, handlers: any, path: URL) {
+    *stat(ctx: any, path: URL) {
         return this.vfs[path.href] !== undefined;
     }
-    *getText(task: any, env: any, traceback: any, handlers: any, path: URL) {
+    *getText(ctx: any, path: URL) {
         return this.vfs[path.href]!;
     }
     vfs: VFS = {};
@@ -65,13 +65,10 @@ class TestVM extends BackolonVM {
     print: Builtin<any>;
     constructor() {
         super(new Importer(new IndexResolver(), [new TestFinder()]));
-        this.print = new Builtin(
-            (_task: any, _env: any, _traceback: any, _handlers: any, args) => {
-                this.out.push(args.map(showValue).join(" "));
-                return undefined;
-            },
-            ARGUMENTS_SIG,
-        );
+        this.print = new Builtin((_ctx: any, args) => {
+            this.out.push(args.map(showValue).join(" "));
+            return undefined;
+        }, ARGUMENTS_SIG);
         const builtins = new Module([], vfsURL("builtins.bk"), null);
         builtins.addUnshadowableFast("print", this.print);
         this.builtins = builtins;
@@ -632,8 +629,7 @@ describe("references", () => {
     };
     const indexingBuiltin = () =>
         new Builtin(
-            (_task: any, _env: any, _tb: any, _h: any, arr: any, i: any) =>
-                new IndexRef(arr, i),
+            (_ctx: any, arr: any, i: any) => new IndexRef(arr, i),
             TWO_ARGS_SIG,
         );
 
@@ -746,25 +742,13 @@ describe("references", () => {
         class TestRef extends Ref {
             form: any = null;
             stored: any = null;
-            *getValue(_task: any, _env: any, _tb: any, _h: any): TaskGen<any> {
+            *getValue(_ctx: any): TaskGen<any> {
                 return this.stored;
             }
-            *setValue(
-                _task: any,
-                _env: any,
-                _tb: any,
-                _h: any,
-                value: any,
-            ): TaskGen<void> {
+            *setValue(_ctx: any, value: any): TaskGen<void> {
                 this.stored = value;
             }
-            override *assign(
-                _task: any,
-                _env: any,
-                _tb: any,
-                _h: any,
-                form: any,
-            ): TaskGen<any> {
+            override *assign(_ctx: any, form: any): TaskGen<any> {
                 this.form = form;
                 return null;
             }
@@ -846,8 +830,7 @@ describe("compound assignment", () => {
         class Box {
             constructor(readonly v: number) {}
             __iadd__ = new Builtin(
-                (_t: any, _e: any, _tb: any, _h: any, other: any) =>
-                    new Box(box.v + other),
+                (_ctx: any, other: any) => new Box(box.v + other),
                 ONE_ARG_SIG,
             );
         }
@@ -857,13 +840,10 @@ describe("compound assignment", () => {
     testTest(test, "can mutate", (vm) => {
         const items = [1, 2];
         const list: any = { items };
-        list.__iadd__ = new Builtin(
-            (_t: any, _e: any, _tb: any, _h: any, other: any) => {
-                items.push(other);
-                return list;
-            },
-            ONE_ARG_SIG,
-        );
+        list.__iadd__ = new Builtin((_ctx: any, other: any) => {
+            items.push(other);
+            return list;
+        }, ONE_ARG_SIG);
         vm.evalStr("x += 3", { x: list });
         expect(items).toEqual([1, 2, 3]);
     });
@@ -876,7 +856,7 @@ describe("signature resolution", () => {
         (vm) => {
             const inner: any = {
                 __call__: new Builtin(
-                    (_t: any, _e: any, _tb: any, _h: any, x: any) => x + 1,
+                    (_ctx: any, x: any) => x + 1,
                     ONE_ARG_SIG,
                 ),
             };

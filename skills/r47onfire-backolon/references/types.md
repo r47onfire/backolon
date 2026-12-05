@@ -5,14 +5,14 @@
 ### `DocNode`
 Documentation tree markup node
 
-- I = italics
-- B = bold
-- P = paragraph
-- C = inline code
-- U = unordered list (bullets)
-- O = ordered list (numbers)
-- L = list item
-- R = reference to another function/macro
+- `i` = italics
+- `b` = bold
+- `p` = paragraph
+- `c` = inline code
+- `u` = unordered list (bullets)
+- `o` = ordered list (numbers)
+- `l` = list item
+- `r` = reference to another function/macro
 ```ts
 string | ["i", ...DocNode[]] | ["b", ...DocNode[]] | ["p", ...DocNode[]] | ["c", ...DocNode[]] | ["u", ...DocNode[]] | ["o", ...DocNode[]] | ["l", index: number | null, ...DocNode[]] | ["r", code: string] | ["r", display: string, group: string | undefined, path: string]
 ```
@@ -72,8 +72,7 @@ keyof BackolonErrorArgs
 
 ### `BuiltinFunc`
 A real function, ready to be wrapped in a Builtin: it is called with
-the task, the shared context every callable receives (the environment, and
-the traceback and handler stacks), and then the call's own arguments. See
+the Context the call runs in, and then the call's own arguments. See
 Signature for the order the arguments are passed.
 
 Note that a builtin function that is meant to _return_ a Javascript generator
@@ -84,7 +83,7 @@ returned, the values it yields will be exhausted and fed back into it
 immediately by the TaskGen driver loop, instead of letting the Backolon code
 use it.
 ```ts
-(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, args: SignatureToParameters<P>) => TaskGen<R> | PromiseLike<R> | R
+(ctx: Context, args: SignatureToParameters<P>) => TaskGen<R> | PromiseLike<R> | R
 ```
 
 ### `ParamKind`

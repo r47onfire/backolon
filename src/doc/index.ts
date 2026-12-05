@@ -7,14 +7,14 @@ import { stringify } from "lib0/json";
 /**
  * Documentation tree markup node
  *
- * - I = italics
- * - B = bold
- * - P = paragraph
- * - C = inline code
- * - U = unordered list (bullets)
- * - O = ordered list (numbers)
- * - L = list item
- * - R = reference to another function/macro
+ * - `i` = italics
+ * - `b` = bold
+ * - `p` = paragraph
+ * - `c` = inline code
+ * - `u` = unordered list (bullets)
+ * - `o` = ordered list (numbers)
+ * - `l` = list item
+ * - `r` = reference to another function/macro
  */
 export type DocNode =
     | string

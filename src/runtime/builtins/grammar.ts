@@ -134,14 +134,14 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             ),
             opt(rule("expr_sep")),
         ),
-        run: makeFormFunc(function* (task, env, traceback, handlers, node) {
+        run: makeFormFunc(function* (ctx, node) {
             const children = node.children!;
             for (let i = 0; i + 1 < children.length; i++)
                 // only the last form's value is the sequence's value, so
                 // only it is forwarded; the rest are evaluated for effect
-                yield* task.eval(children[i]!, env, traceback, handlers, []);
+                yield* ctx.task.eval(children[i]!, ctx, []);
             return children.length > 0
-                ? new TailCall(last(children), env)
+                ? new TailCall(last(children), ctx.env)
                 : null;
         }),
     },
@@ -177,8 +177,8 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             kw("keyword", "let"),
             alt(rule("let_loop_block"), rule("let_block"), rule("simple_let")),
         ),
-        run: makeFormFunc(function* (task, env, traceback, handlers, node) {
-            return new TailCall(node.children[0]!, env);
+        run: makeFormFunc(function* (ctx, node) {
+            return new TailCall(node.children[0]!, ctx.env);
         }),
     },
     // add a blank node before to prevent the single rule wrapped from being elided
@@ -1138,21 +1138,21 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
     hex: {
         def: seq(ignored(lit("0x")), cut(), regex(/[a-f0-9]+/i)),
         pure: true,
-        run: makeFormFunc(function* (task, env, traceback, handlers, node) {
+        run: makeFormFunc(function* (ctx, node) {
             return integerValue(leafText(node), 16);
         }),
     },
     bin: {
         def: seq(ignored(lit("0b")), cut(), regex(/[01]+/i)),
         pure: true,
-        run: makeFormFunc(function* (task, env, traceback, handlers, node) {
+        run: makeFormFunc(function* (ctx, node) {
             return integerValue(leafText(node), 2);
         }),
     },
     dec: {
         def: regex(/((?!0\d)\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?/i),
         pure: true,
-        run: makeFormFunc(function* (task, env, traceback, handlers, node) {
+        run: makeFormFunc(function* (ctx, node) {
             return decimalValue(leafText(node));
         }),
     },
@@ -1170,14 +1170,14 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
     r_escape: {
         def: tag("escape", regex(/\\./)),
         pure: true,
-        run: makeFormFunc(function* (task, env, traceback, handlers, node) {
+        run: makeFormFunc(function* (ctx, node) {
             return leafText(node).slice(1);
         }),
     },
     r_body: {
         def: tag("string", regex(/[^'\\]+/)),
         pure: true,
-        run: makeFormFunc(function* (task, env, traceback, handlers, node) {
+        run: makeFormFunc(function* (ctx, node) {
             return leafText(node);
         }),
     },
@@ -1250,19 +1250,10 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             bind("guard", false, nothing(), rule("exprs")),
             ignored(tag("escape", lit(")"))),
         ),
-        run: makeFormFunc(function* (task, env, traceback, handlers, node) {
-            const value = yield* task.eval(
-                node.children![0]!,
-                env,
-                traceback,
-                handlers,
-                [],
-            );
+        run: makeFormFunc(function* (ctx, node) {
+            const value = yield* ctx.task.eval(node.children![0]!, ctx, []);
             return yield* callValue(
-                task,
-                env,
-                traceback,
-                handlers,
+                ctx,
                 (Object(value) as Stringable).__str__,
                 value,
                 [],
@@ -1273,7 +1264,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
     i_body: {
         def: tag("string", regex(/[^"\\]+/)),
         pure: true,
-        run: makeFormFunc(function* (task, env, traceback, handlers, node) {
+        run: makeFormFunc(function* (ctx, node) {
             return leafText(node);
         }),
     },
@@ -1287,7 +1278,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
                 regex(/[gimsuvy]*/), // cSpell: ignore gimsuvy
             ),
         ),
-        run: makeFormFunc(function* (task, env, traceback, handlers, node) {
+        run: makeFormFunc(function* (ctx, node) {
             return new RegExp(
                 node.children![0]!.text!,
                 node.children![1]!.text!,
@@ -1299,7 +1290,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             ignored(nothing()),
             alt(rule("boolean_true"), rule("boolean_false")),
         ),
-        run: makeFormFunc(function* (task, env, traceback, handlers, node) {
+        run: makeFormFunc(function* (ctx, node) {
             return node.children![0]!.type === "boolean_true";
         }),
     },
@@ -1369,8 +1360,8 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             bind("guard", false, nothing(), rule("exprs")),
             op("punctuation", ")"),
         ),
-        run: makeFormFunc(function* (task, env, traceback, handlers, node) {
-            return new TailCall(node.children![0]!, env);
+        run: makeFormFunc(function* (ctx, node) {
+            return new TailCall(node.children![0]!, ctx.env);
         }),
     },
     name: {

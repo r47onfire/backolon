@@ -1,6 +1,5 @@
-import type { LinkedList } from "@r47onfire/game-math";
 import type { CSTNode } from "@r47onfire/nebula";
-import { BTypeError, type StackTreeNode } from "../errors";
+import { BTypeError } from "../errors";
 import {
     NativelyCallable,
     SIGNATURE,
@@ -8,36 +7,27 @@ import {
     type CallableObject,
     type Signature,
 } from "../obj";
+import type { Context } from "./context";
 import { doargs } from "./doargs";
-import type { Env } from "./env";
-import { handleError, type TryCatchHandler } from "./trycatch";
-import type { Task, TaskGen } from "./vm";
+import { handleError } from "./trycatch";
+import type { TaskGen } from "./vm";
 
 export function callValue<P extends Signature, R>(
-    task: Task,
-    env: Env,
-    traceback: LinkedList<StackTreeNode>,
-    handlers: LinkedList<TryCatchHandler>,
+    ctx: Context,
     f: Callable<P, R> | undefined,
     thisArg: any,
     args: CSTNode<any>[],
     computed?: false,
 ): TaskGen<R>;
 export function callValue<P extends Signature, R>(
-    task: Task,
-    env: Env,
-    traceback: LinkedList<StackTreeNode>,
-    handlers: LinkedList<TryCatchHandler>,
+    ctx: Context,
     f: Callable<P, R> | undefined,
     thisArg: any,
     args: any[],
     computed: true,
 ): TaskGen<R>;
 export function* callValue<P extends Signature, R>(
-    task: Task,
-    env: Env,
-    traceback: LinkedList<StackTreeNode>,
-    handlers: LinkedList<TryCatchHandler>,
+    ctx: Context,
     f: Callable<P, R> | undefined,
     thisArg: any,
     args: any[],
@@ -47,20 +37,13 @@ export function* callValue<P extends Signature, R>(
         0: callable,
         1: realThisArg,
         2: sig,
-    } = yield* toNativeCallable(task, env, traceback, handlers, f!, thisArg);
+    } = yield* toNativeCallable(ctx, f!, thisArg);
     const finalArgs: any[] = yield* computed
         ? // Conditional hack because Typescript doesn't like boolean to a function that's
           // overloaded with one overload true and the other overload false.
-          doargs(task, env, traceback, handlers, sig, args, true)
-        : doargs(task, env, traceback, handlers, sig, args, false);
-    return (yield* callable.run(
-        task,
-        env,
-        traceback,
-        handlers,
-        realThisArg,
-        finalArgs as any,
-    )) as R;
+          doargs(ctx, sig, args, true)
+        : doargs(ctx, sig, args, false);
+    return (yield* callable.run(ctx, realThisArg, finalArgs as any)) as R;
 }
 
 /**
@@ -71,10 +54,7 @@ export function* callValue<P extends Signature, R>(
  * nothing.
  */
 export function* toNativeCallable<P extends Signature>(
-    task: Task,
-    env: Env,
-    traceback: LinkedList<StackTreeNode>,
-    handlers: LinkedList<TryCatchHandler>,
+    ctx: Context,
     callee: Callable<P, any>,
     thisArg: any,
 ): TaskGen<[NativelyCallable<P, unknown>, unknown, P]> {
@@ -84,10 +64,7 @@ export function* toNativeCallable<P extends Signature>(
     for (;;) {
         if (seen.includes(current)) {
             current = yield* handleError(
-                task,
-                env,
-                traceback,
-                handlers,
+                ctx,
                 new BTypeError("backolon.call.implemented_by_self", [
                     callee,
                     seen,
@@ -105,10 +82,7 @@ export function* toNativeCallable<P extends Signature>(
             (typeof current !== "object" && typeof current !== "function")
         )
             current = yield* handleError(
-                task,
-                env,
-                traceback,
-                handlers,
+                ctx,
                 new BTypeError("backolon.call.not_callable", [callee]),
             );
     }

@@ -1,9 +1,7 @@
-import { LinkedList } from "@r47onfire/game-math";
 import { CSTNode } from "@r47onfire/nebula";
 import { isArray } from "lib0/array";
 import { abs } from "lib0/math";
 import { BSyntaxError, BTypeError } from "../../errors/classes";
-import { StackTreeNode } from "../../errors/compress";
 import { Builtin, Signature } from "../../obj/builtin_function";
 import {
     bool,
@@ -18,25 +16,16 @@ import {
     runBinaryMethod,
 } from "../../obj/protocol";
 import { callValue } from "../call";
-import { Env } from "../env";
-import { handleError, TryCatchHandler } from "../trycatch";
+import type { Context } from "../context";
+import { handleError } from "../trycatch";
 import type { Task, TaskGen } from "../vm";
 import { assignOrDestructure, destructure } from "./destructure";
 import { BackolonGrammarHooks } from "./hooks";
 
-function* forceToCSTNode(
-    task: Task,
-    env: Env,
-    traceback: LinkedList<StackTreeNode>,
-    handlers: LinkedList<TryCatchHandler>,
-    node: any,
-): TaskGen<CSTNode<any>> {
+function* forceToCSTNode(ctx: Context, node: any): TaskGen<CSTNode<any>> {
     while (!(node instanceof CSTNode)) {
         node = yield* handleError(
-            task,
-            env,
-            traceback,
-            handlers,
+            ctx,
             new BTypeError("backolon.eval.not_a_cst_node"),
         );
     }
@@ -60,28 +49,13 @@ const FORM_SIG: Signature<["node"], never, [], never> = {
  * so the narrowing to a node happens here, once.
  */
 export const makeFormFunc = (
-    impl: (
-        task: Task,
-        env: Env,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-        node: CSTNode<any>,
-    ) => TaskGen<any>,
+    impl: (ctx: Context, node: CSTNode<any>) => TaskGen<any>,
 ): BackolonGrammarHooks["run"] =>
     new Builtin<Signature<["node"], never, [], never>, any>(function* (
-        task,
-        env,
-        traceback,
-        handlers,
+        ctx,
         node,
     ) {
-        return yield* impl(
-            task,
-            env,
-            traceback,
-            handlers,
-            yield* forceToCSTNode(task, env, traceback, handlers, node),
-        );
+        return yield* impl(ctx, yield* forceToCSTNode(ctx, node));
     }, FORM_SIG);
 
 /**
@@ -153,74 +127,52 @@ const KNOWN_ESCAPES: Record<string, string> = {
  * part is pure -- a string with an interpolation in it is not, so it is
  * recomputed, and its interpolations re-evaluated, every time it is evaluated.
  */
-export const stringValue = function* (
-    task: Task,
-    env: Env,
-    traceback: LinkedList<StackTreeNode>,
-    handlers: LinkedList<TryCatchHandler>,
+export function* stringValue(
+    ctx: Context,
     node: CSTNode<any>,
 ): TaskGen<string> {
     if (pureValueCache.has(node)) return pureValueCache.get(node);
     let out = "";
     for (const part of node.children!)
-        out += yield* task.eval(part, env, traceback, handlers, []);
-    if (allPartsPure(task, node)) pureValueCache.set(node, out);
+        out += yield* ctx.task.eval(part, ctx, []);
+    if (allPartsPure(ctx.task, node)) pureValueCache.set(node, out);
     return out;
-};
+}
 
 /**
  * The run implementation for `number`: the value of its one part, cached the
  * same way as a string's -- every number part is pure, so a number literal is a
  * constant.
  */
-export const numberValue = function* (
-    task: Task,
-    env: Env,
-    traceback: LinkedList<StackTreeNode>,
-    handlers: LinkedList<TryCatchHandler>,
+export function* numberValue(
+    ctx: Context,
     node: CSTNode<any>,
 ): TaskGen<bigint | number> {
     if (pureValueCache.has(node)) return pureValueCache.get(node);
-    const value = yield* task.eval(
-        node.children![0]!,
-        env,
-        traceback,
-        handlers,
-        [],
-    );
-    if (allPartsPure(task, node)) pureValueCache.set(node, value);
+    const value = yield* ctx.task.eval(node.children![0]!, ctx, []);
+    if (allPartsPure(ctx.task, node)) pureValueCache.set(node, value);
     return value;
-};
+}
 
-export const hexEscape = makeFormFunc(
-    function* (task, env, traceback, handlers, node) {
-        return String.fromCodePoint(parseInt(leafText(node), 16));
-    },
-);
+export const hexEscape = makeFormFunc(function* (ctx, node) {
+    return String.fromCodePoint(parseInt(leafText(node), 16));
+});
 
-export const knownEscape = makeFormFunc(
-    function* (task, env, traceback, handlers, node) {
-        const ch = leafText(node);
-        const decoded = KNOWN_ESCAPES[ch];
-        if (decoded === undefined) {
-            return yield* handleError(
-                task,
-                env,
-                traceback,
-                handlers,
-                new BSyntaxError("backolon.string.unknown_escape", [ch]),
-            );
-        }
-        return decoded;
-    },
-);
+export const knownEscape = makeFormFunc(function* (ctx, node) {
+    const ch = leafText(node);
+    const decoded = KNOWN_ESCAPES[ch];
+    if (decoded === undefined) {
+        return yield* handleError(
+            ctx,
+            new BSyntaxError("backolon.string.unknown_escape", [ch]),
+        );
+    }
+    return decoded;
+});
 
 type FormImpl = Parameters<typeof makeFormFunc>[0];
 type DestructureImpl = (
-    task: Task,
-    env: Env,
-    traceback: LinkedList<StackTreeNode>,
-    handlers: LinkedList<TryCatchHandler>,
+    ctx: Context,
     node: CSTNode<any>,
     value: any,
     create: boolean,
@@ -254,13 +206,10 @@ export const makeDestructureFunc = (
     impl: DestructureImpl,
 ): BackolonGrammarHooks["destructure"] =>
     new Builtin<Signature<["node", "value", "create"], never, [], never>, any>(
-        function* (task, env, traceback, handlers, node, value, create) {
+        function* (ctx, node, value, create) {
             return yield* impl(
-                task,
-                env,
-                traceback,
-                handlers,
-                yield* forceToCSTNode(task, env, traceback, handlers, node),
+                ctx,
+                yield* forceToCSTNode(ctx, node),
                 value,
                 create as boolean,
             );
@@ -274,37 +223,22 @@ export const makeDestructureFunc = (
  * -- including the error for a name that does not exist -- happens in the
  * reference's `__get__`, not here.
  */
-export const nameValue: FormImpl = function* (
-    task,
-    env,
-    traceback,
-    handlers,
-    node,
-) {
-    return new RefWrapper(new NameRef(env, leafText(node)));
+export const nameValue: FormImpl = function* (ctx, node) {
+    return new RefWrapper(new NameRef(ctx.env, leafText(node)));
 };
 
 /** Destructuring into a name: declare it, or write through its reference. */
 export const nameDestructure: DestructureImpl = function* (
-    task,
-    env,
-    traceback,
-    handlers,
+    ctx,
     node,
     value,
     create,
 ) {
     const name = leafText(node);
     if (create) {
-        yield* env.add(name, value, task, traceback, handlers);
+        yield* ctx.env.add(name, value, ctx);
     } else {
-        yield* new NameRef(env, name).setValue(
-            task,
-            env,
-            traceback,
-            handlers,
-            value,
-        );
+        yield* new NameRef(ctx.env, name).setValue(ctx, value);
     }
 };
 
@@ -314,19 +248,11 @@ export const nameDestructure: DestructureImpl = function* (
  * value. Only the last link stays a reference; the evaluation of the whole form
  * reads it, as with a name.
  */
-export const indexingValue: FormImpl = function* (
-    task,
-    env,
-    traceback,
-    handlers,
-    node,
-) {
+export const indexingValue: FormImpl = function* (ctx, node) {
     const children = node.children!;
     // If the head is a chain that already went dead (a call on a `?.` link, say),
     // the wrapper reaches this handler, which keeps the next chain (here) from exploding.
-    let current = yield* task.eval(children[0]!, env, traceback, handlers, [
-        NoneWrapper,
-    ]);
+    let current = yield* ctx.task.eval(children[0]!, ctx, [NoneWrapper]);
     for (let i = 1; i + 1 < children.length; i += 2) {
         if (current instanceof NoneWrapper) return current;
         if (current instanceof None) return new NoneWrapper(current);
@@ -340,19 +266,11 @@ export const indexingValue: FormImpl = function* (
         const key =
             member.type === "name"
                 ? leafText(member)
-                : yield* task.eval(member, env, traceback, handlers, []);
+                : yield* ctx.task.eval(member, ctx, []);
         const ref = new IndexRef(current, key);
         current =
             i + 2 < children.length
-                ? yield* callValue(
-                      task,
-                      env,
-                      traceback,
-                      handlers,
-                      ref.__get__,
-                      ref,
-                      [],
-                  )
+                ? yield* callValue(ctx, ref.__get__, ref, [])
                 : new RefWrapper(ref);
     }
     return current;
@@ -364,23 +282,12 @@ export const indexingValue: FormImpl = function* (
  * it is returned as-is; the caller of the whole form decides whether it is read
  * (the usual case) or assigned through.
  */
-export const callImpl: FormImpl = function* (
-    task,
-    env,
-    traceback,
-    handlers,
-    node,
-) {
+export const callImpl: FormImpl = function* (ctx, node) {
     const { 0: calleeNode, 1: argsNode } = node.children!;
     // Whitelist NoneWrapper so we can chain its value calls
-    const callee = yield* task.eval(calleeNode!, env, traceback, handlers, [
-        NoneWrapper,
-    ]);
+    const callee = yield* ctx.task.eval(calleeNode!, ctx, [NoneWrapper]);
     return yield* callValue(
-        task,
-        env,
-        traceback,
-        handlers,
+        ctx,
         callee instanceof NoneWrapper ? callee.ref : callee,
         undefined,
         argsNode!.children!.slice(),
@@ -392,32 +299,19 @@ export const callImpl: FormImpl = function* (
  * (A collection with keyword items is a map; positional items among them are
  * not yet meaningful and are skipped.)
  */
-export const collectionValue: FormImpl = function* (
-    task,
-    env,
-    traceback,
-    handlers,
-    node,
-) {
+export const collectionValue: FormImpl = function* (ctx, node) {
     const children = node.children!;
     if (children.some((item) => item.type === "kw")) {
         const obj: Record<string, any> = {};
         for (const item of children) {
             if (item.type !== "kw") continue;
             const { 0: keyNode, 1: valueNode } = item.children!;
-            obj[leafText(keyNode!)] = yield* task.eval(
-                valueNode!,
-                env,
-                traceback,
-                handlers,
-                [],
-            );
+            obj[leafText(keyNode!)] = yield* ctx.task.eval(valueNode!, ctx, []);
         }
         return obj;
     }
     const arr: any[] = [];
-    for (const item of children)
-        arr.push(yield* task.eval(item, env, traceback, handlers, []));
+    for (const item of children) arr.push(yield* ctx.task.eval(item, ctx, []));
     return arr;
 };
 
@@ -427,10 +321,7 @@ export const collectionValue: FormImpl = function* (
  * pattern.
  */
 export const collectionDestructure: DestructureImpl = function* (
-    task,
-    env,
-    traceback,
-    handlers,
+    ctx,
     node,
     value,
     create,
@@ -438,10 +329,7 @@ export const collectionDestructure: DestructureImpl = function* (
     const children = node.children!;
     const mismatch = () =>
         handleError(
-            task,
-            env,
-            traceback,
-            handlers,
+            ctx,
             new BTypeError("backolon.variable.destructure_mismatch", [value]),
         );
     if (children.some((item) => item.type === "kw")) {
@@ -451,10 +339,7 @@ export const collectionDestructure: DestructureImpl = function* (
             if (item.type !== "kw") continue;
             const { 0: keyNode, 1: subpattern } = item.children!;
             yield* destructure(
-                task,
-                env,
-                traceback,
-                handlers,
+                ctx,
                 subpattern!,
                 value[leafText(keyNode!)],
                 create,
@@ -464,15 +349,7 @@ export const collectionDestructure: DestructureImpl = function* (
     }
     if (!isArray(value)) return yield* mismatch();
     for (let i = 0; i < children.length; i++) {
-        yield* destructure(
-            task,
-            env,
-            traceback,
-            handlers,
-            children[i]!,
-            value[i],
-            create,
-        );
+        yield* destructure(ctx, children[i]!, value[i], create);
     }
 };
 
@@ -482,47 +359,20 @@ export const collectionDestructure: DestructureImpl = function* (
  * "mul", ...) for a compound one.
  */
 const assignmentFactory = (op: string): FormImpl =>
-    function* (task, env, traceback, handlers, node) {
+    function* (ctx, node) {
         const { 0: targetNode, 1: valueNode } = node.children!;
         if (op === "=")
-            return yield* assignOrDestructure(
-                task,
-                env,
-                traceback,
-                handlers,
-                targetNode!,
-                valueNode!,
-            );
+            return yield* assignOrDestructure(ctx, targetNode!, valueNode!);
         // Every other assignment resolves the target once, reads it,
         // combines, and writes the result back through the same reference:
         // the target's parts are evaluated exactly once.
-        const target = yield* nodeToRef(
-            task,
-            env,
-            traceback,
-            handlers,
-            targetNode!,
-        );
-        const current = yield* callValue(
-            task,
-            env,
-            traceback,
-            handlers,
-            target.__get__,
-            target,
-            [],
-        );
+        const target = yield* nodeToRef(ctx, targetNode!);
+        const current = yield* callValue(ctx, target.__get__, target, []);
         if (op === "&&" || op === "||") {
-            const truthy = yield* bool(task, env, traceback, handlers, current);
+            const truthy = yield* bool(ctx, current);
             if ((op === "&&") !== truthy) return current;
-            const value = yield* task.eval(
-                valueNode!,
-                env,
-                traceback,
-                handlers,
-                [],
-            );
-            yield* target.setValue(task, env, traceback, handlers, value);
+            const value = yield* ctx.task.eval(valueNode!, ctx, []);
+            yield* target.setValue(ctx, value);
             return value;
         }
         // Try the in-place method first, only fall back to binary op if it
@@ -531,35 +381,15 @@ const assignmentFactory = (op: string): FormImpl =>
         const inPlaceMethod = current?.[`__i${op}__`];
         if (inPlaceMethod !== undefined) {
             // Call with the raw node, this allows __iop__s to be lazy
-            result = yield* callValue(
-                task,
-                env,
-                traceback,
-                handlers,
-                inPlaceMethod,
-                current,
-                [valueNode!],
-            );
+            result = yield* callValue(ctx, inPlaceMethod, current, [
+                valueNode!,
+            ]);
         }
         if (result === NotImplemented) {
-            const rhs = yield* task.eval(
-                valueNode!,
-                env,
-                traceback,
-                handlers,
-                [],
-            );
-            result = yield* runBinaryMethod(
-                task,
-                env,
-                traceback,
-                handlers,
-                op,
-                current,
-                rhs,
-            );
+            const rhs = yield* ctx.task.eval(valueNode!, ctx, []);
+            result = yield* runBinaryMethod(ctx, op, current, rhs);
         }
-        yield* target.setValue(task, env, traceback, handlers, result);
+        yield* target.setValue(ctx, result);
         return result;
     };
 
@@ -569,58 +399,25 @@ export const makeAugmentedAssignment = (
 ): BackolonGrammarHooks["run"] => makeFormFunc(assignmentFactory(op));
 
 /** `value -> target`: an assignment with the value on the left. */
-export const assignRevImpl: FormImpl = function* (
-    task,
-    env,
-    traceback,
-    handlers,
-    node,
-) {
+export const assignRevImpl: FormImpl = function* (ctx, node) {
     const { 0: valueNode, 1: targetNode } = node.children!;
-    return yield* assignOrDestructure(
-        task,
-        env,
-        traceback,
-        handlers,
-        targetNode!,
-        valueNode!,
-    );
+    return yield* assignOrDestructure(ctx, targetNode!, valueNode!);
 };
 
 /**
  * A simple `let`: each binding's value is destructured into its pattern,
  * declaring the pattern's names. A bare binding initializes to `null`.
  */
-export const simpleLetImpl: FormImpl = function* (
-    task,
-    env,
-    traceback,
-    handlers,
-    node,
-) {
+export const simpleLetImpl: FormImpl = function* (ctx, node) {
     const c = node.children![0]!.children;
     for (let i = 0; i < c.length; i++) {
         const binding = c[i]!;
         if (binding.type === "name") {
-            yield* env.add(leafText(binding), null, task, traceback, handlers);
+            yield* ctx.env.add(leafText(binding), null, ctx);
         } else {
             const { 0: pattern, 1: valueNode } = binding.children!;
-            const value = yield* task.eval(
-                valueNode!,
-                env,
-                traceback,
-                handlers,
-                [],
-            );
-            yield* destructure(
-                task,
-                env,
-                traceback,
-                handlers,
-                pattern!,
-                value,
-                true,
-            );
+            const value = yield* ctx.task.eval(valueNode!, ctx, []);
+            yield* destructure(ctx, pattern!, value, true);
         }
     }
     return null;
@@ -630,14 +427,8 @@ export const simpleLetImpl: FormImpl = function* (
  * `&target`: the reference the target denotes, as a plain value -- stored,
  * passed and returned like any other value, and never read implicitly.
  */
-export const refImpl: FormImpl = function* (
-    task,
-    env,
-    traceback,
-    handlers,
-    node,
-) {
-    return yield* nodeToRef(task, env, traceback, handlers, node.children![0]!);
+export const refImpl: FormImpl = function* (ctx, node) {
+    return yield* nodeToRef(ctx, node.children![0]!);
 };
 
 /**
@@ -645,26 +436,11 @@ export const refImpl: FormImpl = function* (
  * location-producing form evaluates to -- so a value position reads it, and an
  * assignment target position writes through it.
  */
-export const derefImpl: FormImpl = function* (
-    task,
-    env,
-    traceback,
-    handlers,
-    node,
-) {
-    const operand = yield* task.eval(
-        node.children![0]!,
-        env,
-        traceback,
-        handlers,
-        [],
-    );
+export const derefImpl: FormImpl = function* (ctx, node) {
+    const operand = yield* ctx.task.eval(node.children![0]!, ctx, []);
     if (!(operand instanceof Ref))
         return yield* handleError(
-            task,
-            env,
-            traceback,
-            handlers,
+            ctx,
             new BTypeError("backolon.operator.unary.wrong_type", [
                 "*",
                 operand,

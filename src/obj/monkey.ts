@@ -2,6 +2,7 @@ import { isArray } from "lib0/array";
 import { abs, max } from "lib0/math";
 import { BValueError, DivideByZeroError } from "../errors/classes";
 import { callValue } from "../runtime/call";
+import type { Context } from "../runtime/context";
 import { handleError } from "../runtime/trycatch";
 import {
     ARGUMENTS_SIG,
@@ -51,14 +52,7 @@ declare global {
     interface Function extends CallableObject<typeof ARGUMENTS_SIG, unknown> {}
 }
 
-Number.prototype.__add__ = new Builtin(function* (
-    this: number,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+Number.prototype.__add__ = new Builtin(function* (this: number, ctx, other) {
     if (typeof other === "boolean") other = Number(other);
     if (typeof other === "bigint") {
         if (Number.isInteger(Number(this))) {
@@ -75,14 +69,7 @@ Number.prototype.__add__ = new Builtin(function* (
 // addition is commutative, conversions included
 Number.prototype.__radd__ = Number.prototype.__add__;
 
-Number.prototype.__sub__ = new Builtin(function* (
-    this: number,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+Number.prototype.__sub__ = new Builtin(function* (this: number, ctx, other) {
     if (typeof other === "boolean") other = Number(other);
     if (typeof other === "bigint") {
         if (Number.isInteger(Number(this))) {
@@ -96,14 +83,7 @@ Number.prototype.__sub__ = new Builtin(function* (
     return NotImplemented;
 }, ONE_ARG_SIG);
 
-Number.prototype.__rsub__ = new Builtin(function* (
-    this: number,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+Number.prototype.__rsub__ = new Builtin(function* (this: number, ctx, other) {
     if (typeof other === "boolean") other = Number(other);
     if (typeof other === "bigint") {
         if (Number.isInteger(Number(this))) {
@@ -117,14 +97,7 @@ Number.prototype.__rsub__ = new Builtin(function* (
     return NotImplemented;
 }, ONE_ARG_SIG);
 
-Number.prototype.__mul__ = new Builtin(function* (
-    this: number,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+Number.prototype.__mul__ = new Builtin(function* (this: number, ctx, other) {
     if (typeof other === "boolean") other = Number(other);
     if (typeof other === "bigint") {
         if (Number.isInteger(Number(this))) {
@@ -141,23 +114,13 @@ Number.prototype.__mul__ = new Builtin(function* (
 // multiplication is commutative, conversions included
 Number.prototype.__rmul__ = Number.prototype.__mul__;
 
-Number.prototype.__div__ = new Builtin(function* (
-    this: number,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+Number.prototype.__div__ = new Builtin(function* (this: number, ctx, other) {
     if (typeof other === "boolean") other = Number(other);
     if (typeof other === "bigint") {
         if (Number.isInteger(Number(this))) {
             if (other === 0n) {
                 return yield* handleError(
-                    task,
-                    env,
-                    traceback,
-                    handlers,
+                    ctx,
                     new DivideByZeroError("backolon.operator.divide_by_zero", [
                         this,
                     ]),
@@ -173,23 +136,13 @@ Number.prototype.__div__ = new Builtin(function* (
     return NotImplemented;
 }, ONE_ARG_SIG);
 
-Number.prototype.__rdiv__ = new Builtin(function* (
-    this: number,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+Number.prototype.__rdiv__ = new Builtin(function* (this: number, ctx, other) {
     if (typeof other === "boolean") other = Number(other);
     if (typeof other === "bigint") {
         if (Number.isInteger(Number(this))) {
             if (this === 0) {
                 return yield* handleError(
-                    task,
-                    env,
-                    traceback,
-                    handlers,
+                    ctx,
                     new DivideByZeroError("backolon.operator.divide_by_zero", [
                         this,
                     ]),
@@ -205,36 +158,17 @@ Number.prototype.__rdiv__ = new Builtin(function* (
     return NotImplemented;
 }, ONE_ARG_SIG);
 
-Number.prototype.__neg__ = new Builtin(function* (
-    this: number,
-    task,
-    env,
-    traceback,
-    handlers,
-) {
+Number.prototype.__neg__ = new Builtin(function* (this: number) {
     return -this;
 }, NO_ARGS_SIG);
 
-Number.prototype.__abs__ = new Builtin(function* (
-    this: number,
-    task,
-    env,
-    traceback,
-    handlers,
-) {
+Number.prototype.__abs__ = new Builtin(function* (this: number) {
     return abs(this);
 }, NO_ARGS_SIG);
 
 // Ah, if only Javascript had preprocessor macros.
 
-Number.prototype.__lt__ = new Builtin(function* (
-    this: number,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+Number.prototype.__lt__ = new Builtin(function* (this: number, ctx, other) {
     // booleans compare as 0/1: bool is an int subclass
     if (typeof other === "boolean") other = Number(other);
     if (typeof other === "number" || typeof other === "bigint") {
@@ -243,14 +177,7 @@ Number.prototype.__lt__ = new Builtin(function* (
     return NotImplemented;
 }, ONE_ARG_SIG);
 
-Number.prototype.__gt__ = new Builtin(function* (
-    this: number,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+Number.prototype.__gt__ = new Builtin(function* (this: number, ctx, other) {
     if (typeof other === "boolean") other = Number(other);
     if (typeof other === "number" || typeof other === "bigint") {
         return this > other;
@@ -258,14 +185,7 @@ Number.prototype.__gt__ = new Builtin(function* (
     return NotImplemented;
 }, ONE_ARG_SIG);
 
-Number.prototype.__le__ = new Builtin(function* (
-    this: number,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+Number.prototype.__le__ = new Builtin(function* (this: number, ctx, other) {
     if (typeof other === "boolean") other = Number(other);
     if (typeof other === "number" || typeof other === "bigint") {
         return this <= other;
@@ -273,14 +193,7 @@ Number.prototype.__le__ = new Builtin(function* (
     return NotImplemented;
 }, ONE_ARG_SIG);
 
-Number.prototype.__ge__ = new Builtin(function* (
-    this: number,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+Number.prototype.__ge__ = new Builtin(function* (this: number, ctx, other) {
     if (typeof other === "boolean") other = Number(other);
     if (typeof other === "number" || typeof other === "bigint") {
         return this >= other;
@@ -288,14 +201,7 @@ Number.prototype.__ge__ = new Builtin(function* (
     return NotImplemented;
 }, ONE_ARG_SIG);
 
-Number.prototype.__eq__ = new Builtin(function* (
-    this: number,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+Number.prototype.__eq__ = new Builtin(function* (this: number, ctx, other) {
     if (typeof other === "boolean") other = Number(other);
     if (typeof other === "number") {
         return Number(this) === other;
@@ -306,14 +212,7 @@ Number.prototype.__eq__ = new Builtin(function* (
     return false;
 }, ONE_ARG_SIG);
 
-BigInt.prototype.__add__ = new Builtin(function* (
-    this: bigint,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+BigInt.prototype.__add__ = new Builtin(function* (this: bigint, ctx, other) {
     if (typeof other === "bigint") {
         return this + other;
     }
@@ -329,14 +228,7 @@ BigInt.prototype.__add__ = new Builtin(function* (
 // addition is commutative, conversions included
 BigInt.prototype.__radd__ = BigInt.prototype.__add__;
 
-BigInt.prototype.__sub__ = new Builtin(function* (
-    this: bigint,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+BigInt.prototype.__sub__ = new Builtin(function* (this: bigint, ctx, other) {
     if (typeof other === "bigint") {
         return this - other;
     }
@@ -349,14 +241,7 @@ BigInt.prototype.__sub__ = new Builtin(function* (
     return NotImplemented;
 }, ONE_ARG_SIG);
 
-BigInt.prototype.__rsub__ = new Builtin(function* (
-    this: bigint,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+BigInt.prototype.__rsub__ = new Builtin(function* (this: bigint, ctx, other) {
     if (typeof other === "bigint") {
         return other - this;
     }
@@ -369,14 +254,7 @@ BigInt.prototype.__rsub__ = new Builtin(function* (
     return NotImplemented;
 }, ONE_ARG_SIG);
 
-BigInt.prototype.__mul__ = new Builtin(function* (
-    this: bigint,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+BigInt.prototype.__mul__ = new Builtin(function* (this: bigint, ctx, other) {
     if (typeof other === "bigint") {
         return this * other;
     }
@@ -392,21 +270,11 @@ BigInt.prototype.__mul__ = new Builtin(function* (
 // multiplication is commutative, conversions included
 BigInt.prototype.__rmul__ = BigInt.prototype.__mul__;
 
-BigInt.prototype.__div__ = new Builtin(function* (
-    this: bigint,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+BigInt.prototype.__div__ = new Builtin(function* (this: bigint, ctx, other) {
     if (typeof other === "bigint") {
         if (other === 0n) {
             return yield* handleError(
-                task,
-                env,
-                traceback,
-                handlers,
+                ctx,
                 new BValueError("backolon.operator.divide_by_zero", [this]),
             );
         }
@@ -416,10 +284,7 @@ BigInt.prototype.__div__ = new Builtin(function* (
         if (Number.isInteger(other)) {
             if (other === 0) {
                 return yield* handleError(
-                    task,
-                    env,
-                    traceback,
-                    handlers,
+                    ctx,
                     new BValueError("backolon.operator.divide_by_zero", [this]),
                 );
             }
@@ -430,21 +295,11 @@ BigInt.prototype.__div__ = new Builtin(function* (
     return NotImplemented;
 }, ONE_ARG_SIG);
 
-BigInt.prototype.__rdiv__ = new Builtin(function* (
-    this: bigint,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+BigInt.prototype.__rdiv__ = new Builtin(function* (this: bigint, ctx, other) {
     if (typeof other === "bigint") {
         if (this === 0n) {
             return yield* handleError(
-                task,
-                env,
-                traceback,
-                handlers,
+                ctx,
                 new BValueError("backolon.operator.divide_by_zero", [other]),
             );
         }
@@ -454,10 +309,7 @@ BigInt.prototype.__rdiv__ = new Builtin(function* (
         if (Number.isInteger(other)) {
             if (this === 0n) {
                 return yield* handleError(
-                    task,
-                    env,
-                    traceback,
-                    handlers,
+                    ctx,
                     new BValueError("backolon.operator.divide_by_zero", [
                         other,
                     ]),
@@ -470,34 +322,15 @@ BigInt.prototype.__rdiv__ = new Builtin(function* (
     return NotImplemented;
 }, ONE_ARG_SIG);
 
-BigInt.prototype.__neg__ = new Builtin(function* (
-    this: bigint,
-    task,
-    env,
-    traceback,
-    handlers,
-) {
+BigInt.prototype.__neg__ = new Builtin(function* (this: bigint) {
     return -this;
 }, NO_ARGS_SIG);
 
-BigInt.prototype.__abs__ = new Builtin(function* (
-    this: bigint,
-    task,
-    env,
-    traceback,
-    handlers,
-) {
+BigInt.prototype.__abs__ = new Builtin(function* (this: bigint) {
     return this < 0n ? -this : this;
 }, NO_ARGS_SIG);
 
-BigInt.prototype.__lt__ = new Builtin(function* (
-    this: bigint,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+BigInt.prototype.__lt__ = new Builtin(function* (this: bigint, ctx, other) {
     // booleans compare as 0/1: bool is an int subclass
     if (typeof other === "boolean") other = Number(other);
     if (typeof other === "number" || typeof other === "bigint") {
@@ -506,14 +339,7 @@ BigInt.prototype.__lt__ = new Builtin(function* (
     return NotImplemented;
 }, ONE_ARG_SIG);
 
-BigInt.prototype.__gt__ = new Builtin(function* (
-    this: bigint,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+BigInt.prototype.__gt__ = new Builtin(function* (this: bigint, ctx, other) {
     if (typeof other === "boolean") other = Number(other);
     if (typeof other === "number" || typeof other === "bigint") {
         return this > other;
@@ -521,14 +347,7 @@ BigInt.prototype.__gt__ = new Builtin(function* (
     return NotImplemented;
 }, ONE_ARG_SIG);
 
-BigInt.prototype.__le__ = new Builtin(function* (
-    this: bigint,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+BigInt.prototype.__le__ = new Builtin(function* (this: bigint, ctx, other) {
     if (typeof other === "boolean") other = Number(other);
     if (typeof other === "number" || typeof other === "bigint") {
         return this <= other;
@@ -536,14 +355,7 @@ BigInt.prototype.__le__ = new Builtin(function* (
     return NotImplemented;
 }, ONE_ARG_SIG);
 
-BigInt.prototype.__ge__ = new Builtin(function* (
-    this: bigint,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+BigInt.prototype.__ge__ = new Builtin(function* (this: bigint, ctx, other) {
     if (typeof other === "boolean") other = Number(other);
     if (typeof other === "number" || typeof other === "bigint") {
         return this >= other;
@@ -551,14 +363,7 @@ BigInt.prototype.__ge__ = new Builtin(function* (
     return NotImplemented;
 }, ONE_ARG_SIG);
 
-BigInt.prototype.__eq__ = new Builtin(function* (
-    this: bigint,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+BigInt.prototype.__eq__ = new Builtin(function* (this: bigint, ctx, other) {
     if (typeof other === "boolean") return this === BigInt(other);
     if (typeof other === "bigint") {
         return this === other;
@@ -573,14 +378,7 @@ BigInt.prototype.__eq__ = new Builtin(function* (
 // every numeric method delegates to Number's with the value converted
 Reflect.setPrototypeOf(Boolean.prototype, Number.prototype);
 
-String.prototype.__add__ = new Builtin(function* (
-    this: string,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+String.prototype.__add__ = new Builtin(function* (this: string, ctx, other) {
     if (typeof other === "string") {
         return this + other;
     }
@@ -603,14 +401,7 @@ const repeatCount = (other: unknown): number | undefined => {
     return undefined;
 };
 
-String.prototype.__mul__ = new Builtin(function* (
-    this: string,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+String.prototype.__mul__ = new Builtin(function* (this: string, ctx, other) {
     const count = repeatCount(other);
     if (count !== undefined) {
         return this.repeat(count);
@@ -621,95 +412,46 @@ String.prototype.__mul__ = new Builtin(function* (
 // the count is the other operand either way around
 String.prototype.__rmul__ = String.prototype.__mul__;
 
-String.prototype.__lt__ = new Builtin(function* (
-    this: string,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+String.prototype.__lt__ = new Builtin(function* (this: string, ctx, other) {
     if (typeof other === "string") {
         return this < other;
     }
     return NotImplemented;
 }, ONE_ARG_SIG);
 
-String.prototype.__gt__ = new Builtin(function* (
-    this: string,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+String.prototype.__gt__ = new Builtin(function* (this: string, ctx, other) {
     if (typeof other === "string") {
         return this > other;
     }
     return NotImplemented;
 }, ONE_ARG_SIG);
 
-String.prototype.__le__ = new Builtin(function* (
-    this: string,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+String.prototype.__le__ = new Builtin(function* (this: string, ctx, other) {
     if (typeof other === "string") {
         return this <= other;
     }
     return NotImplemented;
 }, ONE_ARG_SIG);
 
-String.prototype.__ge__ = new Builtin(function* (
-    this: string,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+String.prototype.__ge__ = new Builtin(function* (this: string, ctx, other) {
     if (typeof other === "string") {
         return this >= other;
     }
     return NotImplemented;
 }, ONE_ARG_SIG);
 
-String.prototype.__eq__ = new Builtin(function* (
-    this: string,
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+String.prototype.__eq__ = new Builtin(function* (this: string, ctx, other) {
     return typeof other === "string" && this === other;
 }, ONE_ARG_SIG);
 
-Array.prototype.__add__ = new Builtin(function* (
-    this: unknown[],
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+Array.prototype.__add__ = new Builtin(function* (this: unknown[], ctx, other) {
     if (isArray(other)) {
         return [...this, ...other];
     }
     return NotImplemented;
 }, ONE_ARG_SIG);
 
-Array.prototype.__mul__ = new Builtin(function* (
-    this: unknown[],
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+Array.prototype.__mul__ = new Builtin(function* (this: unknown[], ctx, other) {
     const count = repeatCount(other);
     if (count !== undefined) {
         const out: unknown[] = [];
@@ -722,14 +464,7 @@ Array.prototype.__mul__ = new Builtin(function* (
 // the count is the other operand either way around
 Array.prototype.__rmul__ = Array.prototype.__mul__;
 
-Array.prototype.__eq__ = new Builtin(function* (
-    this: unknown[],
-    task,
-    env,
-    traceback,
-    handlers,
-    other,
-) {
+Array.prototype.__eq__ = new Builtin(function* (this: unknown[], ctx, other) {
     if (!isArray(other) || other.length !== this.length) {
         return false;
     }
@@ -738,16 +473,7 @@ Array.prototype.__eq__ = new Builtin(function* (
         const b: unknown = other[n];
         const eq =
             a?.__eq__ !== undefined
-                ? yield* callValue(
-                      task,
-                      env,
-                      traceback,
-                      handlers,
-                      a.__eq__,
-                      a,
-                      [b],
-                      true,
-                  )
+                ? yield* callValue(ctx, a.__eq__, a, [b], true)
                 : a === b;
         if (eq === NotImplemented) return NotImplemented;
         if (!eq) return false;
@@ -780,14 +506,7 @@ const objectMethod = (method: string, f: Builtin<any>) =>
     });
 objectMethod(
     "__eq__",
-    new Builtin(function* (
-        this: unknown,
-        task,
-        env,
-        traceback,
-        handlers,
-        other,
-    ) {
+    new Builtin(function* (this: unknown, ctx, other) {
         return this === other || NotImplemented;
     }, ONE_ARG_SIG),
 );
@@ -795,35 +514,17 @@ objectMethod(
 // By default, if an object defined __eq__ but not __ne__ it ends up here.
 objectMethod(
     "__ne__",
-    new Builtin(function* (this: any, task, env, traceback, handlers, other) {
-        const result = yield* callValue(
-            task,
-            env,
-            traceback,
-            handlers,
-            this.__eq__,
-            this,
-            [other],
-            true,
-        );
+    new Builtin(function* (this: any, ctx, other) {
+        const result = yield* callValue(ctx, this.__eq__, this, [other], true);
         return result === NotImplemented ? result : !result;
     }, ONE_ARG_SIG),
 );
 
 objectMethod(
     "__bool__",
-    new Builtin(function* (this: any, task, env, traceback, handlers) {
+    new Builtin(function* (this: any, ctx) {
         const result: number | typeof NotImplemented = this.__len__
-            ? yield* callValue(
-                  task,
-                  env,
-                  traceback,
-                  handlers,
-                  this.__len__,
-                  this,
-                  [],
-                  true,
-              )
+            ? yield* callValue(ctx, this.__len__, this, [], true)
             : NotImplemented;
         if (result !== NotImplemented) return result > 0;
         return Boolean(this);
@@ -835,32 +536,20 @@ objectMethod(
  * (negate=true).
  */
 const testEqual = function* (
-    task: any,
-    env: any,
-    traceback: any,
-    handlers: any,
+    ctx: Context,
     self: any,
     other: any,
     negate: boolean,
 ) {
     const method = negate ? self.__ne__ : self.__eq__;
-    const result = yield* callValue(
-        task,
-        env,
-        traceback,
-        handlers,
-        method,
-        self,
-        [other],
-        true,
-    );
+    const result = yield* callValue(ctx, method, self, [other], true);
     return result === NotImplemented ? (self === other) !== negate : result;
 };
 
 enum Finish {
-    /** A false value settles it; a true one defers to **ne** */
+    /** A false value settles it; a true one defers to `__ne__` */
     AND_NE,
-    /** A true value settles it; a false one defers to **eq** */
+    /** A true value settles it; a false one defers to `__eq__` */
     OR_EQ,
     /** No other method needs to be consulted to find the answer */
     ALL,
@@ -899,10 +588,7 @@ const derivations: Partial<Record<ComparisonOp, readonly Derivation[]>> = {
 };
 
 const deriveCompare = function* (
-    task: any,
-    env: any,
-    traceback: any,
-    handlers: any,
+    ctx: Context,
     self: any,
     other: any,
     op: ComparisonOp,
@@ -916,41 +602,16 @@ const deriveCompare = function* (
         ) {
             continue;
         }
-        const result = yield* callValue(
-            task,
-            env,
-            traceback,
-            handlers,
-            method,
-            self,
-            [other],
-            true,
-        );
+        const result = yield* callValue(ctx, method, self, [other], true);
         if (result === NotImplemented) continue;
         const value = negate ? !result : result;
         if (finish === Finish.ALL) return value;
         if (finish === Finish.AND_NE) {
             if (!value) return false;
-            return yield* testEqual(
-                task,
-                env,
-                traceback,
-                handlers,
-                self,
-                other,
-                true,
-            );
+            return yield* testEqual(ctx, self, other, true);
         }
         if (value) return true;
-        return yield* testEqual(
-            task,
-            env,
-            traceback,
-            handlers,
-            self,
-            other,
-            false,
-        );
+        return yield* testEqual(ctx, self, other, false);
     }
     return NotImplemented;
 };
@@ -958,23 +619,8 @@ const deriveCompare = function* (
 for (const method of ["lt", "gt", "le", "ge"] as ComparisonOp[]) {
     objectMethod(
         `__${method}__`,
-        new Builtin(function* (
-            this: any,
-            task,
-            env,
-            traceback,
-            handlers,
-            other,
-        ) {
-            return yield* deriveCompare(
-                task,
-                env,
-                traceback,
-                handlers,
-                this,
-                other,
-                method,
-            );
+        new Builtin(function* (this: any, ctx, other) {
+            return yield* deriveCompare(ctx, this, other, method);
         }, ONE_ARG_SIG),
     );
 }
@@ -992,12 +638,9 @@ objectMethod(
 
 Function.prototype.__call__ = new Builtin(function* (
     this: Function,
-    task,
-    env,
-    traceback,
-    handlers,
+    ctx,
     args,
 ) {
-    task.vm.emit("call_js_function", [this, args]);
+    ctx.task.vm.emit("call_js_function", [this, args]);
     return this(...args);
 }, ARGUMENTS_SIG);

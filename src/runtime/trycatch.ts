@@ -1,10 +1,9 @@
-import type { LinkedList } from "@r47onfire/game-math";
-import type { BaseBackolonError, StackTreeNode } from "../errors";
+import type { BaseBackolonError } from "../errors";
 import type { Builtin } from "../obj/builtin_function";
 import type { BLOCK_SIG } from "./block";
 import { callValue } from "./call";
-import type { Env } from "./env";
-import type { Task, TaskGen } from "./vm";
+import type { Context } from "./context";
+import type { TaskGen } from "./vm";
 
 export interface TryCatchHandler {
     /** Used for `instanceof` testing to run the handler. */
@@ -20,22 +19,16 @@ export interface TryCatchHandler {
  * error.
  */
 export function* handleError(
-    task: Task,
-    env: Env,
-    traceback: LinkedList<StackTreeNode>,
-    handlers: LinkedList<TryCatchHandler>,
+    ctx: Context,
     error: BaseBackolonError,
 ): TaskGen<any> {
-    error.traceback ??= traceback;
+    error.traceback ??= ctx.traceback;
 
-    for (let n = handlers; n; n = n.next) {
+    for (let n = ctx.handlers; n; n = n.next) {
         const { cls, handler } = n.value;
         if (error instanceof cls) {
             return yield* callValue(
-                task,
-                env,
-                traceback,
-                n.next,
+                ctx.setHandlers(n.next),
                 handler,
                 undefined,
                 [error],

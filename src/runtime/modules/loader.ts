@@ -1,12 +1,9 @@
-import type { Importer } from "./importer";
-import type { Module } from "./module";
-import type { BackolonVM, Task, TaskGen } from "../vm";
-import { LinkedList } from "@r47onfire/game-math";
 import { parseToCST } from "@r47onfire/nebula";
 import { condenseCST } from "@r47onfire/nebula/compile";
-import type { Env } from "../env";
-import { StackTreeNode } from "../../errors";
-import { TryCatchHandler } from "../trycatch";
+import type { Context } from "../context";
+import type { BackolonVM, TaskGen } from "../vm";
+import type { Importer } from "./importer";
+import type { Module } from "./module";
 
 /**
  * Object whose job it is to download or open the file and then load its
@@ -24,11 +21,8 @@ export abstract class Loader {
      * given {@link Module}. Should push opcodes to do so.
      */
     abstract load(
-        task: Task,
-        env: Env,
+        ctx: Context,
         module: Module,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
         url: URL,
         importer: Importer,
     ): TaskGen<void>;
@@ -39,22 +33,12 @@ export class JavascriptModuleLoader extends Loader {
     match(url: URL): Loader | undefined {
         if (url.pathname.endsWith(".js")) return this;
     }
-    *load(
-        task: Task,
-        env: Env,
-        module: Module,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-        url: URL,
-        importer: Importer,
-    ) {
-        yield* (yield* importer.getImport(
-            task,
-            env,
-            traceback,
-            handlers,
-            url,
-        )).setup(module, url.searchParams, task.vm);
+    *load(ctx: Context, module: Module, url: URL, importer: Importer) {
+        yield* (yield* importer.getImport(ctx, url)).setup(
+            module,
+            url.searchParams,
+            ctx.task.vm,
+        );
     }
 }
 
@@ -66,16 +50,13 @@ export class JavascriptModuleLoader extends Loader {
 //         if (url.pathname.endsWith(".bk.json")) return this;
 //     }
 //     *load(
-//         task: Task,
-//         env: Env,
+//         ctx, Context,
 //         module: Module,
-//         traceback: LinkedList<StackTreeNode>,
-//         handlers: LinkedList<TryCatchHandler>,
 //         url: URL,
 //         importer: Importer,
 //     ) {
-//         const code = yield* importer.getJSON(task, env, traceback, handlers, url);
-//         return yield* task.eval(code, module, traceback, handlers, []);
+//         const code = yield* importer.getJSON(ctx, url);
+//         return yield* ctx.task.eval(code, ctx.setEnv(module), []);
 //     }
 // }
 
@@ -87,17 +68,15 @@ export class JavascriptModuleLoader extends Loader {
  * entry, a /command's code).
  */
 export function* loadModuleText(
-    task: Task,
+    ctx: Context,
     module: Module,
-    traceback: LinkedList<StackTreeNode>,
-    handlers: LinkedList<TryCatchHandler>,
     url: URL,
     text: string,
 ): TaskGen<void> {
     const forms = condenseCST(
-        parseToCST(text, url, 0, "toplevel_exprs", task.grammar, "exprs"),
+        parseToCST(text, url, 0, "toplevel_exprs", ctx.task.grammar, "exprs"),
     );
-    yield* task.eval(forms, module, traceback, handlers, []);
+    yield* ctx.task.eval(forms, ctx.setEnv(module), []);
 }
 
 /** Loader that handles loading Backolon source code */
@@ -105,22 +84,12 @@ export class BackolonSourceModuleLoader extends Loader {
     match(url: URL): Loader | undefined {
         if (url.pathname.endsWith(".bk")) return this;
     }
-    *load(
-        task: Task,
-        env: Env,
-        module: Module,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-        url: URL,
-        importer: Importer,
-    ) {
-        const text = yield* importer.getText(
-            task,
-            env,
-            traceback,
-            handlers,
+    *load(ctx: Context, module: Module, url: URL, importer: Importer) {
+        yield* loadModuleText(
+            ctx,
+            module,
             url,
+            yield* importer.getText(ctx, url),
         );
-        yield* loadModuleText(task, module, traceback, handlers, url, text);
     }
 }

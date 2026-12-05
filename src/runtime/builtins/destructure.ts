@@ -1,11 +1,8 @@
-import type { LinkedList } from "@r47onfire/game-math";
 import type { CSTNode } from "@r47onfire/nebula";
-import { Env } from "..";
-import type { StackTreeNode } from "../../errors";
+import { type Context } from "..";
 import { directAssign, nodeToRef } from "../../obj";
 import { callValue } from "../call";
-import type { TryCatchHandler } from "../trycatch";
-import { type Task, type TaskGen } from "../vm";
+import { type TaskGen } from "../vm";
 
 /**
  * Distribute an already-evaluated value into an assignment target.
@@ -16,42 +13,33 @@ import { type Task, type TaskGen } from "../vm";
  * with no hook is a single location: it is resolved to a reference and the
  * whole value is written through it.
  *
- * @param env The environment the assignment is occurring in, in which new
- *   variables should be declared (if `create` is true).
+ * @param ctx The context the assignment is occurring in; new variables are
+ *   declared in its environment (if `create` is true).
  * @param assignmentTarget The CST node of the expression being assigned.
  * @param assignedValue The value to assign.
  * @param create True if this is a declaration (i.e. the `let` keyword), which
  *   declares name leaves in `env` instead of writing through them.
  */
 export function* destructure(
-    task: Task,
-    env: Env,
-    traceback: LinkedList<StackTreeNode>,
-    handlers: LinkedList<TryCatchHandler>,
+    ctx: Context,
     assignmentTarget: CSTNode<any>,
     assignedValue: any,
     create: boolean,
 ): TaskGen<any> {
-    const rule = task.grammar[assignmentTarget.type];
+    const rule = ctx.task.grammar[assignmentTarget.type];
     if (rule?.destructure !== undefined) {
         return yield* callValue(
-            task,
-            env,
-            traceback,
-            handlers,
+            ctx,
             rule.destructure,
             rule,
             [assignmentTarget, assignedValue, create],
             true,
         );
     }
-    yield* (yield* nodeToRef(
-        task,
-        env,
-        traceback,
-        handlers,
-        assignmentTarget,
-    )).setValue(task, env, traceback, handlers, assignedValue);
+    yield* (yield* nodeToRef(ctx, assignmentTarget)).setValue(
+        ctx,
+        assignedValue,
+    );
 }
 
 /**
@@ -63,33 +51,15 @@ export function* destructure(
  * the value form unevaluated.
  */
 export function* assignOrDestructure(
-    task: Task,
-    env: Env,
-    traceback: LinkedList<StackTreeNode>,
-    handlers: LinkedList<TryCatchHandler>,
+    ctx: Context,
     targetNode: CSTNode<any>,
     valueNode: CSTNode<any>,
 ): TaskGen<any> {
-    const rule = task.grammar[targetNode.type];
+    const rule = ctx.task.grammar[targetNode.type];
     if (rule?.destructure !== undefined) {
-        const value = yield* task.eval(valueNode, env, traceback, handlers, []);
-        yield* destructure(
-            task,
-            env,
-            traceback,
-            handlers,
-            targetNode,
-            value,
-            false,
-        );
+        const value = yield* ctx.task.eval(valueNode, ctx, []);
+        yield* destructure(ctx, targetNode, value, false);
         return value;
     }
-    return yield* directAssign(
-        task,
-        env,
-        traceback,
-        handlers,
-        targetNode,
-        valueNode,
-    );
+    return yield* directAssign(ctx, targetNode, valueNode);
 }

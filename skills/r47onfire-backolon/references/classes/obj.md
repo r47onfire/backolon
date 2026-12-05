@@ -11,7 +11,7 @@ constructor<P, R>(signature: P): NativelyCallable<P, R>
 **Properties:**
 - `[SIGNATURE]: P`
 **Methods:**
-- `run(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, thisArg: any, realArgs: Tuple<any, SignatureToParameters<P>["length"]>): TaskGen<R>`
+- `run(ctx: Context, thisArg: any, realArgs: Tuple<any, SignatureToParameters<P>["length"]>): TaskGen<R>`
 
 ### `Builtin`
 A real function wrapped up as a Callable, together with the signature its
@@ -28,7 +28,7 @@ constructor<P, R>(func: BuiltinFunc<P, R>, signature: P): Builtin<P, R>
 - `func: BuiltinFunc<P, R>`
 - `[SIGNATURE]: P`
 **Methods:**
-- `run(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, thisArg: any, realArgs: Tuple<any, SignatureToParameters<P>["length"]>): TaskGen<R>`
+- `run(ctx: Context, thisArg: any, realArgs: Tuple<any, SignatureToParameters<P>["length"]>): TaskGen<R>`
 
 ### `Wrapper`
 A value that wraps another value: produces the wrapped value from
@@ -44,7 +44,7 @@ constructor(): Wrapper
 The default value is a Builtin that simply calls unwrap; a
 subclass may replace it with another Callable after `super()`.
 **Methods:**
-- `unwrap(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>): TaskGen<any>`
+- `unwrap(ctx: Context): TaskGen<any>`
 
 ### `TailCall`
 A form's run handler returns this to say "my value is this other form's
@@ -65,7 +65,7 @@ constructor(form: CSTNode<any>, env: Env): TailCall
 - `env: Env` — The environment to evaluate it in (a forwarder may cross scopes).
 *Inherits 1 properties from `Wrapper` — see [`Wrapper`](../wrapper.md)*
 **Methods:**
-- `unwrap(task: Task, _env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>): TaskGen<any>`
+- `unwrap(ctx: Context): TaskGen<any>`
 
 ### `Ref`
 A reference to an assignable slot, with a `__get__` and a `__set__` to read
@@ -85,11 +85,11 @@ constructor(): Ref
 **Methods:**
 - `[hasInstance](x: unknown): x is Ref` — Ref is duck typed - anything with a `__get__` and `__set__` is considered
 a Ref.
-- `assign(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, form: CSTNode<any>): TaskGen<any>` — Default: evaluate the form, store the value, and return it (assignment is
+- `assign(ctx: Context, form: CSTNode<any>): TaskGen<any>` — Default: evaluate the form, store the value, and return it (assignment is
 an expression). Override this in subclasses that need to skip evaluation
 of values.
-- `getValue(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>): TaskGen<any>` — Read this location's current value.
-- `setValue(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, value: any): TaskGen<void>` — Store an already-computed value in this location.
+- `getValue(ctx: Context): TaskGen<any>` — Read this location's current value.
+- `setValue(ctx: Context, value: any): TaskGen<void>` — Store an already-computed value in this location.
 
 ### `NameRef`
 A reference to a variable: reads and writes go through the Env.
@@ -105,9 +105,9 @@ defines it).
 **Methods:**
 - `[hasInstance](x: unknown): x is Ref` — Ref is duck typed - anything with a `__get__` and `__set__` is considered
 a Ref.
-- `getValue(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>): TaskGen<any>` — Read this location's current value.
-- `setValue(task: Task, _env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, value: any): TaskGen<void>` — Store an already-computed value in this location.
-- `assign(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, form: CSTNode<any>): TaskGen<any>` — Default: evaluate the form, store the value, and return it (assignment is
+- `getValue(ctx: Context): TaskGen<any>` — Read this location's current value.
+- `setValue(ctx: Context, value: any): TaskGen<void>` — Store an already-computed value in this location.
+- `assign(ctx: Context, form: CSTNode<any>): TaskGen<any>` — Default: evaluate the form, store the value, and return it (assignment is
 an expression). Override this in subclasses that need to skip evaluation
 of values.
 
@@ -126,8 +126,8 @@ constructor(container: any, key: any): IndexRef
 - `[hasInstance](x: unknown): x is Ref` — Ref is duck typed - anything with a `__get__` and `__set__` is considered
 a Ref.
 - `getValue(): TaskGen<any>` — Read this location's current value.
-- `setValue(_task: Task, _env: Env, _traceback: LinkedList<StackTreeNode>, _handlers: LinkedList<TryCatchHandler>, value: any): TaskGen<void>` — Store an already-computed value in this location.
-- `assign(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, form: CSTNode<any>): TaskGen<any>` — Default: evaluate the form, store the value, and return it (assignment is
+- `setValue(ctx: Context, value: any): TaskGen<void>` — Store an already-computed value in this location.
+- `assign(ctx: Context, form: CSTNode<any>): TaskGen<any>` — Default: evaluate the form, store the value, and return it (assignment is
 an expression). Override this in subclasses that need to skip evaluation
 of values.
 
@@ -144,7 +144,7 @@ constructor(ref: Ref): RefWrapper
 - `ref: Ref`
 *Inherits 1 properties from `Wrapper` — see [`Wrapper`](../wrapper.md)*
 **Methods:**
-- `unwrap(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>): TaskGen<any>`
+- `unwrap(ctx: Context): TaskGen<any>`
 
 ### `None`
 A dead reference used as an intermediary in a `?.` chain to denote once a
@@ -189,4 +189,4 @@ constructor(none: None): NoneWrapper
 ```
 *Inherits 2 properties from `RefWrapper` — see [`RefWrapper`](../refwrapper.md)*
 **Methods:**
-- `unwrap(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>): TaskGen<any>`
+- `unwrap(ctx: Context): TaskGen<any>`

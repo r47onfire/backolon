@@ -1,10 +1,7 @@
-import type { LinkedList } from "@r47onfire/game-math";
 import { CSTNode } from "@r47onfire/nebula";
 import { parse } from "lib0/json";
-import type { StackTreeNode } from "../../errors";
-import type { Env } from "../env";
-import type { TryCatchHandler } from "../trycatch";
-import type { Task, TaskGen } from "../vm";
+import type { Context } from "../context";
+import type { TaskGen } from "../vm";
 import type { Importer } from "./importer";
 import { JSModule } from "./jsmod";
 
@@ -25,60 +22,28 @@ export abstract class Finder {
      */
     abstract match(url: URL): Finder | undefined;
     /** Whether a file exists at `url`. */
-    abstract stat(
-        task: Task,
-        env: Env,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-        url: URL,
-    ): TaskGen<boolean>;
+    abstract stat(ctx: Context, url: URL): TaskGen<boolean>;
     /**
      * The raw bytes of the file at `path`. The base implementation just throws;
      * finders override the fetch methods for the URLs they serve.
      */
-    *getBytes(
-        task: Task,
-        env: Env,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-        path: URL,
-    ): TaskGen<Uint8Array> {
+    *getBytes(ctx: Context, path: URL): TaskGen<Uint8Array> {
         throw new Error("getBytes() not implemented");
     }
     /** The file at `path`, decoded as UTF-8 text. */
-    *getText(
-        task: Task,
-        env: Env,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-        path: URL,
-    ): TaskGen<string> {
-        return defaultDecoder.decode(
-            yield* this.getBytes(task, env, traceback, handlers, path),
-        );
+    *getText(ctx: Context, path: URL): TaskGen<string> {
+        return defaultDecoder.decode(yield* this.getBytes(ctx, path));
     }
     /** The file at `path`, parsed as JSON. */
-    *getJSON(
-        task: Task,
-        env: Env,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-        path: URL,
-    ): TaskGen<CSTNode<any>> {
-        return parse(yield* this.getText(task, env, traceback, handlers, path));
+    *getJSON(ctx: Context, path: URL): TaskGen<CSTNode<any>> {
+        return parse(yield* this.getText(ctx, path));
     }
     /**
      * The file at `path`, imported as a Javascript module. By default, this
      * `import()`s the given URL directly, without going through other methods,
      * and relies on the Javascript engine's ability to find and load the file.
      */
-    *getImport(
-        task: Task,
-        env: Env,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-        path: URL,
-    ): TaskGen<JSModule> {
+    *getImport(ctx: Context, path: URL): TaskGen<JSModule> {
         return yield import(path.href);
     }
 }

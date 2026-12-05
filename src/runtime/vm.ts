@@ -1,21 +1,18 @@
-import {
-    EventDispatcher,
-    insertionSort,
-    LinkedList,
-} from "@r47onfire/game-math";
+import { EventDispatcher, insertionSort } from "@r47onfire/game-math";
 import { CSTNode, Memo } from "@r47onfire/nebula";
 import { BaseBackolonError, BTypeError, RuntimeError } from "../errors";
-import { StackEntryKind, type StackTreeNode, tbAdd } from "../errors/compress";
+import { StackEntryKind } from "../errors/compress";
 import { isWrapper, TailCall, type WrapperClass } from "../obj/protocol";
 import { BackolonAuditEvents } from "./audit";
 import { backolonGrammar } from "./builtins/grammar";
 import { callValue } from "./call";
+import { Context } from "./context";
 import { Env } from "./env";
 import { Importer } from "./modules/importer";
 import { loadModuleText } from "./modules/loader";
 import { Module } from "./modules/module";
 import { TaskEvents } from "./taskEvents";
-import { handleError, TryCatchHandler } from "./trycatch";
+import { handleError } from "./trycatch";
 
 export type TaskGen<T> = Generator<PromiseLike<any>, T, any>;
 
@@ -53,7 +50,7 @@ export class BackolonVM extends EventDispatcher<BackolonAuditEvents> {
             if (t2) return t2;
         }
         const t = new Task(this, id, priority);
-        t.gen = t.eval(form, env, null, null, []);
+        t.gen = t.eval(form, new Context(t, env, null, null), []);
         this.#tasks.push(t);
         insertionSort(this.#tasks, (t1, t2) => t2.priority - t1.priority);
         return t;
@@ -83,14 +80,16 @@ export class BackolonVM extends EventDispatcher<BackolonAuditEvents> {
         if (source !== undefined) {
             const m = this.createAndCacheModule(url, null);
             m.addUnshadowableFast("__main__", true);
-            yield* loadModuleText(task, m, null, null, url, source);
+            yield* loadModuleText(
+                new Context(task, new Env(), null, null),
+                m,
+                url,
+                source,
+            );
             return m;
         }
         return yield* this.importer.loadModule(
-            task,
-            new Env(),
-            null,
-            null,
+            new Context(task, new Env(), null, null),
             null,
             url,
             true,
@@ -125,7 +124,7 @@ export class BackolonVM extends EventDispatcher<BackolonAuditEvents> {
     /** A throwaway task evaluating one form, for {@link call}/{@link callAsync}. */
     #callTask(form: CSTNode<any>, env: Env): Task {
         const task = new Task(this, "__call__", 0);
-        task.gen = task.eval(form, env, null, null, []);
+        task.gen = task.eval(form, new Context(task, env, null, null), []);
         return task;
     }
     /**
@@ -283,26 +282,20 @@ export class Task extends EventDispatcher<TaskEvents> {
      */
     *eval(
         form: CSTNode<any>,
-        env: Env,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
+        ctx: Context,
         wrappers: WrapperClass[],
     ): TaskGen<any> {
         let currentForm = form;
-        let currentEnv = env;
+        let currentCtx = ctx;
         for (;;) {
             const rule = this.grammar[currentForm.type];
             if (!rule) {
                 currentForm = yield* handleError(
-                    this,
-                    currentEnv,
-                    tbAdd(
+                    currentCtx.addTraceback(
                         currentForm.type ?? undefined,
                         currentForm.span,
                         StackEntryKind.SYNTAX,
-                        traceback,
                     ),
-                    handlers,
                     new BTypeError("backolon.eval.unknown_cst_type", [
                         currentForm,
                     ]),
@@ -311,15 +304,11 @@ export class Task extends EventDispatcher<TaskEvents> {
             }
             if (!rule.run) {
                 currentForm = yield* handleError(
-                    this,
-                    currentEnv,
-                    tbAdd(
+                    currentCtx.addTraceback(
                         currentForm.type ?? undefined,
                         currentForm.span,
                         StackEntryKind.SYNTAX,
-                        traceback,
                     ),
-                    handlers,
                     new BTypeError("backolon.eval.cst_type_not_runnable", [
                         currentForm,
                     ]),
@@ -327,10 +316,7 @@ export class Task extends EventDispatcher<TaskEvents> {
                 continue;
             }
             let x = yield* callValue(
-                this,
-                currentEnv,
-                traceback,
-                handlers,
+                currentCtx,
                 rule.run,
                 rule,
                 [currentForm],
@@ -339,20 +325,11 @@ export class Task extends EventDispatcher<TaskEvents> {
             for (;;) {
                 if (x instanceof TailCall) {
                     currentForm = x.form;
-                    currentEnv = x.env;
+                    currentCtx = currentCtx.setEnv(x.env);
                     break;
                 }
                 if (isWrapper(x) && !wrappers.some((cls) => x instanceof cls))
-                    x = yield* callValue(
-                        this,
-                        currentEnv,
-                        traceback,
-                        handlers,
-                        x.__unwrap__,
-                        x,
-                        [],
-                        true,
-                    );
+                    x = yield* callValue(currentCtx, x.__unwrap__, x, [], true);
                 else return x;
             }
         }

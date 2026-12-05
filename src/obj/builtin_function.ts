@@ -1,14 +1,10 @@
-import { LinkedList } from "@r47onfire/game-math";
 import { CSTNode } from "@r47onfire/nebula";
-import { StackTreeNode } from "../errors";
-import type { Env, Task, TaskGen } from "../runtime";
-import { TryCatchHandler } from "../runtime/trycatch";
+import type { Context, Env, TaskGen } from "../runtime";
 import { AnyTuple, Identifier, Tuple } from "../utils";
 
 /**
  * A real function, ready to be wrapped in a {@link Builtin}: it is called with
- * the task, the shared context every callable receives (the environment, and
- * the traceback and handler stacks), and then the call's own arguments. See
+ * the {@link Context} the call runs in, and then the call's own arguments. See
  * {@link Signature} for the order the arguments are passed.
  *
  * Note that a builtin function that is meant to _return_ a Javascript generator
@@ -20,10 +16,7 @@ import { AnyTuple, Identifier, Tuple } from "../utils";
  * use it.
  */
 export type BuiltinFunc<P extends Signature, R = unknown> = (
-    task: Task,
-    env: Env,
-    traceback: LinkedList<StackTreeNode>,
-    handlers: LinkedList<TryCatchHandler>,
+    ctx: Context,
     ...args: SignatureToParameters<P>
 ) => TaskGen<R> | PromiseLike<R> | R;
 
@@ -46,10 +39,7 @@ export abstract class NativelyCallable<P extends Signature, R> {
         this[SIGNATURE] = signature;
     }
     abstract run(
-        task: Task,
-        env: Env,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
+        ctx: Context,
         thisArg: any,
         realArgs: Tuple<any, SignatureToParameters<P>["length"]>,
     ): TaskGen<R>;
@@ -76,20 +66,11 @@ export class Builtin<P extends Signature, R = unknown> extends NativelyCallable<
         super(signature);
     }
     *run(
-        task: Task,
-        env: Env,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
+        ctx: Context,
         thisArg: any,
         realArgs: Tuple<any, SignatureToParameters<P>["length"]>,
     ): TaskGen<R> {
-        const result = Reflect.apply(this.func, thisArg, [
-            task,
-            env,
-            traceback,
-            handlers,
-            ...realArgs,
-        ]);
+        const result = Reflect.apply(this.func, thisArg, [ctx, ...realArgs]);
         if (
             result !== null &&
             (typeof result === "object" || typeof result === "function")

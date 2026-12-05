@@ -1,11 +1,10 @@
-import { type LinkedList, RemovableSet } from "@r47onfire/game-math";
+import { RemovableSet } from "@r47onfire/game-math";
 import { BNameError, BTypeError } from "../errors/classes";
-import type { StackTreeNode } from "../errors/compress";
-import type { Identifier } from "../utils";
 import { type Callable, type NO_ARGS_SIG } from "../obj";
+import type { Identifier } from "../utils";
 import { callValue } from "./call";
-import { type TryCatchHandler, handleError } from "./trycatch";
-import type { Task, TaskGen } from "./vm";
+import type { Context } from "./context";
+import { handleError } from "./trycatch";
 
 /**
  * Key-value store for managing an environment, with inheritance from parent
@@ -70,20 +69,11 @@ export class Env {
      * constant is not checked here. Only {@link unshadowables} is checked
      * here.
      */
-    *add(
-        name: Identifier,
-        value: any,
-        task: Task,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-    ) {
+    *add(name: Identifier, value: any, ctx: Context) {
         const exist = this.find(name);
         if (exist && exist.unshadowables.has(name))
             return yield* handleError(
-                task,
-                this,
-                traceback,
-                handlers,
+                ctx.setEnv(this),
                 new BTypeError("backolon.variable.unshadowable", [name]),
             );
         this.addFast(name, value);
@@ -96,14 +86,8 @@ export class Env {
      * Defines the constant in this scope (always succeeds). Note: bailing on
      * trying to reassign a constant is not checked here.
      */
-    *addConst(
-        name: Identifier,
-        value: any,
-        task: Task,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-    ) {
-        yield* this.add(name, value, task, traceback, handlers);
+    *addConst(name: Identifier, value: any, ctx: Context) {
+        yield* this.add(name, value, ctx);
         this.constants.add(name);
     }
     /** Like {@link addConst}, but doesn't do any error checking at all. */
@@ -116,14 +100,8 @@ export class Env {
      * succeeds). Note: Note: bailing on trying to reassign a constant is not
      * checked here.
      */
-    *addUnshadowableConst(
-        name: Identifier,
-        value: any,
-        task: Task,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-    ) {
-        yield* this.addConst(name, value, task, traceback, handlers);
+    *addUnshadowableConst(name: Identifier, value: any, ctx: Context) {
+        yield* this.addConst(name, value, ctx);
         this.unshadowables.add(name);
     }
     /**
@@ -138,43 +116,23 @@ export class Env {
      * Finds the scope in which this value is defined, and sets it there. If
      * there are watchers defined for the value, it runs those too.
      */
-    *set(
-        name: Identifier,
-        value: any,
-        task: Task,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-    ) {
+    *set(name: Identifier, value: any, ctx: Context) {
         const res = this.find(name);
         if (!res)
             return yield* handleError(
-                task,
-                this,
-                traceback,
-                handlers,
+                ctx.setEnv(this),
                 new BNameError("backolon.variable.nonexistent", [name]),
             );
         if (res.constants.has(name))
             return yield* handleError(
-                task,
-                this,
-                traceback,
-                handlers,
+                ctx.setEnv(this),
                 new BTypeError("backolon.variable.readonly", [name]),
             );
         res.bindings.set(name, value);
         const w = this.watchers.get(name);
         if (w) {
             for (let watcher of w) {
-                yield* callValue(
-                    task,
-                    this,
-                    traceback,
-                    handlers,
-                    watcher,
-                    undefined,
-                    [],
-                );
+                yield* callValue(ctx.setEnv(this), watcher, undefined, []);
             }
         }
     }

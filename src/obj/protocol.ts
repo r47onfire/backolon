@@ -1,9 +1,7 @@
-import { LinkedList } from "@r47onfire/game-math";
 import type { CSTNode } from "@r47onfire/nebula";
 import { BNameError, BTypeError } from "../errors";
-import { StackTreeNode } from "../errors/compress";
-import { callValue, type Env, type Task, type TaskGen } from "../runtime";
-import { handleError, TryCatchHandler } from "../runtime/trycatch";
+import { callValue, type Context, type Env, type TaskGen } from "../runtime";
+import { handleError } from "../runtime/trycatch";
 import {
     Builtin,
     NativelyCallable,
@@ -51,18 +49,9 @@ export abstract class Wrapper {
      * The default value is a {@link Builtin} that simply calls {@link unwrap}; a
      * subclass may replace it with another {@link Callable} after `super()`.
      */
-    readonly __unwrap__ = new Builtin(
-        (task, env, traceback, handlers) =>
-            this.unwrap(task, env, traceback, handlers),
-        NO_ARGS_SIG,
-    );
+    readonly __unwrap__ = new Builtin((ctx) => this.unwrap(ctx), NO_ARGS_SIG);
     constructor() {}
-    protected abstract unwrap(
-        task: Task,
-        env: Env,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-    ): TaskGen<any>;
+    protected abstract unwrap(ctx: Context): TaskGen<any>;
 }
 
 /**
@@ -95,13 +84,8 @@ export class TailCall extends Wrapper {
     ) {
         super();
     }
-    protected *unwrap(
-        task: Task,
-        _env: Env,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-    ): TaskGen<any> {
-        return yield* task.eval(this.form, this.env, traceback, handlers, []);
+    protected *unwrap(ctx: Context): TaskGen<any> {
+        return yield* ctx.task.eval(this.form, ctx.setEnv(this.env), []);
     }
 }
 
@@ -145,24 +129,9 @@ export interface Comparable {
     __ne__?: Callable<typeof ONE_ARG_SIG, boolean | typeof NotImplemented>;
 }
 
-export function* bool(
-    task: Task,
-    env: Env,
-    traceback: LinkedList<StackTreeNode>,
-    handlers: LinkedList<TryCatchHandler>,
-    value: any,
-): TaskGen<boolean> {
+export function* bool(ctx: Context, value: any): TaskGen<boolean> {
     while (typeof value !== "boolean") {
-        value = yield* callValue(
-            task,
-            env,
-            traceback,
-            handlers,
-            value.__bool__,
-            value,
-            [],
-            true,
-        );
+        value = yield* callValue(ctx, value.__bool__, value, [], true);
     }
     return value;
 }
@@ -173,10 +142,7 @@ export function* bool(
  * neither exists or returns a valid value.
  */
 export function* runBinaryMethod(
-    task: Task,
-    env: Env,
-    traceback: LinkedList<StackTreeNode>,
-    handlers: LinkedList<TryCatchHandler>,
+    ctx: Context,
     op: string,
     left: any,
     right: any,
@@ -185,36 +151,15 @@ export function* runBinaryMethod(
     const reflectedMethod = `__r${op}__`;
 
     let result = left?.[method]
-        ? yield* callValue(
-              task,
-              env,
-              traceback,
-              handlers,
-              left[method],
-              left,
-              [right],
-              true,
-          )
+        ? yield* callValue(ctx, left[method], left, [right], true)
         : NotImplemented;
     if (result !== NotImplemented) return result;
     result = right?.[reflectedMethod]
-        ? yield* callValue(
-              task,
-              env,
-              traceback,
-              handlers,
-              right[reflectedMethod],
-              right,
-              [left],
-              true,
-          )
+        ? yield* callValue(ctx, right[reflectedMethod], right, [left], true)
         : NotImplemented;
     if (result !== NotImplemented) return result;
     return yield* handleError(
-        task,
-        env,
-        traceback,
-        handlers,
+        ctx,
         new BTypeError("backolon.operator.binary.incompatible_types", [
             op,
             left,
@@ -281,10 +226,7 @@ const rightIsSubclass = (left: any, right: any): boolean => {
  * right operand's type is a subclass of the left's.
  */
 export function* compare(
-    task: Task,
-    env: Env,
-    traceback: LinkedList<StackTreeNode>,
-    handlers: LinkedList<TryCatchHandler>,
+    ctx: Context,
     left: any,
     right: any,
     op: ComparisonOp,
@@ -301,26 +243,14 @@ export function* compare(
           ]) {
         const method = obj?.[`__${name}__`];
         if (!method) continue;
-        const result = yield* callValue(
-            task,
-            env,
-            traceback,
-            handlers,
-            method,
-            obj,
-            [arg],
-            true,
-        );
+        const result = yield* callValue(ctx, method, obj, [arg], true);
         if (result !== NotImplemented) return result as boolean;
     }
     if (op === "eq") return left === right;
     if (op === "ne") return left !== right;
     if (!hasOrderingMethod(left) && !hasOrderingMethod(right)) {
         return yield* handleError(
-            task,
-            env,
-            traceback,
-            handlers,
+            ctx,
             new BTypeError("backolon.operator.compare.unorderable", [
                 left,
                 right,
@@ -328,10 +258,7 @@ export function* compare(
         );
     }
     return yield* handleError(
-        task,
-        env,
-        traceback,
-        handlers,
+        ctx,
         new BTypeError("backolon.operator.compare.wrong_type", [
             op,
             left,
@@ -363,23 +290,12 @@ export const SET_SIG: Signature<["value"], never, [], never> = {
 export abstract class Ref {
     /** Default: dispatch directly to {@link getValue}. */
     readonly __get__ = new Builtin(
-        (
-            task: Task,
-            env: Env,
-            traceback: LinkedList<StackTreeNode>,
-            handlers: LinkedList<TryCatchHandler>,
-        ) => this.getValue(task, env, traceback, handlers),
+        (ctx: Context) => this.getValue(ctx),
         NO_ARGS_SIG,
     );
     /** Default: dispatch directly to {@link assign}. */
     readonly __set__ = new Builtin(
-        (
-            task: Task,
-            env: Env,
-            traceback: LinkedList<StackTreeNode>,
-            handlers: LinkedList<TryCatchHandler>,
-            form: unknown,
-        ) => this.assign(task, env, traceback, handlers, form as CSTNode<any>),
+        (ctx: Context, form: unknown) => this.assign(ctx, form as CSTNode<any>),
         SET_SIG,
     );
     /**
@@ -387,32 +303,15 @@ export abstract class Ref {
      * an expression). Override this in subclasses that need to skip evaluation
      * of values.
      */
-    *assign(
-        task: Task,
-        env: Env,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-        form: CSTNode<any>,
-    ): TaskGen<any> {
-        const value = yield* task.eval(form, env, traceback, handlers, []);
-        yield* this.setValue(task, env, traceback, handlers, value);
+    *assign(ctx: Context, form: CSTNode<any>): TaskGen<any> {
+        const value = yield* ctx.task.eval(form, ctx, []);
+        yield* this.setValue(ctx, value);
         return value;
     }
     /** Read this location's current value. */
-    abstract getValue(
-        task: Task,
-        env: Env,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-    ): TaskGen<any>;
+    abstract getValue(ctx: Context): TaskGen<any>;
     /** Store an already-computed value in this location. */
-    abstract setValue(
-        task: Task,
-        env: Env,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-        value: any,
-    ): TaskGen<void>;
+    abstract setValue(ctx: Context, value: any): TaskGen<void>;
 
     /**
      * Ref is duck typed - anything with a `__get__` and `__set__` is considered
@@ -440,32 +339,18 @@ export class NameRef extends Ref {
     ) {
         super();
     }
-    *getValue(
-        task: Task,
-        env: Env,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-    ): TaskGen<any> {
+    *getValue(ctx: Context): TaskGen<any> {
         const { 0: value, 1: exists } = this.env.get(this.name);
         if (!exists) {
             return yield* handleError(
-                task,
-                env,
-                traceback,
-                handlers,
+                ctx,
                 new BNameError("backolon.variable.nonexistent", [this.name]),
             );
         }
         return value;
     }
-    *setValue(
-        task: Task,
-        _env: Env,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-        value: any,
-    ): TaskGen<void> {
-        yield* this.env.set(this.name, value, task, traceback, handlers);
+    *setValue(ctx: Context, value: any): TaskGen<void> {
+        yield* this.env.set(this.name, value, ctx);
     }
 }
 
@@ -483,13 +368,7 @@ export class IndexRef extends Ref {
     *getValue(): TaskGen<any> {
         return this.container[this.key];
     }
-    *setValue(
-        _task: Task,
-        _env: Env,
-        _traceback: LinkedList<StackTreeNode>,
-        _handlers: LinkedList<TryCatchHandler>,
-        value: any,
-    ): TaskGen<void> {
+    *setValue(ctx: Context, value: any): TaskGen<void> {
         this.container[this.key] = value;
     }
 }
@@ -504,21 +383,8 @@ export class RefWrapper extends Wrapper {
     constructor(readonly ref: Ref) {
         super();
     }
-    protected *unwrap(
-        task: Task,
-        env: Env,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-    ): TaskGen<any> {
-        return yield* callValue(
-            task,
-            env,
-            traceback,
-            handlers,
-            this.ref.__get__,
-            this.ref,
-            [],
-        );
+    protected *unwrap(ctx: Context): TaskGen<any> {
+        return yield* callValue(ctx, this.ref.__get__, this.ref, []);
     }
 }
 
@@ -600,23 +466,15 @@ export class NoneWrapper extends RefWrapper {
  * (see {@link Ref}). Anything else is not an assignment target.
  */
 export function* nodeToRef(
-    task: Task,
-    env: Env,
-    traceback: LinkedList<StackTreeNode>,
-    handlers: LinkedList<TryCatchHandler>,
+    ctx: Context,
     targetNode: CSTNode<any>,
 ): TaskGen<Ref> {
-    let resolved = yield* task.eval(targetNode, env, traceback, handlers, [
-        Wrapper,
-    ]);
+    let resolved = yield* ctx.task.eval(targetNode, ctx, [Wrapper]);
     for (;;) {
         if (resolved instanceof RefWrapper) resolved = resolved.ref;
         if (resolved instanceof Ref) return resolved;
         resolved = yield* handleError(
-            task,
-            env,
-            traceback,
-            handlers,
+            ctx,
             new BTypeError("backolon.variable.invalid_assignment", [resolved]),
         );
     }
@@ -629,22 +487,10 @@ export function* nodeToRef(
  * @returns The assigned value.
  */
 export function* directAssign(
-    task: Task,
-    env: Env,
-    traceback: LinkedList<StackTreeNode>,
-    handlers: LinkedList<TryCatchHandler>,
+    ctx: Context,
     targetNode: CSTNode<any>,
     valueNode: CSTNode<any>,
 ): TaskGen<any> {
-    const ref = yield* nodeToRef(task, env, traceback, handlers, targetNode);
-    return yield* callValue(
-        task,
-        env,
-        traceback,
-        handlers,
-        ref.__set__,
-        ref,
-        [valueNode],
-        false,
-    );
+    const ref = yield* nodeToRef(ctx, targetNode);
+    return yield* callValue(ctx, ref.__set__, ref, [valueNode], false);
 }

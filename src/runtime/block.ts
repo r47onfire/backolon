@@ -20,13 +20,7 @@ export const makeBlock = (
     forms: CSTNode<any>[],
     closureEnv: Env,
 ): Builtin<typeof BLOCK_SIG, any> =>
-    new Builtin<typeof BLOCK_SIG, any>(function* (
-        task,
-        _callerEnv,
-        traceback,
-        handlers,
-        injected,
-    ) {
+    new Builtin<typeof BLOCK_SIG, any>(function* (ctx, injected) {
         let env = closureEnv;
         if (injected.length > 0) {
             const newscope = new Map<Identifier, any>();
@@ -46,10 +40,7 @@ export const makeBlock = (
                         break;
                     } else {
                         item = yield* handleError(
-                            task,
-                            env,
-                            traceback,
-                            handlers,
+                            ctx.setEnv(env),
                             new BTypeError("backolon.block.not_a_mapping"),
                         );
                     }
@@ -59,7 +50,7 @@ export const makeBlock = (
         }
         let result: any = null;
         for (const form of forms) {
-            result = yield* task.eval(form, env, traceback, handlers, []);
+            result = yield* ctx.task.eval(form, ctx.setEnv(env), []);
         }
         return result;
     }, BLOCK_SIG);

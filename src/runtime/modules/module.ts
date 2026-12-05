@@ -11,8 +11,7 @@ export class Module extends Env {
     /**
      * This is used to detect and throw a "circular import!" error when
      * attempting to do something (access properties, etc) of a module when it's
-     * not finished loading, as well as to avoid loading it when it's already
-     * loaded
+     * not finished loading.
      */
     parent: Module | null;
     constructor(

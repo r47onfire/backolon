@@ -15,12 +15,12 @@ constructor(): Finder
 **Methods:**
 - `match(url: URL): Finder | undefined` — Returns the finder that serves `url` (usually `this`), or undefined if
 this finder doesn't handle URLs like it.
-- `stat(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, url: URL): TaskGen<boolean>` — Whether a file exists at `url`.
-- `getBytes(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, path: URL): TaskGen<Uint8Array<ArrayBufferLike>>` — The raw bytes of the file at `path`. The base implementation just throws;
+- `stat(ctx: Context, url: URL): TaskGen<boolean>` — Whether a file exists at `url`.
+- `getBytes(ctx: Context, path: URL): TaskGen<Uint8Array<ArrayBufferLike>>` — The raw bytes of the file at `path`. The base implementation just throws;
 finders override the fetch methods for the URLs they serve.
-- `getText(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, path: URL): TaskGen<string>` — The file at `path`, decoded as UTF-8 text.
-- `getJSON(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, path: URL): TaskGen<CSTNode<any>>` — The file at `path`, parsed as JSON.
-- `getImport(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, path: URL): TaskGen<JSModule>` — The file at `path`, imported as a Javascript module. By default, this
+- `getText(ctx: Context, path: URL): TaskGen<string>` — The file at `path`, decoded as UTF-8 text.
+- `getJSON(ctx: Context, path: URL): TaskGen<CSTNode<any>>` — The file at `path`, parsed as JSON.
+- `getImport(ctx: Context, path: URL): TaskGen<JSModule>` — The file at `path`, imported as a Javascript module. By default, this
 `import()`s the given URL directly, without going through other methods,
 and relies on the Javascript engine's ability to find and load the file.
 
@@ -37,12 +37,12 @@ constructor(resolver: Resolver, finders: Finder[], loaders: Loader[]): Importer
 - `finders: Finder[]`
 - `loaders: Loader[]`
 **Methods:**
-- `loadModule(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, parent: Module | null, path: URL, asMain: boolean): TaskGen<Module>` — Pushes the required opcodes to the stack to load the module at the given
+- `loadModule(ctx: Context, parent: Module | null, path: URL, asMain: boolean): TaskGen<Module>` — Pushes the required opcodes to the stack to load the module at the given
 URL and leave the Module on the stack.
-- `getBytes(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, path: URL): TaskGen<Uint8Array<ArrayBufferLike>>` — The raw bytes of the file at `path`, via the matching finder.
-- `getText(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, path: URL): TaskGen<string>` — The file at `path` as text, via the matching finder.
-- `getJSON(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, path: URL): TaskGen<CSTNode<any>>` — The file at `path`, parsed as JSON, via the matching finder.
-- `getImport(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, path: URL): TaskGen<JSModule>` — The file at `path`, imported as a JS module, via the matching finder.
+- `getBytes(ctx: Context, path: URL): TaskGen<Uint8Array<ArrayBufferLike>>` — The raw bytes of the file at `path`, via the matching finder.
+- `getText(ctx: Context, path: URL): TaskGen<string>` — The file at `path` as text, via the matching finder.
+- `getJSON(ctx: Context, path: URL): TaskGen<CSTNode<any>>` — The file at `path`, parsed as JSON, via the matching finder.
+- `getImport(ctx: Context, path: URL): TaskGen<JSModule>` — The file at `path`, imported as a JS module, via the matching finder.
 
 ### `Loader`
 Object whose job it is to download or open the file and then load its
@@ -54,7 +54,7 @@ constructor(): Loader
 - `match(url: URL): Loader | undefined` — Returns itself or another loader that will load the module via its
 load implementation, or undefined if this loader doesn't know how
 to load this URL.
-- `load(task: Task, env: Env, module: Module, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, url: URL, importer: Importer): TaskGen<void>` — Called when this loader has been selected to load the given URL into the
+- `load(ctx: Context, module: Module, url: URL, importer: Importer): TaskGen<void>` — Called when this loader has been selected to load the given URL into the
 given Module. Should push opcodes to do so.
 
 ### `JavascriptModuleLoader`
@@ -67,7 +67,7 @@ constructor(): JavascriptModuleLoader
 - `match(url: URL): Loader | undefined` — Returns itself or another loader that will load the module via its
 load implementation, or undefined if this loader doesn't know how
 to load this URL.
-- `load(task: Task, env: Env, module: Module, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, url: URL, importer: Importer): Generator<PromiseLike<any>, void, any>` — Called when this loader has been selected to load the given URL into the
+- `load(ctx: Context, module: Module, url: URL, importer: Importer): Generator<PromiseLike<any>, void, any>` — Called when this loader has been selected to load the given URL into the
 given Module. Should push opcodes to do so.
 
 ### `BackolonSourceModuleLoader`
@@ -80,7 +80,7 @@ constructor(): BackolonSourceModuleLoader
 - `match(url: URL): Loader | undefined` — Returns itself or another loader that will load the module via its
 load implementation, or undefined if this loader doesn't know how
 to load this URL.
-- `load(task: Task, env: Env, module: Module, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, url: URL, importer: Importer): Generator<PromiseLike<any>, void, any>` — Called when this loader has been selected to load the given URL into the
+- `load(ctx: Context, module: Module, url: URL, importer: Importer): Generator<PromiseLike<any>, void, any>` — Called when this loader has been selected to load the given URL into the
 given Module. Should push opcodes to do so.
 
 ### `Module`
@@ -94,8 +94,7 @@ constructor(builtins: Env[], id: URL, parent: Module | null): Module
 **Properties:**
 - `parent: Module | null` — This is used to detect and throw a "circular import!" error when
 attempting to do something (access properties, etc) of a module when it's
-not finished loading, as well as to avoid loading it when it's already
-loaded
+not finished loading.
 - `id: URL`
 - `constants: Set<Identifier>` — Names defined as constants in this scope; set refuses to change
 them
@@ -112,19 +111,19 @@ variable is assigned.
 assigned in this environment (reactive `always`-style watchers). Returns
 a handle that removes the watcher when called.
 - `get(name: Identifier): [value: any, exists: boolean]` — Look up the value, and return its value and whether it exists or not
-- `add(name: Identifier, value: any, task: Task, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>): Generator<PromiseLike<any>, any, any>` — Defines the value in this scope. Note: bailing on trying to redefine a
+- `add(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any>, any, any>` — Defines the value in this scope. Note: bailing on trying to redefine a
 constant is not checked here. Only unshadowables is checked
 here.
 - `addFast(name: Identifier, value: any): void` — Like add, but doesn't do any error checking at all.
-- `addConst(name: Identifier, value: any, task: Task, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>): Generator<PromiseLike<any>, void, any>` — Defines the constant in this scope (always succeeds). Note: bailing on
+- `addConst(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any>, void, any>` — Defines the constant in this scope (always succeeds). Note: bailing on
 trying to reassign a constant is not checked here.
 - `addConstFast(name: Identifier, value: any): void` — Like addConst, but doesn't do any error checking at all.
-- `addUnshadowableConst(name: Identifier, value: any, task: Task, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>): Generator<PromiseLike<any>, void, any>` — Defines the constant in this scope that can't be shadowed (always
+- `addUnshadowableConst(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any>, void, any>` — Defines the constant in this scope that can't be shadowed (always
 succeeds). Note: Note: bailing on trying to reassign a constant is not
 checked here.
 - `addUnshadowableFast(name: Identifier, value: any): void` — Like addUnshadowableConst, but doesn't do any error checking at
 all.
-- `set(name: Identifier, value: any, task: Task, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>): Generator<PromiseLike<any>, any, any>` — Finds the scope in which this value is defined, and sets it there. If
+- `set(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any>, any, any>` — Finds the scope in which this value is defined, and sets it there. If
 there are watchers defined for the value, it runs those too.
 
 ### `Resolver`

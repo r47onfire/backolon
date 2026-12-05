@@ -1,14 +1,12 @@
-import { LinkedList } from "@r47onfire/game-math";
 import { CSTNode } from "@r47onfire/nebula";
-import { StackTreeNode } from "../../errors";
 import {
     CircularImportError,
     ImportError,
     ModuleNotFoundError,
 } from "../../errors/classes";
-import type { Env } from "../env";
-import { handleError, TryCatchHandler } from "../trycatch";
-import type { Task, TaskGen } from "../vm";
+import type { Context } from "../context";
+import { handleError } from "../trycatch";
+import type { TaskGen } from "../vm";
 import { Finder } from "./finder";
 import { JSModule } from "./jsmod";
 import {
@@ -40,23 +38,17 @@ export class Importer {
      * URL and leave the {@link Module} on the stack.
      */
     *loadModule(
-        task: Task,
-        env: Env,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
+        ctx: Context,
         parent: Module | null,
         path: URL,
         asMain: boolean,
     ): TaskGen<Module> {
         for (let resolved of this.resolver.resolve(path)) {
-            let m = task.vm.getModule(resolved);
+            let m = ctx.task.vm.getModule(resolved);
             if (m) {
                 if (asMain) {
                     return yield* handleError(
-                        task,
-                        env,
-                        traceback,
-                        handlers,
+                        ctx,
                         new CircularImportError("backolon.import.main_cycle"),
                     );
                 }
@@ -68,10 +60,7 @@ export class Importer {
                         m2 = m2.parent;
                     }
                     return yield* handleError(
-                        task,
-                        env,
-                        traceback,
-                        handlers,
+                        ctx,
                         new CircularImportError("backolon.import.circular", [
                             culprits,
                         ]),
@@ -79,30 +68,13 @@ export class Importer {
                 }
                 return m;
             }
-            if (
-                yield* this.#get(
-                    task,
-                    env,
-                    traceback,
-                    handlers,
-                    resolved,
-                    "stat",
-                )
-            ) {
+            if (yield* this.#get(ctx, resolved, "stat")) {
                 for (let loader of this.loaders) {
                     const g = loader.match(resolved);
                     if (g) {
-                        m = task.vm.createAndCacheModule(resolved, parent);
+                        m = ctx.task.vm.createAndCacheModule(resolved, parent);
                         m.addUnshadowableFast("__main__", asMain);
-                        yield* g.load(
-                            task,
-                            env,
-                            m,
-                            traceback,
-                            handlers,
-                            resolved,
-                            this,
-                        );
+                        yield* g.load(ctx, m, resolved, this);
                         m.parent = null;
                         return m;
                     }
@@ -110,10 +82,7 @@ export class Importer {
             }
         }
         return (yield* handleError(
-            task,
-            env,
-            traceback,
-            handlers,
+            ctx,
             new ModuleNotFoundError("backolon.import.not_found", [path]),
         )) as Module;
     }
@@ -124,98 +93,33 @@ export class Importer {
      * resumes supplies the value the fetch would have produced.
      */
     *#get<T extends "getBytes" | "getText" | "getJSON" | "getImport" | "stat">(
-        task: Task,
-        env: Env,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
+        ctx: Context,
         path: URL,
         method: T,
     ): TaskGen<any> {
         for (let finder of this.finders) {
             const f = finder.match(path);
-            if (f)
-                return yield* f[method](
-                    task,
-                    env,
-                    traceback,
-                    handlers,
-                    path,
-                ) as any;
+            if (f) return yield* f[method](ctx, path) as any;
         }
         return yield* handleError(
-            task,
-            env,
-            traceback,
-            handlers,
+            ctx,
             new ImportError("backolon.import.unresolvable", [path]),
         ) as any;
     }
     /** The raw bytes of the file at `path`, via the matching finder. */
-    *getBytes(
-        task: Task,
-        env: Env,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-        path: URL,
-    ): TaskGen<Uint8Array> {
-        return yield* this.#get(
-            task,
-            env,
-            traceback,
-            handlers,
-            path,
-            "getBytes",
-        );
+    *getBytes(ctx: Context, path: URL): TaskGen<Uint8Array> {
+        return yield* this.#get(ctx, path, "getBytes");
     }
     /** The file at `path` as text, via the matching finder. */
-    *getText(
-        task: Task,
-        env: Env,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-        path: URL,
-    ): TaskGen<string> {
-        return yield* this.#get(
-            task,
-            env,
-            traceback,
-            handlers,
-            path,
-            "getText",
-        );
+    *getText(ctx: Context, path: URL): TaskGen<string> {
+        return yield* this.#get(ctx, path, "getText");
     }
     /** The file at `path`, parsed as JSON, via the matching finder. */
-    *getJSON(
-        task: Task,
-        env: Env,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-        path: URL,
-    ): TaskGen<CSTNode<any>> {
-        return yield* this.#get(
-            task,
-            env,
-            traceback,
-            handlers,
-            path,
-            "getJSON",
-        );
+    *getJSON(ctx: Context, path: URL): TaskGen<CSTNode<any>> {
+        return yield* this.#get(ctx, path, "getJSON");
     }
     /** The file at `path`, imported as a JS module, via the matching finder. */
-    *getImport(
-        task: Task,
-        env: Env,
-        traceback: LinkedList<StackTreeNode>,
-        handlers: LinkedList<TryCatchHandler>,
-        path: URL,
-    ): TaskGen<JSModule> {
-        return yield* this.#get(
-            task,
-            env,
-            traceback,
-            handlers,
-            path,
-            "getImport",
-        );
+    *getImport(ctx: Context, path: URL): TaskGen<JSModule> {
+        return yield* this.#get(ctx, path, "getImport");
     }
 }

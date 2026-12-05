@@ -1,13 +1,13 @@
-import type { LinkedList } from "@r47onfire/game-math";
 import { CSTNode, Span } from "@r47onfire/nebula";
-import { BTypeError, type StackTreeNode } from "../errors";
-import { StackEntryKind, tbAdd } from "../errors/compress";
+import { BTypeError } from "../errors";
+import { StackEntryKind } from "../errors/compress";
 import type { Signature, SignatureParam } from "../obj";
 import { type Identifier, objectEntries } from "../utils";
 import { makeBlock } from "./block";
+import type { Context } from "./context";
 import { Env } from "./env";
-import { type TryCatchHandler, handleError } from "./trycatch";
-import type { Task, TaskGen } from "./vm";
+import { handleError } from "./trycatch";
+import type { TaskGen } from "./vm";
 
 /**
  * Bind a call's given arguments against the callee's signature and return the
@@ -17,28 +17,19 @@ import type { Task, TaskGen } from "./vm";
  * @see {@link Signature}
  */
 export function doargs<P extends Signature>(
-    task: Task,
-    env: Env,
-    traceback: LinkedList<StackTreeNode>,
-    handlers: LinkedList<TryCatchHandler>,
+    ctx: Context,
     sig: P,
     args: CSTNode<any>[],
     computed?: false,
 ): TaskGen<any[]>;
 export function doargs<P extends Signature>(
-    task: Task,
-    env: Env,
-    traceback: LinkedList<StackTreeNode>,
-    handlers: LinkedList<TryCatchHandler>,
+    ctx: Context,
     sig: P,
     args: any[],
     computed: true,
 ): TaskGen<any[]>;
 export function* doargs<P extends Signature>(
-    task: Task,
-    env: Env,
-    traceback: LinkedList<StackTreeNode>,
-    handlers: LinkedList<TryCatchHandler>,
+    ctx: Context,
     { head, tail, byName, posRest, kwRest, closureEnv }: P,
     args: any[],
     computed?: boolean,
@@ -102,7 +93,7 @@ export function* doargs<P extends Signature>(
         name !== posRest && name !== kwRest && Reflect.has(byName, name);
 
     const tbParam = (name: Identifier | undefined, location: Span) =>
-        tbAdd(name, location, StackEntryKind.PARAMETER, traceback);
+        ctx.addTraceback(name, location, StackEntryKind.PARAMETER);
 
     // ---- static pass: decide where everything goes before evaluating
     // anything, so a binding error is raised without side effects.
@@ -115,10 +106,7 @@ export function* doargs<P extends Signature>(
         if (isParam(name)) {
             if (claimed.has(name))
                 return yield* handleError(
-                    task,
-                    env,
                     tbParam(name, g.form.span),
-                    handlers,
                     new BTypeError("backolon.call.duplicate_argument", [name]),
                 );
             claimed.add(name);
@@ -126,10 +114,7 @@ export function* doargs<P extends Signature>(
         } else if (kwRest !== undefined) g.dest = REST;
         else
             return yield* handleError(
-                task,
-                env,
                 tbParam(name, g.form.span),
-                handlers,
                 new BTypeError("backolon.call.unknown_keyword", [name]),
             );
     }
@@ -177,12 +162,9 @@ export function* doargs<P extends Signature>(
         const firstTooMany = given.find((g) => g.dest === null);
         if (firstTooMany) {
             return yield* handleError(
-                task,
-                env,
                 firstTooMany.form
                     ? tbParam(undefined, firstTooMany.form.span)
-                    : traceback,
-                handlers,
+                    : ctx,
                 new BTypeError("backolon.call.too_many_arguments", [args]),
             );
         }
@@ -199,10 +181,7 @@ export function* doargs<P extends Signature>(
                 byName[g.dest]!.kind !== "normal"
             )
                 return yield* handleError(
-                    task,
-                    env,
-                    traceback,
-                    handlers,
+                    ctx,
                     new BTypeError("backolon.call.lazy_computed", g.value),
                 );
         }
@@ -221,7 +200,7 @@ export function* doargs<P extends Signature>(
     ): TaskGen<any> {
         if (param.kind === "lazy") return form;
         if (param.kind === "block") return makeBlock([form], inEnv);
-        return yield* task.eval(form, inEnv, traceback, handlers, []);
+        return yield* ctx.task.eval(form, ctx.setEnv(inEnv), []);
     }
 
     for (let i = 0; i < given.length; i++) {
@@ -231,12 +210,12 @@ export function* doargs<P extends Signature>(
                 kwRecord[g.name!] = computed
                     ? g.value
                     : kwRest !== undefined
-                      ? yield* supply(byName[kwRest]!, g.form, env)
-                      : yield* task.eval(g.form, env, traceback, handlers, []);
+                      ? yield* supply(byName[kwRest]!, g.form, ctx.env)
+                      : yield* ctx.task.eval(g.form, ctx, []);
             } else {
                 bound.set(
                     g.dest!,
-                    yield* supply(byName[g.dest!]!, g.form, env),
+                    yield* supply(byName[g.dest!]!, g.form, ctx.env),
                 );
             }
         } else if (g.kind === "pos") {
@@ -247,60 +226,40 @@ export function* doargs<P extends Signature>(
                         : computed
                           ? g.value
                           : posRest !== undefined
-                            ? yield* supply(byName[posRest]!, g.form, env)
-                            : yield* task.eval(
-                                  g.form,
-                                  env,
-                                  traceback,
-                                  handlers,
-                                  [],
-                              ),
+                            ? yield* supply(byName[posRest]!, g.form, ctx.env)
+                            : yield* ctx.task.eval(g.form, ctx, []),
                 );
             } else if (g.hole) {
                 // the parameter is claimed, but nothing is bound for it:
                 // it falls to its default below
             } else if (computed) bound.set(g.dest, g.value);
-            else bound.set(g.dest, yield* supply(byName[g.dest]!, g.form, env));
+            else
+                bound.set(
+                    g.dest,
+                    yield* supply(byName[g.dest]!, g.form, ctx.env),
+                );
         } else if (g.kind === "splat") {
-            const value = yield* task.eval(
-                g.form,
-                env,
-                traceback,
-                handlers,
-                [],
-            );
+            const value = yield* ctx.task.eval(g.form, ctx, []);
             if (
                 typeof value === "string" ||
                 !(Symbol.iterator in Object(value))
             )
                 return yield* handleError(
-                    task,
-                    env,
                     tbParam(undefined, g.form.span),
-                    handlers,
                     new BTypeError("backolon.call.splat.not_iterable", value),
                 );
             for (const item of value) pool.push(item);
         } else {
             // kwSplat: the entries claim parameters dynamically, so a lazy
             // or block parameter can only be filled this way by mistake.
-            const value = yield* task.eval(
-                g.form,
-                env,
-                traceback,
-                handlers,
-                [],
-            );
+            const value = yield* ctx.task.eval(g.form, ctx, []);
             let entries: [Identifier, any][];
             if (value instanceof Map) entries = [...value.entries()];
             else if (value !== null && typeof value === "object")
                 entries = objectEntries(value);
             else
                 return yield* handleError(
-                    task,
-                    env,
                     tbParam(undefined, g.form.span),
-                    handlers,
                     new BTypeError(
                         "backolon.call.kw_splat.not_a_mapping",
                         value,
@@ -311,20 +270,14 @@ export function* doargs<P extends Signature>(
                 if (isParam(key)) {
                     if (claimed.has(key))
                         return yield* handleError(
-                            task,
-                            env,
                             tbParam(key, g.form.span),
-                            handlers,
                             new BTypeError("backolon.call.duplicate_argument", [
                                 key,
                             ]),
                         );
                     if (byName[key]!.kind !== "normal")
                         return yield* handleError(
-                            task,
-                            env,
                             tbParam(key, g.form.span),
-                            handlers,
                             new BTypeError(
                                 "backolon.call.kw_splat.lazy_computed",
                                 [key],
@@ -335,10 +288,7 @@ export function* doargs<P extends Signature>(
                 } else if (kwRest !== undefined) kwRecord[key] = v;
                 else
                     return yield* handleError(
-                        task,
-                        env,
                         tbParam(key, g.form.span),
-                        handlers,
                         new BTypeError("backolon.call.unknown_keyword", [key]),
                     );
             }
@@ -360,10 +310,7 @@ export function* doargs<P extends Signature>(
         if (value === HOLE) return; // an empty slot: default
         if (byName[name]!.kind !== "normal")
             return yield* handleError(
-                task,
-                env,
-                traceback,
-                handlers,
+                ctx,
                 new BTypeError("backolon.call.lazy_computed", [name]),
             );
         bound.set(name, value);
@@ -377,10 +324,7 @@ export function* doargs<P extends Signature>(
         if (pool[i] !== HOLE) restValues.push(pool[i]);
     if (restValues.length > 0 && posRest === undefined)
         return yield* handleError(
-            task,
-            env,
-            traceback,
-            handlers,
+            ctx,
             new BTypeError("backolon.call.too_many_arguments"),
         );
 
@@ -388,16 +332,13 @@ export function* doargs<P extends Signature>(
     // way an argument would be, in a scope over the signature's closure
     // environment and the caller's.
     const defaultsEnv =
-        closureEnv !== undefined ? new Env([closureEnv, env]) : env;
+        closureEnv !== undefined ? new Env([closureEnv, ctx.env]) : ctx.env;
     function* fillDefault(name: Identifier): TaskGen<void> {
         const param = byName[name]!;
         if (!param.opt)
             return yield* handleError(
-                task,
-                env,
                 // TODO: point to the missing hole if it was given as explicitly missing
-                traceback,
-                handlers,
+                ctx,
                 new BTypeError("backolon.call.missing_argument", [name]),
             );
         bound.set(

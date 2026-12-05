@@ -2,6 +2,31 @@
 
 ## runtime
 
+### `Context`
+The Task being run, the Env it runs in, the traceback
+accumulated so far, and the error handlers in force.
+
+A context is immutable -- it is frozen on creation, and the operations that
+conceptually extend it (Context.setEnv, Context.addTraceback,
+Context.addHandler) return a new context and leave the original alone.
+A context is therefore only ever extended at the points where its contents
+actually change -- a new environment, a new stack entry, a new handler -- and
+a context captured at one point of the evaluation describes that point
+forever.
+```ts
+constructor(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>): Context
+```
+**Properties:**
+- `task: Task`
+- `env: Env`
+- `traceback: LinkedList<StackTreeNode>`
+- `handlers: LinkedList<TryCatchHandler>`
+**Methods:**
+- `setEnv(env: Env): Context` — Change the execution environment
+- `addTraceback(name: Identifier | undefined, location: Span, kind: StackEntryKind): Context` — Add a new traceback entry
+- `addHandler(handler: TryCatchHandler): Context` — Install a new error handler
+- `setHandlers(handlers: LinkedList<TryCatchHandler>): Context` — Replace the error handlers
+
 ### `Env`
 Key-value store for managing an environment, with inheritance from parent
 environments.
@@ -24,19 +49,19 @@ variable is assigned.
 assigned in this environment (reactive `always`-style watchers). Returns
 a handle that removes the watcher when called.
 - `get(name: Identifier): [value: any, exists: boolean]` — Look up the value, and return its value and whether it exists or not
-- `add(name: Identifier, value: any, task: Task, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>): Generator<PromiseLike<any>, any, any>` — Defines the value in this scope. Note: bailing on trying to redefine a
+- `add(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any>, any, any>` — Defines the value in this scope. Note: bailing on trying to redefine a
 constant is not checked here. Only unshadowables is checked
 here.
 - `addFast(name: Identifier, value: any): void` — Like add, but doesn't do any error checking at all.
-- `addConst(name: Identifier, value: any, task: Task, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>): Generator<PromiseLike<any>, void, any>` — Defines the constant in this scope (always succeeds). Note: bailing on
+- `addConst(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any>, void, any>` — Defines the constant in this scope (always succeeds). Note: bailing on
 trying to reassign a constant is not checked here.
 - `addConstFast(name: Identifier, value: any): void` — Like addConst, but doesn't do any error checking at all.
-- `addUnshadowableConst(name: Identifier, value: any, task: Task, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>): Generator<PromiseLike<any>, void, any>` — Defines the constant in this scope that can't be shadowed (always
+- `addUnshadowableConst(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any>, void, any>` — Defines the constant in this scope that can't be shadowed (always
 succeeds). Note: Note: bailing on trying to reassign a constant is not
 checked here.
 - `addUnshadowableFast(name: Identifier, value: any): void` — Like addUnshadowableConst, but doesn't do any error checking at
 all.
-- `set(name: Identifier, value: any, task: Task, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>): Generator<PromiseLike<any>, any, any>` — Finds the scope in which this value is defined, and sets it there. If
+- `set(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any>, any, any>` — Finds the scope in which this value is defined, and sets it there. If
 there are watchers defined for the value, it runs those too.
 
 ### `BackolonVM`
@@ -93,14 +118,14 @@ driving the task manually).
 **Methods:**
 - `isRunnable(): boolean` — Whether the task can be stepped right now: not finished, not parked.
 - `step(): void` — Advance the task by one step: resume its generator, delivering the
-settlement of the promise it last yielded, and run
-it until it yields its next promise or finishes. Finishing records
-result and emits the task's `finish` event with the return value;
-an error escaping the generator emits `error` and is rethrown. Does
-nothing if the task is done or still parked on a promise.
+settlement of the promise it last yielded, and run it until it yields its
+next promise or finishes. Finishing records result and emits the
+task's `finish` event with the return value; an error escaping the
+generator emits `error` and is rethrown. Does nothing if the task is done
+or still parked on a promise.
 - `sync(): void` — Throw an error _into_ the generator, if the generator is supposed to be
 sync and yielded instead.
-- `eval(form: CSTNode<any>, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, wrappers: WrapperClass[]): TaskGen<any>` — Evaluate a form: call its grammar entry's run handler through
+- `eval(form: CSTNode<any>, ctx: Context, wrappers: WrapperClass[]): TaskGen<any>` — Evaluate a form: call its grammar entry's run handler through
 callValue, then unwrap the result on the way out. A value
 carrying an `__unwrap__` method is a wrapper; unless it is an instance of
 one of the wrapper classes the caller is prepared to receive, it is
