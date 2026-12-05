@@ -6,7 +6,7 @@ import {
 import { CSTNode, Memo } from "@r47onfire/nebula";
 import { BaseBackolonError, BTypeError, RuntimeError } from "../errors";
 import { StackEntryKind, type StackTreeNode, tbAdd } from "../errors/compress";
-import { FORWARD, isWrapper, type WrapperClass } from "../obj/protocol";
+import { isWrapper, TailCall, type WrapperClass } from "../obj/protocol";
 import { BackolonAuditEvents } from "./audit";
 import { backolonGrammar } from "./builtins/grammar";
 import { callValue } from "./call";
@@ -179,7 +179,6 @@ const enum ResumeStatus {
 export class Task extends EventDispatcher<TaskEvents> {
     grammar = backolonGrammar;
     memo: Memo<any> = {};
-    #forwardWrappers: WrapperClass[] = [];
     gen!: TaskGen<any>;
     constructor(
         readonly vm: BackolonVM,
@@ -275,79 +274,87 @@ export class Task extends EventDispatcher<TaskEvents> {
      * one of the wrapper classes the caller is prepared to receive, it is
      * replaced by its unwrapped value.
      *
-     * Passing {@link FORWARD} instead of a whitelist means this form is merely
-     * a thin wrapper and has the same value semantics as the thing it's now
-     * evaluating, so a wrapper the form produces reaches the original caller
-     * instead of being unwrapped on the way through. A form that needs a
-     * subform's evaluated value should not use FORWARD.
+     * A handler may instead return a {@link TailCall}: a form that merely
+     * forwards another form's value (a parenthesized form, a sequence's last
+     * form). The tail call is handled inline here -- evaluation restarts on the
+     * wrapped form, with this call's whitelist unchanged -- so a wrapper the
+     * inner form produces reaches the original caller instead of being
+     * unexpectedly unwrapped on the way through.
      */
     *eval(
         form: CSTNode<any>,
         env: Env,
         traceback: LinkedList<StackTreeNode>,
         handlers: LinkedList<TryCatchHandler>,
-        wrappers: WrapperClass[] | typeof FORWARD,
+        wrappers: WrapperClass[],
     ): TaskGen<any> {
-        const rule = this.grammar[form.type];
-        if (!rule) {
-            return yield* handleError(
+        let currentForm = form;
+        let currentEnv = env;
+        for (;;) {
+            const rule = this.grammar[currentForm.type];
+            if (!rule) {
+                currentForm = yield* handleError(
+                    this,
+                    currentEnv,
+                    tbAdd(
+                        currentForm.type ?? undefined,
+                        currentForm.span,
+                        StackEntryKind.SYNTAX,
+                        traceback,
+                    ),
+                    handlers,
+                    new BTypeError("backolon.eval.unknown_cst_type", [
+                        currentForm,
+                    ]),
+                );
+                continue;
+            }
+            if (!rule.run) {
+                currentForm = yield* handleError(
+                    this,
+                    currentEnv,
+                    tbAdd(
+                        currentForm.type ?? undefined,
+                        currentForm.span,
+                        StackEntryKind.SYNTAX,
+                        traceback,
+                    ),
+                    handlers,
+                    new BTypeError("backolon.eval.cst_type_not_runnable", [
+                        currentForm,
+                    ]),
+                );
+                continue;
+            }
+            let x = yield* callValue(
                 this,
-                env,
-                tbAdd(
-                    form.type ?? undefined,
-                    form.span,
-                    StackEntryKind.SYNTAX,
-                    traceback,
-                ),
-                handlers,
-                new BTypeError("backolon.eval.unknown_cst_type", [form]),
-            );
-        }
-        if (!rule.run) {
-            return yield* handleError(
-                this,
-                env,
-                tbAdd(
-                    form.type ?? undefined,
-                    form.span,
-                    StackEntryKind.SYNTAX,
-                    traceback,
-                ),
-                handlers,
-                new BTypeError("backolon.eval.cst_type_not_runnable", [form]),
-            );
-        }
-        const effective =
-            wrappers === FORWARD ? this.#forwardWrappers : wrappers;
-        const outerWrappers = this.#forwardWrappers;
-        this.#forwardWrappers = effective;
-        let x: any;
-        try {
-            x = yield* callValue(
-                this,
-                env,
+                currentEnv,
                 traceback,
                 handlers,
                 rule.run,
                 rule,
-                [form],
+                [currentForm],
                 true,
             );
-        } finally {
-            this.#forwardWrappers = outerWrappers;
+            for (;;) {
+                if (x instanceof TailCall) {
+                    currentForm = x.form;
+                    currentEnv = x.env;
+                    break;
+                }
+                if (isWrapper(x) && !wrappers.some((cls) => x instanceof cls))
+                    x = yield* callValue(
+                        this,
+                        currentEnv,
+                        traceback,
+                        handlers,
+                        x.__unwrap__,
+                        x,
+                        [],
+                        true,
+                    );
+                else return x;
+            }
         }
-        while (isWrapper(x) && !effective.some((cls) => x instanceof cls)) {
-            x = yield* callValue(
-                this,
-                env,
-                traceback,
-                handlers,
-                x.__unwrap__,
-                x,
-                [],
-                true,
-            );
-        }
-        return x;
     }
 }

@@ -230,7 +230,9 @@ export function* doargs<P extends Signature>(
             if (g.dest === REST) {
                 kwRecord[g.name!] = computed
                     ? g.value
-                    : yield* task.eval(g.form, env, traceback, handlers, []);
+                    : kwRest !== undefined
+                      ? yield* supply(byName[kwRest]!, g.form, env)
+                      : yield* task.eval(g.form, env, traceback, handlers, []);
             } else {
                 bound.set(
                     g.dest!,
@@ -244,13 +246,15 @@ export function* doargs<P extends Signature>(
                         ? HOLE
                         : computed
                           ? g.value
-                          : yield* task.eval(
-                                g.form,
-                                env,
-                                traceback,
-                                handlers,
-                                [],
-                            ),
+                          : posRest !== undefined
+                            ? yield* supply(byName[posRest]!, g.form, env)
+                            : yield* task.eval(
+                                  g.form,
+                                  env,
+                                  traceback,
+                                  handlers,
+                                  [],
+                              ),
                 );
             } else if (g.hole) {
                 // the parameter is claimed, but nothing is bound for it:

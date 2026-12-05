@@ -15,10 +15,11 @@ import {
     ARGUMENTS_SIG,
     Builtin,
     NO_ARGS_SIG,
+    ONE_ARG_SIG,
     type Signature,
 } from "../src/obj/builtin_function";
 import { Finder } from "../src/runtime/modules/finder";
-import { IndexRef, Ref } from "../src/obj/protocol";
+import { IndexRef, None, NotImplemented, Ref } from "../src/obj/protocol";
 
 type VFS = Record<string, string>;
 
@@ -130,6 +131,14 @@ const expectEvalError = (
     error: BackolonErrorMessageKey | RegExp,
 ) => {
     expect(() => vm.evalStr(src)).toThrow(error);
+};
+
+const mockBuiltin = () => {
+    const result = {
+        fn: new Builtin((): number => ++result.count, NO_ARGS_SIG),
+        count: 0,
+    };
+    return result;
 };
 
 describe("modules", () => {
@@ -615,7 +624,7 @@ describe("recursion stress tests with memoization", () => {
     });
 });
 
-describe("assignment through references", () => {
+describe("references", () => {
     const TWO_ARGS_SIG: Signature<["a", "b"], never, [], never> = {
         byName: { a: { kind: "normal" }, b: { kind: "normal" } },
         head: ["a", "b"],
@@ -627,11 +636,6 @@ describe("assignment through references", () => {
                 new IndexRef(arr, i),
             TWO_ARGS_SIG,
         );
-    const mockBuiltin = () => {
-        const state = { count: 0 };
-        const fn = new Builtin(() => ++state.count, NO_ARGS_SIG);
-        return { fn, state };
-    };
 
     testTest(test, "assigning to a name writes it", (vm) => {
         expect(vm.evalStr("x = 5\nx", { x: 1 })).toBe(5);
@@ -664,7 +668,7 @@ describe("assignment through references", () => {
             const arr = [10, 20, 30];
             const pick = mockBuiltin();
             const pickKey = new Builtin(() => {
-                pick.state.count++;
+                pick.count++;
                 return 1;
             }, NO_ARGS_SIG);
             expect(
@@ -673,27 +677,27 @@ describe("assignment through references", () => {
                     pick: pickKey,
                 }),
             ).toEqual([10, 25, 30]);
-            expect(pick.state.count).toBe(1);
+            expect(pick.count).toBe(1);
         },
     );
     testTest(test, "logical assignment short-circuits", (vm) => {
         const tick = mockBuiltin();
         expect(
             vm.evalStr("flag &&= tick()", { flag: false, tick: tick.fn }),
-        ).toBe(false);
-        expect(tick.state.count).toBe(0);
+        ).toBeFalse();
+        expect(tick.count).toBe(0);
         expect(
             vm.evalStr("flag ||= tick()", { flag: false, tick: tick.fn }),
         ).toBe(1);
-        expect(tick.state.count).toBe(1);
+        expect(tick.count).toBe(1);
         expect(
             vm.evalStr("flag and= tick()", { flag: true, tick: tick.fn }),
         ).toBe(2);
-        expect(tick.state.count).toBe(2);
+        expect(tick.count).toBe(2);
         expect(
             vm.evalStr("flag or= tick()", { flag: true, tick: tick.fn }),
-        ).toBe(true);
-        expect(tick.state.count).toBe(2);
+        ).toBeTrue();
+        expect(tick.count).toBe(2);
     });
     testTest(test, "can assign through a ref returned by a call", (vm) => {
         const arr = [1, 2, 3];
@@ -769,15 +773,103 @@ describe("assignment through references", () => {
         const slot = new Builtin(() => deferred, NO_ARGS_SIG);
         const tick = mockBuiltin();
         vm.evalStr("slot() = tick()", { slot, tick: tick.fn });
-        expect(tick.state.count).toBe(0);
+        expect(tick.count).toBe(0);
         expect(deferred.form).not.toBeNull();
         // a plain name assignment through the same machinery evaluates once
         vm.evalStr("x = tick()", { x: 0, tick: tick.fn });
-        expect(tick.state.count).toBe(1);
+        expect(tick.count).toBe(1);
     });
 });
 
-describe("destructuring (draft)", () => {
+describe("null chaining", () => {
+    testTest(test, "short-circuits on null and undefined", (vm) => {
+        expect(vm.evalStr("a?.b", { a: null })).toBeNull();
+        expect(vm.evalStr("a?.b.c.d", { a: null })).toBeNull();
+        expect(vm.evalStr("a?.b", { a: undefined })).toBeUndefined();
+    });
+    testTest(test, "short-circuits mid-chain", (vm) => {
+        expect(vm.evalStr("a.b?.c.d", { a: { b: null } })).toBeNull();
+    });
+    testTest(test, "acts normally when everything exists", (vm) => {
+        expect(vm.evalStr("a?.b.c", { a: { b: { c: 9 } } })).toBe(9);
+        const obj: Record<string, any> = { b: 0 };
+        expect(vm.evalStr("a?.b = 7\na.b", { a: obj })).toBe(7);
+        expect(obj.b).toBe(7);
+    });
+    testTest(
+        test,
+        "assigning to a short-circuited chain skips the rhs",
+        (vm) => {
+            const tick = mockBuiltin();
+            expect(
+                vm.evalStr("a?.b = tick()", { a: null, tick: tick.fn }),
+            ).toBeInstanceOf(None);
+            expect(tick.count).toBe(0);
+        },
+    );
+    describe("None", () => {
+        test("instanceof", () => {
+            expect(new None(null) instanceof None).toBeTrue();
+            expect(new None(null) instanceof Ref).toBeTrue();
+            expect(new IndexRef({ x: 1 }, "x") instanceof None).toBeFalse();
+        });
+        testTest(test, "can be held and used directly", (vm) => {
+            expect(vm.evalStr("let r = &(a?.b); *r", { a: null })).toBeNull();
+            const tick = mockBuiltin();
+            expect(
+                vm.evalStr("let r = &(a?.b); *r = tick(); *r", {
+                    a: null,
+                    tick: tick.fn,
+                }),
+            ).toBeNull();
+            expect(tick.count).toBe(0);
+        });
+        testTest(test, "call skips", (vm) => {
+            const tick = mockBuiltin();
+            expect(
+                vm.evalStr("a?.b(tick()).c.d", { a: null, tick: tick.fn }),
+            ).toBeNull();
+            expect(tick.count).toBe(0);
+        });
+    });
+});
+
+describe("compound assignment", () => {
+    testTest(test, "can decline using NotImplemented", (vm) => {
+        const obj: any = {
+            __iadd__: new Builtin(() => NotImplemented, ONE_ARG_SIG),
+            __add__: new Builtin(() => "add-result", ONE_ARG_SIG),
+        };
+        expect(vm.evalStr("x += 1; x", { x: obj })).toBe("add-result");
+    });
+    testTest(test, "result is still the result of the operation", (vm) => {
+        class Box {
+            constructor(readonly v: number) {}
+            __iadd__ = new Builtin(
+                (_t: any, _e: any, _tb: any, _h: any, other: any) =>
+                    new Box(box.v + other),
+                ONE_ARG_SIG,
+            );
+        }
+        const box: any = new Box(10);
+        expect(vm.evalStr("x += 5; x.v", { x: box })).toBe(15);
+    });
+    testTest(test, "can mutate", (vm) => {
+        const items = [1, 2];
+        const list: any = { items };
+        list.__iadd__ = new Builtin(
+            (_t: any, _e: any, _tb: any, _h: any, other: any) => {
+                items.push(other);
+                return list;
+            },
+            ONE_ARG_SIG,
+        );
+        vm.evalStr("x += 3", { x: list });
+        expect(items).toEqual([1, 2, 3]);
+    });
+});
+
+describe("destructuring", () => {
     testTest(test, "let with a list pattern", (vm) => {
         expectEval(vm, "let [a, b] = [1, 2]\nb", 2, []);
     });

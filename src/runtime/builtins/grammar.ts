@@ -34,11 +34,11 @@ import {
     walkCombinator,
     yes,
 } from "@r47onfire/nebula";
-import { FORWARD, type Stringable } from "../../obj/protocol";
+import { last } from "lib0/array";
+import { TailCall, type Stringable } from "../../obj/protocol";
 import { objectValues } from "../../utils";
 import { callValue } from "../call";
 import {
-    makeAugmentedAssignment,
     assignRevImpl,
     callImpl,
     collectionDestructure,
@@ -50,6 +50,7 @@ import {
     integerValue,
     knownEscape,
     leafText,
+    makeAugmentedAssignment,
     makeDestructureFunc,
     makeFormFunc,
     nameDestructure,
@@ -134,15 +135,14 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             opt(rule("expr_sep")),
         ),
         run: makeFormFunc(function* (task, env, traceback, handlers, node) {
-            let result: any = null;
             const children = node.children!;
-            for (let i = 0; i < children.length; i++)
+            for (let i = 0; i + 1 < children.length; i++)
                 // only the last form's value is the sequence's value, so
                 // only it is forwarded; the rest are evaluated for effect
-                result = yield* i === children.length - 1
-                    ? task.eval(children[i]!, env, traceback, handlers, FORWARD)
-                    : task.eval(children[i]!, env, traceback, handlers, []);
-            return result;
+                yield* task.eval(children[i]!, env, traceback, handlers, []);
+            return children.length > 0
+                ? new TailCall(last(children), env)
+                : null;
         }),
     },
     toplevel_exprs: { def: nonempty(rule("exprs")) },
@@ -178,13 +178,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             alt(rule("let_loop_block"), rule("let_block"), rule("simple_let")),
         ),
         run: makeFormFunc(function* (task, env, traceback, handlers, node) {
-            return yield* task.eval(
-                node.children[0]!,
-                env,
-                traceback,
-                handlers,
-                FORWARD,
-            );
+            return new TailCall(node.children[0]!, env);
         }),
     },
     // add a blank node before to prevent the single rule wrapped from being elided
@@ -1375,17 +1369,8 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             bind("guard", false, nothing(), rule("exprs")),
             op("punctuation", ")"),
         ),
-        // a forwarding form: whatever the inner form produces -- including
-        // a reference, when it produces one -- passes through, and the
-        // caller of the whole form decides whether it is read
         run: makeFormFunc(function* (task, env, traceback, handlers, node) {
-            return yield* task.eval(
-                node.children![0]!,
-                env,
-                traceback,
-                handlers,
-                FORWARD,
-            );
+            return new TailCall(node.children![0]!, env);
         }),
     },
     name: {

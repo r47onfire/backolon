@@ -13,14 +13,6 @@ import {
 
 export const NotImplemented = Symbol("NotImplemented");
 
-/**
- * The sentinel a forwarding form passes to `Task.eval` in place of a wrapper
- * whitelist: the eval resolves it against the whitelist of the eval that
- * invoked the current form's handler, which Task keeps as dynamic context while
- * a handler runs.
- */
-export const FORWARD: unique symbol = Symbol("FORWARD");
-
 /** A class of wrappers, as threaded through the evaluation context. */
 export type WrapperClass = abstract new (...args: any[]) => Wrapper;
 
@@ -52,10 +44,10 @@ export type Callable<P extends Signature<any> = Signature<never>, R = unknown> =
  */
 export abstract class Wrapper {
     /**
-     * Produce the wrapped value, as a Callable in its own right: a Builtin
-     * around the subclass's unwrapValue, so it keeps its wrapper when extracted
-     * and passed to callValue on its own. A subclass may replace it with
-     * another Callable after super().
+     * Produce the wrapped value.
+     *
+     * The default value is a {@link Builtin} that simply calls {@link unwrap}; a
+     * subclass may replace it with another {@link Callable} after `super()`.
      */
     readonly __unwrap__ = new Builtin(
         (task, env, traceback, handlers) =>
@@ -80,6 +72,36 @@ export const isWrapper = (x: unknown): x is Wrapper =>
     x !== null &&
     (typeof x === "object" || typeof x === "function") &&
     "__unwrap__" in x;
+
+/**
+ * A form's run handler returns this to say "my value is this other form's
+ * value" -- a parenthesized form's inner form, a sequence block's last form, a
+ * let's bindings. {@link Task.eval} handles it specially and evaluates the
+ * wrapped form on the spot, with the whitelist the original caller passed, so a
+ * wrapper the inner form produces reaches that caller instead of being
+ * unexpectedly unwrapped on the way through.
+ *
+ * {@link TailCall.__unwrap__} is the same evaluation with no whitelist, for any
+ * path that unwraps it outside of eval's inline handling.
+ */
+export class TailCall extends Wrapper {
+    constructor(
+        /** The form to evaluate in the returning form's place. */
+        readonly form: CSTNode<any>,
+        /** The environment to evaluate it in (a forwarder may cross scopes). */
+        readonly env: Env,
+    ) {
+        super();
+    }
+    protected *unwrap(
+        task: Task,
+        _env: Env,
+        traceback: LinkedList<StackTreeNode>,
+        handlers: LinkedList<TryCatchHandler>,
+    ): TaskGen<any> {
+        return yield* task.eval(this.form, this.env, traceback, handlers, []);
+    }
+}
 
 export interface NoncommutativeMathable {
     __add__: Callable<typeof ONE_ARG_SIG, any>;
@@ -377,7 +399,12 @@ export abstract class Ref {
      * a Ref.
      */
     static [Symbol.hasInstance](x: unknown): x is Ref {
-        return typeof x === "object" && x !== null && Reflect.has(x, "__get__") && Reflect.has(x, "__set__");
+        return (
+            typeof x === "object" &&
+            x !== null &&
+            Reflect.has(x, "__get__") &&
+            Reflect.has(x, "__set__")
+        );
     }
 }
 
@@ -476,9 +503,83 @@ export class RefWrapper extends Wrapper {
 }
 
 /**
+ * Used by {@link None}. Every argument, positional and keyword, is lazy so a
+ * call on a short-circuited chain evaluates nothing.
+ */
+const LAZY_ARGUMENTS_SIG: Signature<[], "arguments", [], "kwargs"> = {
+    head: [],
+    tail: [],
+    posRest: "arguments",
+    kwRest: "kwargs",
+    byName: {
+        arguments: { kind: "lazy" },
+        kwargs: { kind: "lazy" },
+    },
+};
+
+/**
+ * A dead reference used as an intermediary in a `?.` chain to denote once a
+ * link's base was null or undefined. The chain is dead, and everything done
+ * through it -- reads, writes, calls -- must quietly do nothing instead of
+ * crashing.
+ *
+ * A None is a {@link Ref} like any other, so it can be captured with `&`,
+ * stored, and returned without evaporating. Reading it via `__get__` gives the
+ * null or undefined it wraps. Writing it (via `__set__`, which is lazy)
+ * discards the write and returns the None itself, so an assignment through the
+ * chain never evaluates the right-hand side. Calling it is likewise lazy and
+ * returns the None itself, so a call on the chain evaluates no arguments and
+ * the chain stays dead for the next link.
+ */
+
+export class None
+    extends Ref
+    implements CallableObject<typeof LAZY_ARGUMENTS_SIG, None>
+{
+    constructor(
+        /** The null or undefined the dead chain started from. */
+        readonly value: null | undefined,
+    ) {
+        super();
+    }
+    /**
+     * Unlike {@link Ref}'s, None is not duck-typed, so it goes by the usual
+     * instanceof check by setting this to `undefined` at runtime.
+     */
+    static override [Symbol.hasInstance] = undefined as any as (
+        x: unknown,
+    ) => x is None;
+    *getValue(): TaskGen<any> {
+        return this.value;
+    }
+    /** A computed write (compound assignment, destructuring) is discarded. */
+    *setValue(): TaskGen<void> {}
+    override *assign(): TaskGen<any> {
+        return this;
+    }
+    /** Calls are discarded as well. */
+    readonly __call__ = new Builtin(() => this, LAZY_ARGUMENTS_SIG);
+    /** Everything lazy. */
+    readonly __signature__ = new Builtin(() => LAZY_ARGUMENTS_SIG, NO_ARGS_SIG);
+}
+
+/**
+ * The wrapper a dot expression produces around a {@link None}, as it produces a
+ * {@link RefWrapper} around any other reference: evaluation reads it (its
+ * unwrap is the None's `__get__`, so a plain read of the chain yields the
+ * wrapped null or undefined), while the assignment machinery resolves it back
+ * to the None inside.
+ */
+export class NoneWrapper extends RefWrapper {
+    constructor(none: None) {
+        super(none);
+    }
+}
+
+/**
  * Evaluate a target form and return the reference it denotes: the form is
  * evaluated whitelisting every wrapper, and the result must denote a reference
- * (see {@link asRef}). Anything else is not an assignment target.
+ * (see {@link Ref}). Anything else is not an assignment target.
  */
 export function* nodeToRef(
     task: Task,

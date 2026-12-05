@@ -9,6 +9,8 @@ import {
     bool,
     IndexRef,
     NameRef,
+    None,
+    NoneWrapper,
     NotImplemented,
     Ref,
     RefWrapper,
@@ -320,15 +322,21 @@ export const indexingValue: FormImpl = function* (
     node,
 ) {
     const children = node.children!;
-    let current = yield* task.eval(children[0]!, env, traceback, handlers, []);
+    // If the head is a chain that already went dead (a call on a `?.` link, say),
+    // the wrapper reaches this handler, which keeps the next chain (here) from exploding.
+    let current = yield* task.eval(children[0]!, env, traceback, handlers, [
+        NoneWrapper,
+    ]);
     for (let i = 1; i + 1 < children.length; i += 2) {
+        if (current instanceof NoneWrapper) return current;
+        if (current instanceof None) return new NoneWrapper(current);
         const op = children[i]!;
         const member = children[i + 1]!;
         if (
             op.type === "null_dot" &&
             (current === null || current === undefined)
         )
-            return current;
+            return new NoneWrapper(new None(current));
         const key =
             member.type === "name"
                 ? leafText(member)
@@ -364,16 +372,18 @@ export const callImpl: FormImpl = function* (
     node,
 ) {
     const { 0: calleeNode, 1: argsNode } = node.children!;
-    const callee = yield* task.eval(calleeNode!, env, traceback, handlers, []);
+    // Whitelist NoneWrapper so we can chain its value calls
+    const callee = yield* task.eval(calleeNode!, env, traceback, handlers, [
+        NoneWrapper,
+    ]);
     return yield* callValue(
         task,
         env,
         traceback,
         handlers,
-        callee,
+        callee instanceof NoneWrapper ? callee.ref : callee,
         undefined,
         argsNode!.children!.slice(),
-        false,
     );
 };
 
@@ -515,11 +525,12 @@ const assignmentFactory = (op: string): FormImpl =>
             yield* target.setValue(task, env, traceback, handlers, value);
             return value;
         }
-        const rhs = yield* task.eval(valueNode!, env, traceback, handlers, []);
+        // Try the in-place method first, only fall back to binary op if it
+        // doesn't exist or defers
         let result: any = NotImplemented;
-        let usedInplaceMethod = false;
         const inPlaceMethod = current?.[`__i${op}__`];
         if (inPlaceMethod !== undefined) {
+            // Call with the raw node, this allows __iop__s to be lazy
             result = yield* callValue(
                 task,
                 env,
@@ -527,12 +538,17 @@ const assignmentFactory = (op: string): FormImpl =>
                 handlers,
                 inPlaceMethod,
                 current,
-                [rhs],
-                true,
+                [valueNode!],
             );
-            usedInplaceMethod = true;
         }
-        if (result === NotImplemented)
+        if (result === NotImplemented) {
+            const rhs = yield* task.eval(
+                valueNode!,
+                env,
+                traceback,
+                handlers,
+                [],
+            );
             result = yield* runBinaryMethod(
                 task,
                 env,
@@ -542,8 +558,8 @@ const assignmentFactory = (op: string): FormImpl =>
                 current,
                 rhs,
             );
-        if (!usedInplaceMethod)
-            yield* target.setValue(task, env, traceback, handlers, result);
+        }
+        yield* target.setValue(task, env, traceback, handlers, result);
         return result;
     };
 
