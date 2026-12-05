@@ -5,6 +5,8 @@ import { BSyntaxError, BTypeError } from "../../errors/classes";
 import { Builtin, Signature } from "../../obj/builtin_function";
 import {
     bool,
+    length,
+    compare,
     IndexRef,
     NameRef,
     None,
@@ -12,9 +14,12 @@ import {
     NotImplemented,
     Ref,
     RefWrapper,
+    TailCall,
     nodeToRef,
     runBinaryMethod,
+    type ComparisonOp,
 } from "../../obj/protocol";
+import { objectEntries } from "../../utils";
 import { callValue } from "../call";
 import type { Context } from "../context";
 import { handleError } from "../trycatch";
@@ -397,6 +402,200 @@ const assignmentFactory = (op: string): FormImpl =>
 export const makeAugmentedAssignment = (
     op: string,
 ): BackolonGrammarHooks["run"] => makeFormFunc(assignmentFactory(op));
+
+/**
+ * A binary operator node's implementation: both operands are evaluated, then
+ * the operator dispatches to the operands' dunders.
+ */
+const binaryMethodFactory = (op: string): FormImpl =>
+    function* (ctx, node) {
+        const { 0: leftNode, 1: rightNode } = node.children!;
+        const left = yield* ctx.task.eval(leftNode!, ctx, []);
+        const right = yield* ctx.task.eval(rightNode!, ctx, []);
+        return yield* runBinaryMethod(ctx, op, left, right);
+    };
+
+/** A ready run handler for a binary operator node. */
+export const makeBinaryMethod = (op: string): BackolonGrammarHooks["run"] =>
+    makeFormFunc(binaryMethodFactory(op));
+
+const comparisonOps: Record<string, ComparisonOp> = {
+    less: "lt",
+    greater: "gt",
+    lte: "le",
+    gte: "ge",
+    equal: "eq",
+    not_equal: "ne",
+};
+
+/**
+ * A comparison chain: each adjacent pair is compared in turn, with each operand
+ * evaluated exactly once; the chain is the Boolean conjunction of its links.
+ */
+export const comparisonImpl: FormImpl = function* (ctx, node) {
+    const children = node.children!;
+    let left = yield* ctx.task.eval(children[0]!, ctx, []);
+    for (let i = 1; i < children.length; i += 2) {
+        const right = yield* ctx.task.eval(children[i + 1]!, ctx, []);
+        const ok = yield* compare(
+            ctx,
+            left,
+            right,
+            comparisonOps[children[i]!.type]!,
+        );
+        if (!ok) return false;
+        left = right;
+    }
+    return true;
+};
+
+/**
+ * `&&` / `and` and `||` / `or`: short-circuiting, and like their compound
+ * assignment counterparts they yield the deciding operand, not a boolean.
+ */
+const logicalFactory = (isAnd: boolean): FormImpl =>
+    function* (ctx, node) {
+        const { 0: leftNode, 1: rightNode } = node.children!;
+        const left = yield* ctx.task.eval(leftNode!, ctx, []);
+        if ((yield* bool(ctx, left)) === isAnd)
+            return yield* ctx.task.eval(rightNode!, ctx, []);
+        return left;
+    };
+
+/** A ready run handler for a logical operator node. */
+export const makeLogicalMethod = (
+    isAnd: boolean,
+): BackolonGrammarHooks["run"] => makeFormFunc(logicalFactory(isAnd));
+
+/** `cond ? then : else`: only the taken branch is evaluated. */
+export const ternaryImpl: FormImpl = function* (ctx, node) {
+    const { 0: condNode, 1: thenNode, 2: elseNode } = node.children!;
+    const cond = yield* ctx.task.eval(condNode!, ctx, []);
+    return new TailCall(
+        (yield* bool(ctx, cond)) ? thenNode! : elseNode!,
+        ctx.env,
+    );
+};
+
+const simpleUnaryHelper = (dunder: string): FormImpl =>
+    function* (ctx, node) {
+        const value = yield* ctx.task.eval(node.children![0]!, ctx, []);
+        const method = value?.[`__${dunder}__`];
+        if (method !== undefined) {
+            const result = yield* callValue(ctx, method, value, [], true);
+            if (result !== NotImplemented) return result;
+        }
+        return yield* handleError(
+            ctx,
+            new BTypeError("backolon.operator.unary.wrong_type", [
+                dunder,
+                value,
+            ]),
+        );
+    };
+
+/** `-x`: the operand's `__neg__`. */
+export const negateImpl = simpleUnaryHelper("neg");
+
+/** `~x`: the operand's `__invert__`. */
+export const bitNotImpl = simpleUnaryHelper("invert");
+
+/** `+x`: the operand's `__abs__`. */
+export const posImpl = simpleUnaryHelper("abs");
+
+/** `!x`: the boolean negation of the operand's truthiness. */
+export const notImpl: FormImpl = function* (ctx, node) {
+    return !(yield* bool(
+        ctx,
+        yield* ctx.task.eval(node.children![0]!, ctx, []),
+    ));
+};
+
+/** `#x`: the operand's `__len__`. */
+export const lengthImpl: FormImpl = function* (ctx, node) {
+    return yield* length(
+        ctx,
+        yield* ctx.task.eval(node.children![0]!, ctx, []),
+    );
+};
+
+/**
+ * `%x`: the rich-collection prefix -- a list becomes a Set of its items, a map
+ * literal becomes a real Map; Sets and Maps are already rich. Any other value
+ * is identity.
+ */
+export const richCollectionImpl: FormImpl = function* (ctx, node) {
+    const value = yield* ctx.task.eval(node.children![0]!, ctx, []);
+    if (isArray(value)) return new Set(value);
+    if (value instanceof Set || value instanceof Map) return value;
+    if (typeof value === "object" && value !== null)
+        return new Map(objectEntries(value));
+    return value;
+};
+
+/**
+ * The containment test behind `in` and `has`: the haystack's `__contains__`
+ * when it defines one, otherwise the host container's own membership test.
+ */
+function* contains(ctx: Context, haystack: any, needle: any): TaskGen<boolean> {
+    const method = haystack?.__contains__;
+    if (method) {
+        const result = yield* callValue(ctx, method, haystack, [needle], true);
+        if (result !== NotImplemented) return yield* bool(ctx, result);
+    }
+    return yield* handleError(
+        ctx,
+        new BTypeError("backolon.operator.binary.incompatible_types", [
+            "contains",
+            needle,
+            haystack,
+        ]),
+    );
+}
+
+/** `needle in haystack`, or `needle <: haystack`. */
+export const needleInHaystackImpl: FormImpl = function* (ctx, node) {
+    const { 0: needleNode, 1: haystackNode } = node.children!;
+    const needle = yield* ctx.task.eval(needleNode!, ctx, []);
+    const haystack = yield* ctx.task.eval(haystackNode!, ctx, []);
+    return yield* contains(ctx, haystack, needle);
+};
+
+/** `haystack has needle`, or `haystack :> needle`. */
+export const haystackHasNeedleImpl: FormImpl = function* (ctx, node) {
+    const { 0: haystackNode, 1: needleNode } = node.children!;
+    const haystack = yield* ctx.task.eval(haystackNode!, ctx, []);
+    const needle = yield* ctx.task.eval(needleNode!, ctx, []);
+    return yield* contains(ctx, haystack, needle);
+};
+
+/** `a is b`: `b(a)` */
+export const normalPredicateImpl: FormImpl = function* (ctx, node) {
+    const { 0: leftNode, 1: rightNode } = node.children!;
+    return yield* bool(
+        ctx,
+        yield* callValue(
+            ctx,
+            yield* ctx.task.eval(rightNode!, ctx, []),
+            undefined,
+            [leftNode!],
+        ),
+    );
+};
+
+/** `a is not b`: `!b(a)` */
+export const invertedPredicateImpl: FormImpl = function* (ctx, node) {
+    const { 0: leftNode, 1: rightNode } = node.children!;
+    return !(yield* bool(
+        ctx,
+        yield* callValue(
+            ctx,
+            yield* ctx.task.eval(rightNode!, ctx, []),
+            undefined,
+            [leftNode!],
+        ),
+    ));
+};
 
 /** `value -> target`: an assignment with the value on the left. */
 export const assignRevImpl: FormImpl = function* (ctx, node) {

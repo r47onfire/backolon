@@ -32,6 +32,9 @@ export type BackolonErrorArgs = {
     "backolon.eval.cst_type_not_runnable": [node: CSTNode<any>];
     "backolon.eval.not_a_cst_node": [obj: any];
     "backolon.eval.async": [];
+    "backolon.eval.no_length": [obj: any];
+    "backolon.eval.bad_length": [obj: any, bad: any];
+    "backolon.eval.not_a_boolean": [obj: any, bad: any];
     "backolon.string.unknown_escape": [esc: any];
     "backolon.import.main_cycle": [];
     "backolon.import.circular": [culprits: Module[]];
@@ -77,6 +80,11 @@ export const english: Record<BackolonErrorMessageKey, string> = {
     "backolon.eval.not_a_cst_node": "cannot run {0|type} as a CST node",
     "backolon.eval.async":
         "attempted an asynchronous operation in a synchronous context",
+    "backolon.eval.bad_length":
+        "{1|type} returned by {0|type}.__len__ can't be interpreted as a length",
+    "backolon.eval.no_length": "{0|type} object has no length",
+    "backolon.eval.not_a_boolean":
+        "{1|type} returned by {0|type}.__bool__ can't be interpreted as a boolean",
     "backolon.string.unknown_escape": "unknown escape {0}",
     "backolon.import.main_cycle": "main module imported itself",
     "backolon.import.circular":

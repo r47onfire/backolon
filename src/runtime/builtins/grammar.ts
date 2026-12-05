@@ -40,25 +40,39 @@ import { objectValues } from "../../utils";
 import { callValue } from "../call";
 import {
     assignRevImpl,
+    bitNotImpl,
     callImpl,
     collectionDestructure,
     collectionValue,
+    comparisonImpl,
     decimalValue,
     derefImpl,
+    haystackHasNeedleImpl,
     hexEscape,
     indexingValue,
     integerValue,
+    invertedPredicateImpl,
     knownEscape,
     leafText,
+    lengthImpl,
     makeAugmentedAssignment,
+    makeBinaryMethod,
     makeDestructureFunc,
     makeFormFunc,
+    makeLogicalMethod,
     nameDestructure,
     nameValue,
+    needleInHaystackImpl,
+    negateImpl,
+    normalPredicateImpl,
+    notImpl,
     numberValue,
+    posImpl,
     refImpl,
+    richCollectionImpl,
     simpleLetImpl,
     stringValue,
+    ternaryImpl,
 } from "./grammar_handlers";
 import { BackolonGrammarHooks } from "./hooks";
 
@@ -708,23 +722,23 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
     },
     bitwise_and_assign: {
         def: seq(ignored(rule("bitwise_and")), ignored(rule("normal_assign"))),
-        run: makeAugmentedAssignment("bitwise_and"),
+        run: makeAugmentedAssignment("and"),
     },
     bitwise_or_assign: {
         def: seq(ignored(rule("bitwise_or")), ignored(rule("normal_assign"))),
-        run: makeAugmentedAssignment("bitwise_or"),
+        run: makeAugmentedAssignment("or"),
     },
     bitwise_xor_assign: {
         def: seq(ignored(rule("bitwise_xor")), ignored(rule("normal_assign"))),
-        run: makeAugmentedAssignment("bitwise_xor"),
+        run: makeAugmentedAssignment("xor"),
     },
     shift_left_assign: {
         def: seq(ignored(rule("shift_left")), ignored(rule("normal_assign"))),
-        run: makeAugmentedAssignment("shift_left"),
+        run: makeAugmentedAssignment("shl"),
     },
     shift_right_assign: {
         def: seq(ignored(rule("shift_right")), ignored(rule("normal_assign"))),
-        run: makeAugmentedAssignment("shift_right"),
+        run: makeAugmentedAssignment("shr"),
     },
     add_assign: {
         def: seq(ignored(rule("add")), ignored(rule("normal_assign"))),
@@ -770,6 +784,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             ),
             rule("logical"),
         ),
+        run: makeFormFunc(ternaryImpl),
     },
 
     // left associative
@@ -784,9 +799,13 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
         ),
     },
     logical_op: { def: alt(rule("logical_and"), rule("logical_or")) },
-    logical_and: { def: alt(op("operator", "&&"), kw("operator", "and")) },
+    logical_and: {
+        def: alt(op("operator", "&&"), kw("operator", "and")),
+        run: makeLogicalMethod(true),
+    },
     logical_or: {
         def: alt(op("operator", "||"), kw("operator", "or")),
+        run: makeLogicalMethod(false),
     },
 
     // chain associative
@@ -804,6 +823,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             ),
             rule("predicate"),
         ),
+        run: makeFormFunc(comparisonImpl),
     },
     comparison_op: {
         def: alt(
@@ -840,9 +860,13 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
     predicate_op: {
         def: alt(rule("normal_predicate"), rule("inverted_predicate")),
     },
-    normal_predicate: { def: kw("operator", "is") },
+    normal_predicate: {
+        def: kw("operator", "is"),
+        run: makeFormFunc(normalPredicateImpl),
+    },
     inverted_predicate: {
         def: ssep(rule("blank"), kw("operator", "is"), kw("operator", "not")),
+        run: makeFormFunc(invertedPredicateImpl),
     },
 
     // non associative
@@ -864,9 +888,11 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             op("operator", "<:"),
             seq(ignored(ambient("guard", nothing())), kw("operator", "in")),
         ),
+        run: makeFormFunc(needleInHaystackImpl),
     },
     haystack_has_needle: {
         def: alt(op("operator", ":>"), kw("operator", "has")),
+        run: makeFormFunc(haystackHasNeedleImpl),
     },
 
     // left associative
@@ -883,10 +909,17 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
     bitwise_op: {
         def: alt(rule("bitwise_and"), rule("bitwise_or"), rule("bitwise_xor")),
     },
-    bitwise_and: { def: op("operator", "&") },
-    bitwise_or: { def: op("operator", "|") },
+    bitwise_and: {
+        def: op("operator", "&"),
+        run: makeBinaryMethod("and"),
+    },
+    bitwise_or: {
+        def: op("operator", "|"),
+        run: makeBinaryMethod("or"),
+    },
     bitwise_xor: {
         def: op("operator", "^"),
+        run: makeBinaryMethod("xor"),
     },
 
     // left associative
@@ -901,9 +934,13 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
         ),
     },
     bitshift_op: { def: alt(rule("shift_left"), rule("shift_right")) },
-    shift_left: { def: op("operator", "<<") },
+    shift_left: {
+        def: op("operator", "<<"),
+        run: makeBinaryMethod("shl"),
+    },
     shift_right: {
         def: op("operator", ">>"),
+        run: makeBinaryMethod("shr"),
     },
 
     // left associative
@@ -918,9 +955,10 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
         ),
     },
     sum_op: { def: alt(rule("add"), rule("sub")) },
-    add: { def: op("operator", "+") },
+    add: { def: op("operator", "+"), run: makeBinaryMethod("add") },
     sub: {
         def: op("operator", "-"),
+        run: makeBinaryMethod("sub"),
     },
 
     // left associative
@@ -937,12 +975,13 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
     term_op: {
         def: alt(rule("mul"), rule("div"), rule("mod"), rule("format")),
     },
-    mul: { def: op("operator", "*") },
-    div: { def: op("operator", "/") },
+    mul: { def: op("operator", "*"), run: makeBinaryMethod("mul") },
+    div: { def: op("operator", "/"), run: makeBinaryMethod("div") },
     mod: {
         def: op("operator", "%"),
+        run: makeBinaryMethod("mod"),
     },
-    format: { def: op("operator", "%%") },
+    format: { def: op("operator", "%%"), run: makeBinaryMethod("format") },
 
     // right associative
     factor: {
@@ -958,6 +997,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
     factor_op: { def: alt(rule("pow")) },
     pow: {
         def: op("operator", "**"),
+        run: makeBinaryMethod("pow"),
     },
 
     // postfix: a call binds to a whole indexing chain, so calls and
@@ -1095,12 +1135,15 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             rule("deref"),
         ),
     },
-    length: { def: op("operator", "#") },
-    rich_collection: { def: op("operator", "%") },
-    negate: { def: op("operator", "-") },
-    abs: { def: op("operator", "+") },
-    not: { def: op("operator", "!") },
-    bit_not: { def: op("operator", "~") },
+    length: { def: op("operator", "#"), run: makeFormFunc(lengthImpl) },
+    rich_collection: {
+        def: op("operator", "%"),
+        run: makeFormFunc(richCollectionImpl),
+    },
+    negate: { def: op("operator", "-"), run: makeFormFunc(negateImpl) },
+    abs: { def: op("operator", "+"), run: makeFormFunc(posImpl) },
+    not: { def: op("operator", "!"), run: makeFormFunc(notImpl) },
+    bit_not: { def: op("operator", "~"), run: makeFormFunc(bitNotImpl) },
     quote: { def: op("operator", "`") },
     unquote: { def: op("operator", "$") },
     unquote_splicing: { def: op("operator", "$.") },

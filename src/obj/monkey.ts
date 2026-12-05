@@ -16,6 +16,7 @@ import {
     CallableObject,
     Comparable,
     ComparisonOp,
+    Container,
     Mathable,
     Negateable,
     NotImplemented,
@@ -28,20 +29,20 @@ declare global {
     interface BigInt extends Mathable, Negateable, Absable, Comparable {}
     /** Bool is treated as an int subclass */
     interface Boolean extends Number {}
-    interface String extends Comparable, Sized {
+    interface String extends Comparable, Sized, Container {
         __add__: Callable<typeof ONE_ARG_SIG, string | typeof NotImplemented>;
         __mul__: Callable<typeof ONE_ARG_SIG, string | typeof NotImplemented>;
         __rmul__: Callable<typeof ONE_ARG_SIG, string | typeof NotImplemented>;
     }
-    interface Array<T> extends Sized {
+    interface Array<T> extends Sized, Container {
         __add__: Callable<typeof ONE_ARG_SIG, T[] | typeof NotImplemented>;
         __mul__: Callable<typeof ONE_ARG_SIG, T[] | typeof NotImplemented>;
         __rmul__: Callable<typeof ONE_ARG_SIG, T[] | typeof NotImplemented>;
         __eq__: Callable<typeof ONE_ARG_SIG, boolean | typeof NotImplemented>;
         __ne__: Callable<typeof ONE_ARG_SIG, boolean | typeof NotImplemented>;
     }
-    interface Map<K, V> extends Sized {}
-    interface Set<T> extends Sized {}
+    interface Map<K, V> extends Sized, Container {}
+    interface Set<T> extends Sized, Container {}
 
     // object implements only the default identity __eq__/__ne__
     // and the default __str__
@@ -444,6 +445,14 @@ String.prototype.__eq__ = new Builtin(function* (this: string, ctx, other) {
     return typeof other === "string" && this === other;
 }, ONE_ARG_SIG);
 
+String.prototype.__contains__ = new Builtin(function* (
+    this: string,
+    ctx,
+    other,
+) {
+    return typeof other === "string" ? this.includes(other) : NotImplemented;
+}, ONE_ARG_SIG);
+
 Array.prototype.__add__ = new Builtin(function* (this: unknown[], ctx, other) {
     if (isArray(other)) {
         return [...this, ...other];
@@ -493,6 +502,21 @@ Map.prototype.__len__ = Set.prototype.__len__ = new Builtin(function* (
     return this.size;
 }, NO_ARGS_SIG);
 
+Array.prototype.__contains__ = new Builtin(function* (
+    this: unknown[],
+    _ctx,
+    what,
+) {
+    return this.includes(what);
+}, ONE_ARG_SIG);
+
+Map.prototype.__contains__ = Set.prototype.__contains__ = new Builtin(
+    function* (this: Map<unknown, unknown> | Set<unknown>, _ctx, what) {
+        return this.has(what);
+    },
+    ONE_ARG_SIG,
+);
+
 /**
  * Non-enumerable so it doesn't leak into every single for-in loop everywhere
  * and break everything
@@ -528,7 +552,7 @@ objectMethod(
             : NotImplemented;
         if (result !== NotImplemented) return result > 0;
         return Boolean(this);
-    }, ONE_ARG_SIG),
+    }, NO_ARGS_SIG),
 );
 
 /**

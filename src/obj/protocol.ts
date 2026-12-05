@@ -2,6 +2,7 @@ import type { CSTNode } from "@r47onfire/nebula";
 import { BNameError, BTypeError } from "../errors";
 import { callValue, type Context, type Env, type TaskGen } from "../runtime";
 import { handleError } from "../runtime/trycatch";
+import type { Task } from "../runtime/vm";
 import {
     Builtin,
     NativelyCallable,
@@ -107,6 +108,10 @@ export interface Sized {
     __len__: Callable<typeof NO_ARGS_SIG, number | typeof NotImplemented>;
 }
 
+export interface Container {
+    __contains__: Callable<typeof ONE_ARG_SIG, boolean | typeof NotImplemented>;
+}
+
 /** A value that can turn itself into a string, e.g. for interpolation. */
 export interface Stringable {
     __str__: Callable<typeof NO_ARGS_SIG, string>;
@@ -130,10 +135,37 @@ export interface Comparable {
 }
 
 export function* bool(ctx: Context, value: any): TaskGen<boolean> {
-    while (typeof value !== "boolean") {
-        value = yield* callValue(ctx, value.__bool__, value, [], true);
-    }
-    return value;
+    const method = value?.__bool__;
+    if (!method) return !!value; // only happens for null and undefined
+    let res = yield* callValue(ctx, method, value, [], true);
+    if (res === NotImplemented) res = (yield* length(ctx, value)) > 0;
+    if (res === NotImplemented) res = true;
+    if (typeof res !== "boolean")
+        res = yield* bool(
+            ctx,
+            yield* handleError(
+                ctx,
+                new BTypeError("backolon.eval.not_a_boolean", [value, res]),
+            ),
+        );
+    return res as boolean;
+}
+
+export function* length(ctx: Context, value: any): TaskGen<number> {
+    const method = value.__len__;
+    if (!method)
+        return yield* handleError(
+            ctx,
+            new BTypeError("backolon.eval.no_length", [value]),
+        );
+    let res = yield* callValue(ctx, method, value, [], true);
+    if (typeof res === "bigint") res = Number(res);
+    if (typeof res !== "number")
+        return yield* handleError(
+            ctx,
+            new BTypeError("backolon.eval.bad_length", [value, res]),
+        );
+    return res as number;
 }
 
 /**
@@ -244,10 +276,10 @@ export function* compare(
         const method = obj?.[`__${name}__`];
         if (!method) continue;
         const result = yield* callValue(ctx, method, obj, [arg], true);
-        if (result !== NotImplemented) return result as boolean;
+        if (result !== NotImplemented) return yield* bool(ctx, result);
     }
-    if (op === "eq") return left === right;
-    if (op === "ne") return left !== right;
+    // Default eq / ne
+    if (op === "eq" || op === "ne") return (left === right) === (op === "eq");
     if (!hasOrderingMethod(left) && !hasOrderingMethod(right)) {
         return yield* handleError(
             ctx,
