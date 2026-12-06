@@ -479,11 +479,11 @@ describe("macro results", () => {
     });
     testTest(test, "error carries a macro frame", (vm) => {
         let caught: any;
-        // try {
-        vm.evalStr("expand missing_name", { expand: makeExpand() });
-        // } catch (e) {
-        //     caught = e;
-        // }
+        try {
+            vm.evalStr("expand missing_name", { expand: makeExpand() });
+        } catch (e) {
+            caught = e;
+        }
         expect(caught).toBeInstanceOf(BNameError);
         expect(caught.toString()).toContain("<macro");
     });

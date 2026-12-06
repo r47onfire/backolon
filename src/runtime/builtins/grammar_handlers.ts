@@ -38,8 +38,9 @@ import { callValue } from "../call";
 import type { Context } from "../context";
 import { Env, gensym } from "../env";
 import { Lambda } from "../lambda";
+import { Signal } from "../signal";
 import {
-    HandledSignal,
+    Handled,
     handleError,
     runThrownHandler,
     type TryCatchHandler,
@@ -985,12 +986,29 @@ function* signatureFromParams(
             case "quote":
                 positional(leafText(first!), { kind: "lazy" });
                 break;
+            case "special":
+                positional(leafText(first!), { kind: "block" });
+                break;
             case "splat":
+                if (posRest)
+                    return yield* handleError(
+                        ctx,
+                        new BSyntaxError("backolon.call.duplicate_argument", [
+                            first,
+                        ]),
+                    );
                 posRest = leafText(first!);
                 byName[posRest] = { kind: "normal" };
                 seenSplat = true;
                 break;
             case "splat_kw":
+                if (kwRest)
+                    return yield* handleError(
+                        ctx,
+                        new BSyntaxError("backolon.call.duplicate_argument", [
+                            first,
+                        ]),
+                    );
                 kwRest = leafText(first!);
                 byName[kwRest] = { kind: "normal" };
                 break;
@@ -1091,14 +1109,9 @@ export const trycatchImpl: FormImpl = function* (ctx, node) {
             result = yield* ctx.task.eval(body, guarded, []);
             completed = true;
         } catch (e) {
-            // A HandledSignal for a different try is not this try's to
-            // catch (or to wrap as a panic): it is on its way to its own.
-            if (e instanceof HandledSignal && e.tag !== tag) throw e;
-            if (e instanceof HandledSignal) {
-                // A handler block finished: the error is handled and the
-                // try completes with the block's value.
+            if (e instanceof Handled && e.tag === tag) {
                 result = e.value;
-            } else {
+            } else if (!(e instanceof Signal)) {
                 if (!(e instanceof BaseBackolonError))
                     e = new RuntimeError("backolon.eval.panic", [e]);
                 const match = handlers.find((h) => e instanceof h.cls);
@@ -1108,7 +1121,7 @@ export const trycatchImpl: FormImpl = function* (ctx, node) {
                     match,
                     e as BaseBackolonError,
                 );
-            }
+            } else throw e;
         }
         if (completed && elseBody !== undefined)
             result = yield* ctx.task.eval(elseBody, ctx, []);

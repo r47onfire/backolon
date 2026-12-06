@@ -1,6 +1,5 @@
 import type { CSTNode } from "@r47onfire/nebula";
 import { StackEntryKind } from "../errors/compress";
-import type { Nameable } from "../obj/protocol";
 import {
     ARGUMENTS_SIG,
     Builtin,
@@ -9,18 +8,20 @@ import {
     SIGNATURE,
     type Signature,
 } from "../obj/builtin_function";
+import type { Nameable } from "../obj/protocol";
 import type { Identifier } from "../utils";
 import type { Context } from "./context";
 import { Env, gensym } from "./env";
+import { Signal } from "./signal";
 import type { BackolonVM, TaskGen } from "./vm";
 
 /** Thrown by a lambda's `return` function. */
-class ReturnSignal extends Error {
+class Return extends Signal {
     constructor(
-        readonly tag: symbol,
+        tag: symbol,
         readonly value: any,
     ) {
-        super("return");
+        super(tag);
     }
 }
 
@@ -65,7 +66,7 @@ export class Lambda
         bindings.set(
             "return",
             new Builtin((_ctx: Context, args: any[]) => {
-                throw new ReturnSignal(tag, args.length > 0 ? args[0] : null);
+                throw new Return(tag, args.length > 0 ? args[0] : null);
             }, ARGUMENTS_SIG),
         );
         const bodyCtx = ctx
@@ -74,7 +75,7 @@ export class Lambda
         try {
             return yield* ctx.task.eval(this.body, bodyCtx, []);
         } catch (e) {
-            if (e instanceof ReturnSignal && e.tag === tag) return e.value;
+            if (e instanceof Return && e.tag === tag) return e.value;
             throw e;
         }
     }

@@ -1,12 +1,12 @@
 import { BTypeError, type BaseBackolonError } from "../errors/classes";
-import { Builtin } from "../obj/builtin_function";
-import { ARGUMENTS_SIG } from "../obj/builtin_function";
+import { ARGUMENTS_SIG, Builtin } from "../obj/builtin_function";
 import type { Callable } from "../obj/protocol";
-import { gensym } from "./env";
 import type { Identifier } from "../utils";
 import { BLOCK_SIG } from "./block";
 import { callValue } from "./call";
 import type { Context } from "./context";
+import { gensym } from "./env";
+import { Signal } from "./signal";
 import type { TaskGen } from "./vm";
 
 export interface TryCatchHandler {
@@ -30,22 +30,22 @@ export interface TryCatchHandler {
  * and the `try` it belongs to (identified by the tag) completes with the
  * block's value.
  */
-export class HandledSignal extends Error {
+export class Handled extends Signal {
     constructor(
-        readonly tag: symbol,
+        tag: symbol,
         readonly value: any,
     ) {
-        super("handled");
+        super(tag);
     }
 }
 
 /** Thrown by a handler block's `resume`: resumes the error site. */
-class ResumeSignal extends Error {
+class Resume extends Signal {
     constructor(
-        readonly tag: symbol,
+        tag: symbol,
         readonly value: any,
     ) {
-        super("resume");
+        super(tag);
     }
 }
 
@@ -98,16 +98,15 @@ export function* handleError(
         const tag = entry.tag;
         const resumeTag = gensym("resume");
         const resume = new Builtin((_c: Context, args: any[]) => {
-            throw new ResumeSignal(resumeTag, args[0] ?? null);
+            throw new Resume(resumeTag, args[0] ?? null);
         }, ARGUMENTS_SIG);
         try {
             const value = yield* runHandlerBlock(rest, entry, error, resume);
             // The block finished without resuming: the error is handled
             // and the operation that raised it does not continue.
-            throw new HandledSignal(tag, value);
+            throw new Handled(tag, value);
         } catch (e) {
-            if (e instanceof ResumeSignal && e.tag === resumeTag)
-                return e.value;
+            if (e instanceof Resume && e.tag === resumeTag) return e.value;
             throw e;
         }
     }
