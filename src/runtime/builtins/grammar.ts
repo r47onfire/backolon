@@ -1270,7 +1270,6 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             rule("i_known_escape"),
             rule("i_x_escape"),
             rule("i_u_escape"),
-            rule("i_U_escape"),
         ),
     },
     i_known_escape: {
@@ -1286,20 +1285,19 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
     i_u_escape: {
         def: seq(
             ignored(regex(/u/i)),
-            regex(/[0-9a-f]/),
-            cut(),
-            regex(/[0-9a-f]{3}/),
-        ),
-        pure: true,
-        run: hexEscape,
-    },
-    i_U_escape: {
-        def: seq(
-            ignored(regex(/u/i)),
-            ignored(lit("{")),
-            cut(),
-            regex(/[0-9a-f]+/),
-            ignored(lit("}")),
+            alt(
+                seq(
+                    lookahead(true, regex(/[0-9a-f]/)),
+                    cut(),
+                    regex(/[0-9a-f]{4}/i),
+                ),
+                seq(
+                    ignored(lit("{")),
+                    cut(),
+                    regex(/[0-9a-f]+/i),
+                    ignored(lit("}")),
+                ),
+            ),
         ),
         pure: true,
         run: hexEscape,

@@ -18,9 +18,7 @@ export class BaseBackolonError<
         this.name = this.constructor.name;
     }
     toString(): string {
-        return `${this.name}: ${this.message}${
-            this.offense ? ": " + String(this.offense) : ""
-        }\n${formatStackTraceCompact(
+        return `${this.name}: ${this.message}\n${formatStackTraceCompact(
             compressStackTree(LinkedList_toArray(this.traceback)),
         )}${
             this.cause instanceof BaseBackolonError

@@ -4,6 +4,7 @@ import { describe, expect, test } from "bun:test";
 import {
     backolonGrammar,
     BackolonVM,
+    Block,
     BTypeError,
     Builtin,
     Context,
@@ -248,7 +249,7 @@ describe("doargs", () => {
             ),
         );
         const block = p.got()![0];
-        expect(block).toBeInstanceOf(Builtin);
+        expect(block).toBeInstanceOf(Block);
         const value = drive(
             callValue(
                 new Context(task, new Env(), null, null),

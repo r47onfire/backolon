@@ -38,6 +38,7 @@ export type BackolonErrorArgs = {
     "backolon.eval.no_length": [obj: any];
     "backolon.eval.bad_length": [obj: any, bad: any];
     "backolon.eval.not_a_boolean": [obj: any, bad: any];
+    "backolon.eval.mixed_list_and_map": [bad: any];
     "backolon.string.unknown_escape": [esc: any];
     "backolon.import.main_cycle": [];
     "backolon.import.circular": [culprits: Module[]];
@@ -47,7 +48,19 @@ export type BackolonErrorArgs = {
 
 export type BackolonErrorMessageKey = keyof BackolonErrorArgs;
 
-export const english: Record<BackolonErrorMessageKey, string> = {
+export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
+    const root: Record<string, any> = {};
+    for (const [key, text] of Object.entries(flat)) {
+        const parts = key.split(".");
+        let node = root;
+        for (const part of parts.slice(0, -1)) node = node[part] ??= {};
+        const leaf = parts.at(-1)!;
+        if (node[leaf] !== undefined)
+            throw new Error(`message key conflict at ${key}`);
+        node[leaf] = text;
+    }
+    return root;
+})({
     "backolon.variable.nonexistent": "variable {0} not found",
     "backolon.variable.readonly": "{0} is a constant",
     "backolon.variable.unshadowable": "{0} is special and cannot be shadowed",
@@ -84,7 +97,7 @@ export const english: Record<BackolonErrorMessageKey, string> = {
     "backolon.always.not_a_name":
         "always can only watch variable names, not {0|type}",
     "backolon.eval.unknown_cst_type": "unknown CST node type {0}",
-    "backolon.eval.cst_type_not_runnable": "CST type {0} has no implementation",
+    "backolon.eval.cst_type_not_runnable": "CST type {0.type} has no implementation",
     "backolon.eval.not_a_cst_node": "cannot run {0|type} as a CST node",
     "backolon.eval.async":
         "attempted an asynchronous operation in a synchronous context",
@@ -93,10 +106,11 @@ export const english: Record<BackolonErrorMessageKey, string> = {
     "backolon.eval.no_length": "{0|type} object has no length",
     "backolon.eval.not_a_boolean":
         "{1|type} returned by {0|type}.__bool__ can't be interpreted as a boolean",
+    "backolon.eval.mixed_list_and_map": "mixed list and map items",
     "backolon.string.unknown_escape": "unknown escape {0}",
     "backolon.import.main_cycle": "main module imported itself",
     "backolon.import.circular":
         "circular import from {0|map{.href}|join{ <- }}",
     "backolon.import.unresolvable": "could not resolve {0.href}",
     "backolon.import.not_found": "module {0.href} not found",
-};
+});

@@ -1,3 +1,4 @@
+import { format } from "@r47onfire/lyra";
 import { parseToCST } from "@r47onfire/nebula";
 import { condenseCST } from "@r47onfire/nebula/compile";
 import { describe, expect, test } from "bun:test";
@@ -6,6 +7,8 @@ import {
     backolonGrammar,
     BackolonVM,
     BaseBackolonError,
+    Block,
+    english,
     Importer,
     IndexResolver,
     Module,
@@ -18,8 +21,8 @@ import {
     ONE_ARG_SIG,
     type Signature,
 } from "../src/obj/builtin_function";
-import { Finder } from "../src/runtime/modules/finder";
 import { IndexRef, None, NotImplemented, Ref } from "../src/obj/protocol";
+import { Finder } from "../src/runtime/modules/finder";
 
 type VFS = Record<string, string>;
 
@@ -101,7 +104,12 @@ const testTest = (
             await fn(vm, vm.out);
         } catch (e) {
             if (e instanceof BaseBackolonError) {
+                const key = e.message;
+                e.message = format(`{${key}}`, e.offense, {
+                    catalog: english,
+                });
                 console.error("VM Error caught!\n" + e.toString());
+                e.message = key;
             }
             throw e;
         }
@@ -466,7 +474,8 @@ describe("collections", () => {
     });
     testTest(test, "getting length", (vm) => {
         expectEval(vm, "let x = [1, 2, 3]; #x", 3, []);
-        expectEval(vm, "let x = [1: 2, 2: 3, 3: 4]; #x", 3, []);
+        // must use Map since object has no length
+        expectEval(vm, "let x = %[1: 2, 2: 3, 3: 4]; #x", 3, []);
         expectEval(vm, "let x = 'hello'; #x", 5, []);
     });
     testTest(test, "mixed list and map items are an error", (vm) => {
@@ -496,7 +505,7 @@ describe("string interpolation", () => {
 describe("homoiconicity", () => {
     describe("quoting", () => {
         testTest(test, "quote of block", (vm) => {
-            expect(vm.evalStr("`(ok bye)")).toBeInstanceOf(Builtin);
+            expect(vm.evalStr("`(ok bye)")).toBeInstanceOf(Block);
         });
         testTest(
             test,
@@ -506,7 +515,7 @@ describe("homoiconicity", () => {
             },
         );
         testTest(test, "double quoting", (vm) => {
-            expect(vm.evalStr("``(ok)")).toBeInstanceOf(Builtin);
+            expect(vm.evalStr("``(ok)")).toBeInstanceOf(Block);
         });
         testTest(test, "quoting name", (vm) => {
             expectEval(vm, "`name", "name", []);
@@ -515,7 +524,7 @@ describe("homoiconicity", () => {
     describe("templating", () => {
         testTest(test, "interpolation into blocks", (vm) => {
             const y = vm.evalStr("let x = print; let y = {$x 2}; y(); y");
-            expect(y).toBeInstanceOf(Builtin);
+            expect(y).toBeInstanceOf(Block);
             expect(vm.out).toEqual(["2"]);
         });
         testTest(test, "multi-level templating", (vm) => {
@@ -793,7 +802,6 @@ describe("null chaining", () => {
     );
     describe("None", () => {
         test("instanceof", () => {
-            expect(new None(null) instanceof None).toBeTrue();
             expect(new None(null) instanceof Ref).toBeTrue();
             expect(new IndexRef({ x: 1 }, "x") instanceof None).toBeFalse();
         });

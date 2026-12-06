@@ -29,7 +29,7 @@ import {
     type ComparisonOp,
 } from "../../obj/protocol";
 import { objectEntries, type Identifier } from "../../utils";
-import { BLOCK_SIG, makeBlock } from "../block";
+import { Block, BLOCK_SIG } from "../block";
 import { callValue } from "../call";
 import type { Context } from "../context";
 import { Env, gensym } from "../env";
@@ -324,15 +324,25 @@ export const collectionValue: FormImpl = function* (ctx, node) {
     const children = node.children!;
     if (children.some((item) => item.type === "kw")) {
         const obj: Record<string, any> = {};
-        for (const item of children) {
-            if (item.type !== "kw") continue;
+        for (let i = 0; i < children.length; i++) {
+            const item = children[i]!;
+            if (item.type !== "kw")
+                yield* handleError(
+                    ctx,
+                    new BSyntaxError("backolon.eval.mixed_list_and_map", [
+                        item,
+                    ]),
+                );
             const { 0: keyNode, 1: valueNode } = item.children!;
             obj[leafText(keyNode!)] = yield* ctx.task.eval(valueNode!, ctx, []);
         }
         return obj;
     }
     const arr: any[] = [];
-    for (const item of children) arr.push(yield* ctx.task.eval(item, ctx, []));
+    for (let i = 0; i < children.length; i++) {
+        const item = children[i]!;
+        arr.push(yield* ctx.task.eval(item, ctx, []));
+    }
     return arr;
 };
 
@@ -922,7 +932,7 @@ export const trycatchImpl: FormImpl = function* (ctx, node) {
             }
             handlers.push({
                 cls,
-                handler: makeBlock([parts[parts.length - 1]!], ctx.env),
+                handler: new Block([parts[parts.length - 1]!], ctx.env),
             });
         }
     }

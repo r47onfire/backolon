@@ -1,6 +1,6 @@
 import type { BaseBackolonError } from "../errors";
-import type { Builtin } from "../obj/builtin_function";
-import type { BLOCK_SIG } from "./block";
+import { Callable } from "../obj";
+import { BLOCK_SIG } from "./block";
 import { callValue } from "./call";
 import type { Context } from "./context";
 import type { TaskGen } from "./vm";
@@ -8,7 +8,7 @@ import type { TaskGen } from "./vm";
 export interface TryCatchHandler {
     /** Used for `instanceof` testing to run the handler. */
     cls: abstract new (...args: unknown[]) => BaseBackolonError;
-    handler: Builtin<typeof BLOCK_SIG, unknown>;
+    handler: Callable<typeof BLOCK_SIG, unknown>;
 }
 
 /**

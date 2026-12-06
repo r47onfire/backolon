@@ -38,6 +38,7 @@
     "homepage": "https://r47onfire.github.io/backolon",
     "devDependencies": {
         "@gitlab-org/jsfuzz": "^1.2.4",
+        "@r47onfire/lyra": "github:r47onfire/lyra",
         "@skillit/typedoc": "^2.0.4",
         "@types/bun": "^1.4.5",
         "@types/markdown-it": "^14.2.0",
@@ -60,6 +61,8 @@
     },
     "trustedDependencies": [
         "@r47onfire/game-math",
+        "@r47onfire/lyra",
+        "sloink",
         "ts-res"
     ]
 }

@@ -3,7 +3,7 @@ import { BTypeError } from "../errors";
 import { StackEntryKind } from "../errors/compress";
 import type { Signature, SignatureParam } from "../obj";
 import { type Identifier, objectEntries } from "../utils";
-import { makeBlock } from "./block";
+import { Block } from "./block";
 import type { Context } from "./context";
 import { Env } from "./env";
 import { handleError } from "./trycatch";
@@ -199,7 +199,7 @@ export function* doargs<P extends Signature>(
         inEnv: Env,
     ): TaskGen<any> {
         if (param.kind === "lazy") return form;
-        if (param.kind === "block") return makeBlock([form], inEnv);
+        if (param.kind === "block") return new Block([form], inEnv);
         return yield* ctx.task.eval(form, ctx.setEnv(inEnv), []);
     }
 
