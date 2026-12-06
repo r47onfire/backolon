@@ -125,6 +125,7 @@ export interface NoncommutativeMathable {
     __mul__: Callable<typeof ONE_ARG_SIG, any>;
     __div__: Callable<typeof ONE_ARG_SIG, any>;
     __matmul__?: Callable<typeof ONE_ARG_SIG, any>;
+    __pow__?: Callable<typeof ONE_ARG_SIG, any>;
 }
 export interface Negateable {
     __neg__: Callable<typeof NO_ARGS_SIG, any>;
@@ -156,6 +157,7 @@ export interface Mathable extends NoncommutativeMathable {
     __rmul__: Callable<typeof ONE_ARG_SIG, any>;
     __rdiv__: Callable<typeof ONE_ARG_SIG, any>;
     __rmatmul__?: Callable<typeof ONE_ARG_SIG, any>;
+    __rpow__?: Callable<typeof ONE_ARG_SIG, any>;
 }
 
 export interface Comparable {

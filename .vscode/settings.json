@@ -29,6 +29,7 @@
         "repr",
         "rmatmul",
         "rmul",
+        "rpow",
         "rsub",
         "skillit",
         "sloink",

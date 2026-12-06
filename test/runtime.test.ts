@@ -258,7 +258,7 @@ testTest(test, "multiple call arguments", (vm) => {
 testTest(test, "associativity", (vm) => {
     expectEval(vm, "print(1 + 2 + 3)\nprint(2 ** 3 ** 2)", undefined, [
         "6",
-        "5",
+        "512",
     ]);
 });
 testTest(test.todo, "empty result", (vm) => {

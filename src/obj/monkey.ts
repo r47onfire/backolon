@@ -26,7 +26,7 @@ import {
 
 declare global {
     interface Number extends Mathable, Negateable, Absable, Comparable {}
-    interface BigInt extends Mathable, Negateable, Absable, Comparable {}
+    interface BigInt extends Number {}
     /** Bool is treated as an int subclass */
     interface Boolean extends Number {}
     interface String extends Comparable, Sized, Container {
@@ -159,6 +159,34 @@ Number.prototype.__rdiv__ = new Builtin(function* (this: number, ctx, other) {
     return NotImplemented;
 }, ONE_ARG_SIG);
 
+Number.prototype.__pow__ = new Builtin(function* (this: number, ctx, other) {
+    if (typeof other === "boolean") other = Number(other);
+    if (typeof other === "bigint") {
+        if (Number.isInteger(Number(this))) {
+            return BigInt(this) ** other;
+        }
+        return this ** Number(other);
+    }
+    if (typeof other === "number") {
+        return this ** other;
+    }
+    return NotImplemented;
+}, ONE_ARG_SIG);
+
+Number.prototype.__rpow__ = new Builtin(function* (this: number, ctx, other) {
+    if (typeof other === "boolean") other = Number(other);
+    if (typeof other === "bigint") {
+        if (Number.isInteger(Number(this))) {
+            return other ** BigInt(this);
+        }
+        return Number(other) ** this;
+    }
+    if (typeof other === "number") {
+        return other ** this;
+    }
+    return NotImplemented;
+}, ONE_ARG_SIG);
+
 Number.prototype.__neg__ = new Builtin(function* (this: number) {
     return -this;
 }, NO_ARGS_SIG);
@@ -214,6 +242,7 @@ Number.prototype.__eq__ = new Builtin(function* (this: number, ctx, other) {
 }, ONE_ARG_SIG);
 
 BigInt.prototype.__add__ = new Builtin(function* (this: bigint, ctx, other) {
+    if (typeof other === "boolean") other = Number(other);
     if (typeof other === "bigint") {
         return this + other;
     }
@@ -230,6 +259,7 @@ BigInt.prototype.__add__ = new Builtin(function* (this: bigint, ctx, other) {
 BigInt.prototype.__radd__ = BigInt.prototype.__add__;
 
 BigInt.prototype.__sub__ = new Builtin(function* (this: bigint, ctx, other) {
+    if (typeof other === "boolean") other = Number(other);
     if (typeof other === "bigint") {
         return this - other;
     }
@@ -243,6 +273,7 @@ BigInt.prototype.__sub__ = new Builtin(function* (this: bigint, ctx, other) {
 }, ONE_ARG_SIG);
 
 BigInt.prototype.__rsub__ = new Builtin(function* (this: bigint, ctx, other) {
+    if (typeof other === "boolean") other = Number(other);
     if (typeof other === "bigint") {
         return other - this;
     }
@@ -256,6 +287,7 @@ BigInt.prototype.__rsub__ = new Builtin(function* (this: bigint, ctx, other) {
 }, ONE_ARG_SIG);
 
 BigInt.prototype.__mul__ = new Builtin(function* (this: bigint, ctx, other) {
+    if (typeof other === "boolean") other = Number(other);
     if (typeof other === "bigint") {
         return this * other;
     }
@@ -272,6 +304,7 @@ BigInt.prototype.__mul__ = new Builtin(function* (this: bigint, ctx, other) {
 BigInt.prototype.__rmul__ = BigInt.prototype.__mul__;
 
 BigInt.prototype.__div__ = new Builtin(function* (this: bigint, ctx, other) {
+    if (typeof other === "boolean") other = Number(other);
     if (typeof other === "bigint") {
         if (other === 0n) {
             return yield* handleError(
@@ -297,6 +330,7 @@ BigInt.prototype.__div__ = new Builtin(function* (this: bigint, ctx, other) {
 }, ONE_ARG_SIG);
 
 BigInt.prototype.__rdiv__ = new Builtin(function* (this: bigint, ctx, other) {
+    if (typeof other === "boolean") other = Number(other);
     if (typeof other === "bigint") {
         if (this === 0n) {
             return yield* handleError(
@@ -319,6 +353,34 @@ BigInt.prototype.__rdiv__ = new Builtin(function* (this: bigint, ctx, other) {
             return BigInt(other) / this;
         }
         return other / Number(this);
+    }
+    return NotImplemented;
+}, ONE_ARG_SIG);
+
+BigInt.prototype.__pow__ = new Builtin(function* (this: bigint, ctx, other) {
+    if (typeof other === "boolean") other = Number(other);
+    if (typeof other === "bigint") {
+        return this ** other;
+    }
+    if (typeof other === "number") {
+        if (Number.isInteger(other)) {
+            return this ** BigInt(other);
+        }
+        return Number(this) ** other;
+    }
+    return NotImplemented;
+}, ONE_ARG_SIG);
+
+BigInt.prototype.__rpow__ = new Builtin(function* (this: bigint, ctx, other) {
+    if (typeof other === "boolean") other = Number(other);
+    if (typeof other === "bigint") {
+        return other ** this;
+    }
+    if (typeof other === "number") {
+        if (Number.isInteger(other)) {
+            return BigInt(other) ** this;
+        }
+        return other ** Number(this);
     }
     return NotImplemented;
 }, ONE_ARG_SIG);
@@ -374,6 +436,8 @@ BigInt.prototype.__eq__ = new Builtin(function* (this: bigint, ctx, other) {
     }
     return false;
 }, ONE_ARG_SIG);
+
+Reflect.setPrototypeOf(BigInt.prototype, Number.prototype);
 
 // booleans are 0/1 in numeric contexts (bool is an int subclass), so
 // every numeric method delegates to Number's with the value converted
