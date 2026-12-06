@@ -1,5 +1,6 @@
 import type { CSTNode } from "@r47onfire/nebula";
 import { BNameError, BTypeError } from "../errors";
+import { StackEntryKind } from "../errors/compress";
 import { callValue, type Context, type Env, type TaskGen } from "../runtime";
 import { handleError } from "../runtime/trycatch";
 import type { Task } from "../runtime/vm";
@@ -90,6 +91,33 @@ export class TailCall extends Wrapper {
     }
 }
 
+/**
+ * A form produced as the result of a macro call. Evaluation unwraps it by
+ * evaluating the form in the environment of the code that received it -- the
+ * expansion happens where the result lands, not where it was made -- under a
+ * MACRO_EXPANSION_RESULT traceback frame. A callable that wants its result
+ * treated as code to expand (rather than as a value) returns one of these.
+ */
+export class MacroWrapper extends Wrapper {
+    constructor(
+        /** The form to evaluate in the receiving code's place. */
+        readonly form: CSTNode<any>,
+    ) {
+        super();
+    }
+    protected *unwrap(ctx: Context): TaskGen<any> {
+        return yield* ctx.task.eval(
+            this.form,
+            ctx.addTraceback(
+                undefined,
+                this.form.span,
+                StackEntryKind.MACRO_EXPANSION_RESULT,
+            ),
+            [],
+        );
+    }
+}
+
 export interface NoncommutativeMathable {
     __add__: Callable<typeof ONE_ARG_SIG, any>;
     __sub__: Callable<typeof ONE_ARG_SIG, any>;
@@ -110,6 +138,10 @@ export interface Sized {
 
 export interface Container {
     __contains__: Callable<typeof ONE_ARG_SIG, boolean | typeof NotImplemented>;
+}
+
+export interface Nameable {
+    __set_name__: Callable<typeof ONE_ARG_SIG, void>;
 }
 
 /** A value that can turn itself into a string, e.g. for interpolation. */
@@ -385,6 +417,9 @@ export class NameRef extends Ref {
     }
     *setValue(ctx: Context, value: any): TaskGen<void> {
         yield* this.env.set(this.name, value, ctx);
+        if (value?.__set_name__) {
+            yield* callValue(ctx, value.__set_name__, value, [this.name], true);
+        }
     }
 }
 

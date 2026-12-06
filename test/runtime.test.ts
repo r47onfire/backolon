@@ -78,7 +78,7 @@ class TestVM extends BackolonVM {
     }
     /**
      * Evaluate source text in a fresh module environment and return its value,
-     * synchronously (this is {@link BackolonVM.call} over the parsed form).
+     * synchronously (this is {@link BackolonVM.eval} over the parsed form).
      * `bindings` pre-populates the environment, for tests of name lookup and
      * interpolation.
      */
@@ -89,7 +89,7 @@ class TestVM extends BackolonVM {
                 mod.bindings.set(name, value);
             }
         }
-        return this.call(parseSource(src), mod);
+        return this.eval(parseSource(src), mod);
     }
 }
 

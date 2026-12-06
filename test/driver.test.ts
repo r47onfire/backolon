@@ -177,14 +177,14 @@ describe("call/callAsync", () => {
 
     test("call() propagates an evaluation error synchronously", () => {
         const vm = makeVM();
-        expect(() => vm.call(unknownForm, new Env())).toThrow(
+        expect(() => vm.eval(unknownForm, new Env())).toThrow(
             "backolon.eval.unknown_cst_type",
         );
     });
 
     test("callAsync() rejects with an evaluation error", async () => {
         const vm = makeVM();
-        expect(vm.callAsync(unknownForm, new Env())).rejects.toThrow(
+        expect(vm.evalAsync(unknownForm, new Env())).rejects.toThrow(
             "backolon.eval.unknown_cst_type",
         );
     });

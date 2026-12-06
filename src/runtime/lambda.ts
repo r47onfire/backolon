@@ -1,0 +1,90 @@
+import type { CSTNode } from "@r47onfire/nebula";
+import { StackEntryKind } from "../errors/compress";
+import { Nameable } from "../obj";
+import {
+    ARGUMENTS_SIG,
+    Builtin,
+    NativelyCallable,
+    ONE_ARG_SIG,
+    SIGNATURE,
+    type Signature,
+} from "../obj/builtin_function";
+import type { Identifier } from "../utils";
+import type { Context } from "./context";
+import { Env, gensym } from "./env";
+import type { BackolonVM, TaskGen } from "./vm";
+
+/** Thrown by a lambda's `return` function. */
+class ReturnSignal extends Error {
+    constructor(
+        readonly tag: symbol,
+        readonly value: any,
+    ) {
+        super("return");
+    }
+}
+
+/**
+ * A Backolon function implemented as a body form and the signature its `fn`
+ * declared, closed over the environment it was defined in.
+ *
+ * A Lambda is a {@link NativelyCallable}, so `typeof lambda === "function"`.
+ */
+export class Lambda
+    extends NativelyCallable<Signature, any>
+    implements Nameable
+{
+    name?: string;
+    constructor(
+        /** The form the lambda evaluates per invocation. */
+        readonly body: CSTNode<any>,
+        /** The environment the lambda was defined in. */
+        readonly closureEnv: Env,
+        /**
+         * The VM the lambda was defined on; enables Javascript->Backolon
+         * calling.
+         */
+        readonly vm: BackolonVM,
+        signature: Signature,
+    ) {
+        super(signature);
+    }
+
+    *run(ctx: Context, _: any, realArgs: any[]): TaskGen<any> {
+        const { head, tail, posRest, kwRest } = this[SIGNATURE];
+        const bindings = new Map<Identifier, any>();
+        let i = 0;
+        let j;
+        for (j = 0; j < head.length; j++) bindings.set(head[j]!, realArgs[i++]);
+        if (posRest !== undefined) bindings.set(posRest, realArgs[i++]);
+        for (j = 0; j < tail.length; j++) bindings.set(tail[j]!, realArgs[i++]);
+        if (kwRest !== undefined) bindings.set(kwRest, realArgs[i++]);
+        // Every invocation gets a `return` function of its own, tagged with
+        // the invocation, that abandons the body with a value.
+        const tag = gensym("return");
+        bindings.set(
+            "return",
+            new Builtin((_ctx: Context, args: any[]) => {
+                throw new ReturnSignal(tag, args.length > 0 ? args[0] : null);
+            }, ARGUMENTS_SIG),
+        );
+        const bodyCtx = ctx
+            .addTraceback(this.name, this.body.span, StackEntryKind.FUNCTION)
+            .setEnv(new Env([this.closureEnv], bindings));
+        try {
+            return yield* ctx.task.eval(this.body, bodyCtx, []);
+        } catch (e) {
+            if (e instanceof ReturnSignal && e.tag === tag) return e.value;
+            throw e;
+        }
+    }
+
+    /** Javascript calling into Backolon: run the invocation to completion. */
+    __invoke(...args: any[]): any {
+        return this.vm.call(this, undefined, args, this.closureEnv);
+    }
+
+    __set_name__ = new Builtin(function* (this: Lambda, ctx, name) {
+        this.name ??= name as string;
+    }, ONE_ARG_SIG);
+}

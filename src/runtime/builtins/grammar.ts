@@ -50,6 +50,7 @@ import {
     decimalValue,
     derefImpl,
     doImpl,
+    fnImpl,
     forImpl,
     haystackHasNeedleImpl,
     hexEscape,
@@ -407,6 +408,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
                 rule("body_exprs", kw("keyword", "end"), yes()),
             ),
         ),
+        run: makeFormFunc(fnImpl),
     },
     always: {
         def: ssep(
@@ -434,7 +436,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
         params: ["end", "consume"],
         def: bind(
             "guard",
-            true,
+            false,
             lookahead(false, param("end")),
             seq(
                 altFirst(
@@ -442,6 +444,19 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
                         rule("blank_sameline"),
                         ignored(ambient("guard", nothing())),
                         rule("expr"),
+                        // A `;` with another statement after it on the
+                        // same line continues the body
+                        ignored(
+                            lookahead(
+                                false,
+                                seq(
+                                    opt(rule("blank_sameline")),
+                                    rule("semi"),
+                                    opt(rule("blank_sameline")),
+                                    rule("expr"),
+                                ),
+                            ),
+                        ),
                     ),
                     seq(rule("exprs")),
                 ),

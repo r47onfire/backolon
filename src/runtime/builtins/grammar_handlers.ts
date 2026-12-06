@@ -1,6 +1,8 @@
+import { issubclass } from "@r47onfire/game-math";
 import { CSTNode } from "@r47onfire/nebula";
 import { isArray } from "lib0/array";
 import { abs } from "lib0/math";
+import { StackEntryKind } from "../../errors";
 import {
     BaseBackolonError,
     BSyntaxError,
@@ -11,6 +13,7 @@ import {
     Builtin,
     NO_ARGS_SIG,
     Signature,
+    type SignatureParam,
 } from "../../obj/builtin_function";
 import {
     bool,
@@ -33,11 +36,11 @@ import { Block, BLOCK_SIG } from "../block";
 import { callValue } from "../call";
 import type { Context } from "../context";
 import { Env, gensym } from "../env";
+import { Lambda } from "../lambda";
 import { handleError, type TryCatchHandler } from "../trycatch";
 import type { Task, TaskGen } from "../vm";
 import { assignOrDestructure, destructure } from "./destructure";
 import { BackolonGrammarHooks } from "./hooks";
-import { StackEntryKind } from "../../errors";
 
 function* forceToCSTNode(ctx: Context, node: any): TaskGen<CSTNode<any>> {
     while (!(node instanceof CSTNode)) {
@@ -622,10 +625,7 @@ export const richCollectionImpl: FormImpl = function* (ctx, node) {
     return value;
 };
 
-/**
- * The containment test behind `in` and `has`: the haystack's `__contains__`
- * when it defines one, otherwise the host container's own membership test.
- */
+/** Calls the object's `__contains__` method. */
 function* contains(ctx: Context, haystack: any, needle: any): TaskGen<boolean> {
     const method = haystack?.__contains__;
     if (method) {
@@ -948,6 +948,69 @@ export const alwaysImpl: FormImpl = function* (ctx, node) {
     return result;
 };
 
+function* signatureFromParams(
+    ctx: Context,
+    argsNode: CSTNode<any>,
+    closureEnv: Env,
+): TaskGen<Signature> {
+    const head: Identifier[] = [];
+    const tail: Identifier[] = [];
+    const byName: Record<Identifier, SignatureParam> = {};
+    let posRest: Identifier | undefined;
+    let kwRest: Identifier | undefined;
+    let seenSplat = false;
+    const positional = (name: Identifier, param: SignatureParam) => {
+        byName[name] = param;
+        (seenSplat ? tail : head).push(name);
+    };
+    for (const paramNode of argsNode.children!) {
+        const { 0: first, 1: second } = paramNode.children ?? [];
+        switch (paramNode.type) {
+            case "name":
+                positional(leafText(paramNode), { kind: "normal" });
+                break;
+            case "normal_assign":
+                positional(leafText(first!), {
+                    kind: "normal",
+                    opt: true,
+                    defaultForm: second!,
+                });
+                break;
+            case "quote":
+                positional(leafText(first!), { kind: "lazy" });
+                break;
+            case "splat":
+                posRest = leafText(first!);
+                byName[posRest] = { kind: "normal" };
+                seenSplat = true;
+                break;
+            case "splat_kw":
+                kwRest = leafText(first!);
+                byName[kwRest] = { kind: "normal" };
+                break;
+            default:
+                return yield* handleError(
+                    ctx,
+                    new BSyntaxError("backolon.eval.cst_type_not_runnable", [
+                        paramNode,
+                    ]),
+                );
+        }
+    }
+    return { byName, head, tail, closureEnv, posRest, kwRest };
+}
+
+/**
+ * `fn(params) ... end`: a Lambda over the body, closing over the current
+ * environment, with the declared signature (whose defaults evaluate in a scope
+ * over this environment, per the signature's closure env).
+ */
+export const fnImpl: FormImpl = function* (ctx, node) {
+    const { 0: argsNode, 1: body } = node.children!;
+    const signature = yield* signatureFromParams(ctx, argsNode!, ctx.env);
+    return new Lambda(body!, ctx.env, ctx.task.vm, signature);
+};
+
 /**
  * `try ... catch ... else ... finally ... end`.
  *
@@ -983,7 +1046,7 @@ export const trycatchImpl: FormImpl = function* (ctx, node) {
                 if (
                     typeof guard !== "function" ||
                     (guard !== BaseBackolonError &&
-                        !(guard.prototype instanceof BaseBackolonError))
+                        !issubclass(guard, BaseBackolonError))
                 )
                     return yield* handleError(
                         ctx,

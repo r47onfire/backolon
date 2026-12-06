@@ -1,6 +1,8 @@
 import { CSTNode } from "@r47onfire/nebula";
+import { NotImplementedError } from "../errors";
 import type { Context, Env, TaskGen } from "../runtime";
 import { AnyTuple, Identifier, Tuple } from "../utils";
+import { CallableClass } from "./callable_class";
 
 /**
  * A real function, ready to be wrapped in a {@link Builtin}: it is called with
@@ -32,10 +34,17 @@ export const SIGNATURE = Symbol("__signature__");
 /**
  * Base class for anything that can be called natively. It implements
  * {@link SIGNATURE}.
+ *
+ * NOTE: This is a subclass of {@link CallableClass} so `typeof someCallable ===
+ * "function"`.
  */
-export abstract class NativelyCallable<P extends Signature, R> {
+export abstract class NativelyCallable<
+    P extends Signature,
+    R,
+> extends CallableClass {
     readonly [SIGNATURE]: P;
     constructor(signature: P) {
+        super();
         this[SIGNATURE] = signature;
     }
     abstract run(
@@ -43,15 +52,17 @@ export abstract class NativelyCallable<P extends Signature, R> {
         thisArg: any,
         realArgs: Tuple<any, SignatureToParameters<P>["length"]>,
     ): TaskGen<R>;
+    __invoke(...args: any[]): any {
+        throw new NotImplementedError();
+    }
+    __construct(...args: any[]): any {
+        throw new NotImplementedError();
+    }
 }
 
 /**
- * A real function wrapped up as a Callable, together with the signature its
- * calls are bound and evaluated against. This is the bottom of every `__call__`
- * chain: {@link callValue} unwraps layers of duck-typed callables until it
- * reaches a Builtin, and the Builtin's function is the one real function it
- * calls. A Builtin knows its own signature: it carries it under
- * {@link SIGNATURE}, where signature resolution reads it.
+ * A Javascript function wrapped up as a Callable, together with the signature
+ * its calls are bound and evaluated against.
  */
 export class Builtin<P extends Signature, R = unknown> extends NativelyCallable<
     P,

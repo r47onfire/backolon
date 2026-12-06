@@ -555,6 +555,13 @@ objectMethod(
     }, NO_ARGS_SIG),
 );
 
+objectMethod(
+    "__contains__",
+    new Builtin(function* (this: any, ctx, item: any) {
+        return this && Reflect.has(this, item);
+    }, ONE_ARG_SIG),
+);
+
 /**
  * Returns true if the objects are equal (negate=false) or unequal
  * (negate=true).

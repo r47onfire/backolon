@@ -8,7 +8,7 @@ export class BaseBackolonError<
     T extends BackolonErrorMessageKey = BackolonErrorMessageKey,
 > extends Error {
     constructor(
-        message: T,
+        message?: T,
         readonly offense: BackolonErrorArgs[T] = [] as any,
         public traceback: LinkedList<StackTreeNode> = null,
         readonly children: BaseBackolonError[] = [],

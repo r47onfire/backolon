@@ -2,7 +2,12 @@ import { EventDispatcher, insertionSort } from "@r47onfire/game-math";
 import { CSTNode, Memo } from "@r47onfire/nebula";
 import { BaseBackolonError, BTypeError, RuntimeError } from "../errors";
 import { StackEntryKind } from "../errors/compress";
-import { isWrapper, TailCall, type WrapperClass } from "../obj/protocol";
+import {
+    isWrapper,
+    TailCall,
+    type Callable,
+    type WrapperClass,
+} from "../obj/protocol";
 import { BackolonAuditEvents } from "./audit";
 import { backolonGrammar } from "./builtins/grammar";
 import { callValue } from "./call";
@@ -98,10 +103,10 @@ export class BackolonVM extends EventDispatcher<BackolonAuditEvents> {
     /**
      * Evaluate a form to completion on an ad-hoc task and return its value,
      * synchronously. The evaluation must not yield a promise: if it does, it
-     * has gone async, and this throws -- use {@link callAsync} for evaluations
+     * has gone async, and this throws -- use {@link evalAsync} for evaluations
      * that may await host operations.
      */
-    call(form: CSTNode<any>, env: Env): any {
+    eval(form: CSTNode<any>, env: Env): any {
         const task = this.#callTask(form, env);
         task.step();
         while (!task.done) {
@@ -113,7 +118,7 @@ export class BackolonVM extends EventDispatcher<BackolonAuditEvents> {
      * Evaluate a form to completion on an ad-hoc task, awaiting each promise it
      * yields as it settles, and return a promise for its value.
      */
-    async callAsync(form: CSTNode<any>, env: Env): Promise<any> {
+    async evalAsync(form: CSTNode<any>, env: Env): Promise<any> {
         const task = this.#callTask(form, env);
         while (!task.done) {
             if (task.isRunnable()) task.step();
@@ -121,7 +126,26 @@ export class BackolonVM extends EventDispatcher<BackolonAuditEvents> {
         }
         return task.result;
     }
-    /** A throwaway task evaluating one form, for {@link call}/{@link callAsync}. */
+    /**
+     * Call a callable with already-computed arguments on an ad-hoc task and
+     * return its value, synchronously.
+     */
+    call(
+        f: Callable<any, any>,
+        thisArg: any,
+        args: any[],
+        env: Env,
+    ): any {
+        const task = new Task(this, "__call__", 0);
+        const ctx = new Context(task, env, null, null);
+        task.gen = (function* () {
+            return yield* callValue(ctx, f, thisArg, args, true);
+        })();
+        task.step();
+        while (!task.done) task.sync();
+        return task.result;
+    }
+    /** A throwaway task evaluating one form, for {@link eval}/{@link evalAsync}. */
     #callTask(form: CSTNode<any>, env: Env): Task {
         const task = new Task(this, "__call__", 0);
         task.gen = task.eval(form, new Context(task, env, null, null), []);

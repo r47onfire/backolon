@@ -5,6 +5,7 @@ export * from "./call";
 export * from "./context";
 export * from "./doargs";
 export * from "./env";
+export * from "./lambda";
 export * from "./modules";
 export * from "./taskEvents";
 export * from "./vm";
