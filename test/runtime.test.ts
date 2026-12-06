@@ -109,6 +109,7 @@ const testTest = (
                     catalog: english,
                 });
                 console.error("VM Error caught!\n" + e.toString());
+                console.error(...e.offense);
                 e.message = key;
             }
             throw e;
@@ -666,10 +667,8 @@ describe("references", () => {
     testTest(test, "compound assignment on a name", (vm) => {
         expect(vm.evalStr("x += 5\nx", { x: 10 })).toBe(15);
     });
-    testTest(
-        test,
-        "compound assignment evaluates an indexing target once",
-        (vm) => {
+    describe("compound assignment", () => {
+        testTest(test, "evaluates an indexing target once", (vm) => {
             const arr = [10, 20, 30];
             const pick = mockBuiltin();
             const pickKey = new Builtin(() => {
@@ -683,8 +682,30 @@ describe("references", () => {
                 }),
             ).toEqual([10, 25, 30]);
             expect(pick.count).toBe(1);
-        },
-    );
+        });
+        testTest(
+            test,
+            "evaluates the right side once even when i-method declines",
+            (vm) => {
+                const arr = [
+                    10,
+                    {
+                        __iadd__: new Builtin(
+                            () => NotImplemented,
+                            ONE_ARG_SIG,
+                        ),
+                        __add__: new Builtin(() => "foo", ONE_ARG_SIG),
+                    },
+                    30,
+                ];
+                const pick = mockBuiltin();
+                expect(
+                    vm.evalStr("arr.1 += pick()", { arr, pick: pick.fn }),
+                ).toBe("foo");
+                expect(pick.count).toBe(1);
+            },
+        );
+    });
     testTest(test, "logical assignment short-circuits", (vm) => {
         const tick = mockBuiltin();
         expect(
@@ -715,7 +736,7 @@ describe("references", () => {
     });
     testTest(
         test,
-        "a reference is a value: it can be stored and passed around",
+        "reference can be stored and passed around",
         async (vm) => {
             // (the ; separators matter: a line starting with * would otherwise
             // continue the previous line's expression as a multiplication, as
