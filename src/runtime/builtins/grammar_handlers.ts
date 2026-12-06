@@ -76,10 +76,15 @@ export const makeFormFunc = (
 
 /**
  * The text a leaf form wraps: a name's identifier, a number's digits, a string
- * part's characters -- always the leaf's one text child.
+ * part's characters. Some forms wrap the leaf in further single-child forms (a
+ * `number` wraps its `dec`, which wraps the digits), so this descends the
+ * first-child chain to the first node that carries text.
  */
-export const leafText = ({ children: { 0: a } }: CSTNode<any>): string =>
-    a!.text!;
+export const leafText = (node: CSTNode<any>): string => {
+    let n = node;
+    while (n.text === null && n.children?.length) n = n.children[0]!;
+    return n.text!;
+};
 
 const pureValueCache = new WeakMap<CSTNode<any>, any>();
 
@@ -994,7 +999,9 @@ export const simpleLetImpl: FormImpl = function* (ctx, node) {
 
 /**
  * A `let ... in ... end`: declares its bindings like a simple `let`, then
- * evaluates the body in the same environment; the body is the let's value. However, unlike a simple `let`, the variables only exist for the duration of the body.
+ * evaluates the body in the same environment; the body is the let's value.
+ * However, unlike a simple `let`, the variables only exist for the duration of
+ * the body.
  */
 export const letBlockImpl: FormImpl = function* (ctx, node) {
     const { 0: bindings, 1: body } = node.children!;

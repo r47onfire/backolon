@@ -320,8 +320,9 @@ export function* doargs<P extends Signature>(
     for (let t = nTail - 1; t >= 0; t--)
         if (!claimed.has(tail[t]!)) yield* claimFromPool(tail[t]!, true);
     let restValues: any[] = [];
+    // A hole no parameter claimed is an explicitly missing rest argument, so just use undefined.
     for (let i = poolFront; i < pool.length; i++)
-        if (pool[i] !== HOLE) restValues.push(pool[i]);
+        restValues.push(pool[i] === HOLE ? undefined : pool[i]);
     if (restValues.length > 0 && posRest === undefined)
         return yield* handleError(
             ctx,
