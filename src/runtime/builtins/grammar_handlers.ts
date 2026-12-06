@@ -37,6 +37,7 @@ import { handleError, type TryCatchHandler } from "../trycatch";
 import type { Task, TaskGen } from "../vm";
 import { assignOrDestructure, destructure } from "./destructure";
 import { BackolonGrammarHooks } from "./hooks";
+import { StackEntryKind } from "../../errors";
 
 function* forceToCSTNode(ctx: Context, node: any): TaskGen<CSTNode<any>> {
     while (!(node instanceof CSTNode)) {
@@ -317,31 +318,95 @@ export const callImpl: FormImpl = function* (ctx, node) {
 
 /**
  * A collection literal: an object if it has keyword items, an array otherwise.
- * (A collection with keyword items is a map; positional items among them are
- * not yet meaningful and are skipped.)
+ * The keyword items are `kw` pairs, `` `name: `` shorthands (the key is the
+ * name as written, the value is what it evaluates to) and `...:` splats (the
+ * value must be a mapping, whose entries are merged in). The positional items
+ * are plain expressions and `...` splats (the value must be iterable -- the
+ * same rule as a call's splat -- and its items are spread in place). Mixing the
+ * two kinds is an error.
  */
 export const collectionValue: FormImpl = function* (ctx, node) {
     const children = node.children!;
-    if (children.some((item) => item.type === "kw")) {
-        const obj: Record<string, any> = {};
+    if (children.length === 1) {
+        if (children[0]!.type === "empty_list") return [];
+        if (children[0]!.type === "empty_map") return {};
+    }
+    const isMapItem = (item: CSTNode<any>) =>
+        item.type === "kw" ||
+        item.type === "collection_shorthand" ||
+        item.type === "splat_kw";
+    const mapItem = children.findIndex(isMapItem);
+    const listItem = children.findIndex((item) => !isMapItem(item));
+    if (mapItem >= 0 && listItem >= 0)
+        return yield* handleError(
+            ctx.addTraceback(
+                undefined,
+                (mapItem > listItem ? children[mapItem] : children[listItem])!
+                    .span,
+                StackEntryKind.SYNTAX,
+            ),
+            new BSyntaxError("backolon.eval.mixed_list_and_map"),
+        );
+    if (mapItem >= 0) {
+        const obj: Record<Identifier, any> = {};
         for (let i = 0; i < children.length; i++) {
             const item = children[i]!;
-            if (item.type !== "kw")
-                yield* handleError(
+            if (item.type === "kw") {
+                const { 0: keyNode, 1: valueNode } = item.children!;
+                obj[leafText(keyNode!)] = yield* ctx.task.eval(
+                    valueNode!,
                     ctx,
-                    new BSyntaxError("backolon.eval.mixed_list_and_map", [
-                        item,
-                    ]),
+                    [],
                 );
-            const { 0: keyNode, 1: valueNode } = item.children!;
-            obj[leafText(keyNode!)] = yield* ctx.task.eval(valueNode!, ctx, []);
+            } else if (item.type === "collection_shorthand") {
+                const keyNode = item.children![0]!;
+                obj[leafText(keyNode)] = yield* ctx.task.eval(keyNode, ctx, []);
+            } else {
+                const value = yield* ctx.task.eval(item.children![0]!, ctx, []);
+                if (value instanceof Map)
+                    for (const { 0: k, 1: v } of value) obj[k] = v;
+                else if (
+                    value !== null &&
+                    typeof value === "object" &&
+                    !isArray(value)
+                ) {
+                    const pairs = objectEntries(value);
+                    for (let i = 0; i < pairs.length; i++) {
+                        const { 0: k, 1: v } = pairs[i]!;
+                        obj[k] = v;
+                    }
+                } else {
+                    return yield* handleError(
+                        ctx.addTraceback(
+                            undefined,
+                            item.span,
+                            StackEntryKind.SYNTAX,
+                        ),
+                        new BTypeError(
+                            "backolon.call.kw_splat.not_a_mapping",
+                            value,
+                        ),
+                    );
+                }
+            }
         }
         return obj;
     }
     const arr: any[] = [];
     for (let i = 0; i < children.length; i++) {
         const item = children[i]!;
-        arr.push(yield* ctx.task.eval(item, ctx, []));
+        if (item.type === "splat") {
+            const value = yield* ctx.task.eval(item.children![0]!, ctx, []);
+            if (
+                typeof value === "string" ||
+                !(Symbol.iterator in Object(value))
+            )
+                return yield* handleError(
+                    ctx,
+                    new BTypeError("backolon.call.splat.not_iterable", value),
+                );
+            arr.push(...value);
+        } else arr.push(yield* ctx.task.eval(item, ctx, []));
     }
     return arr;
 };

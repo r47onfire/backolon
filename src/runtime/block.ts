@@ -26,7 +26,7 @@ export class Block extends NativelyCallable<typeof BLOCK_SIG, any> {
     ) {
         super(BLOCK_SIG);
     }
-    *run(ctx: Context, _: any, injected: [any]): TaskGen<any> {
+    *run(ctx: Context, _: any, injected: any[]): TaskGen<any> {
         let env = this.env;
         if (injected.length > 0) {
             const newscope = new Map<Identifier, any>();
@@ -46,7 +46,7 @@ export class Block extends NativelyCallable<typeof BLOCK_SIG, any> {
                         break;
                     } else {
                         item = yield* handleError(
-                            ctx.setEnv(env),
+                            ctx,
                             new BTypeError("backolon.block.not_a_mapping"),
                         );
                     }

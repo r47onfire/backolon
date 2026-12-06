@@ -29,6 +29,7 @@ export class Context {
     }
     /** Change the execution environment */
     setEnv(env: Env): Context {
+        if (env === this.env) return this;
         return new Context(this.task, env, this.traceback, this.handlers);
     }
     /** Add a new traceback entry */
@@ -55,6 +56,7 @@ export class Context {
     }
     /** Replace the error handlers */
     setHandlers(handlers: LinkedList<TryCatchHandler>): Context {
+        if (handlers === this.handlers) return this;
         return new Context(this.task, this.env, this.traceback, handlers);
     }
 }

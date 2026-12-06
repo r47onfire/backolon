@@ -38,7 +38,7 @@ export type BackolonErrorArgs = {
     "backolon.eval.no_length": [obj: any];
     "backolon.eval.bad_length": [obj: any, bad: any];
     "backolon.eval.not_a_boolean": [obj: any, bad: any];
-    "backolon.eval.mixed_list_and_map": [bad: any];
+    "backolon.eval.mixed_list_and_map": [];
     "backolon.string.unknown_escape": [esc: any];
     "backolon.import.main_cycle": [];
     "backolon.import.circular": [culprits: Module[]];
@@ -97,7 +97,8 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
     "backolon.always.not_a_name":
         "always can only watch variable names, not {0|type}",
     "backolon.eval.unknown_cst_type": "unknown CST node type {0}",
-    "backolon.eval.cst_type_not_runnable": "CST type {0.type} has no implementation",
+    "backolon.eval.cst_type_not_runnable":
+        "CST type {0.type} has no implementation",
     "backolon.eval.not_a_cst_node": "cannot run {0|type} as a CST node",
     "backolon.eval.async":
         "attempted an asynchronous operation in a synchronous context",
