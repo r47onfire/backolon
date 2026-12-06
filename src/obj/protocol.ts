@@ -135,6 +135,8 @@ export interface Comparable {
 }
 
 export function* bool(ctx: Context, value: any): TaskGen<boolean> {
+    // for speed
+    if (typeof value === "boolean") return value;
     const method = value?.__bool__;
     if (!method) return !!value; // only happens for null and undefined
     let res = yield* callValue(ctx, method, value, [], true);

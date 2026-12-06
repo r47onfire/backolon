@@ -39,22 +39,28 @@ import { TailCall, type Stringable } from "../../obj/protocol";
 import { objectValues } from "../../utils";
 import { callValue } from "../call";
 import {
+    alwaysImpl,
     assignRevImpl,
     bitNotImpl,
+    bodyExprsImpl,
     callImpl,
     collectionDestructure,
     collectionValue,
     comparisonImpl,
     decimalValue,
     derefImpl,
+    doImpl,
+    forImpl,
     haystackHasNeedleImpl,
     hexEscape,
+    ifImpl,
     indexingValue,
     integerValue,
     invertedPredicateImpl,
     knownEscape,
     leafText,
     lengthImpl,
+    letBlockImpl,
     makeAugmentedAssignment,
     makeBinaryMethod,
     makeDestructureFunc,
@@ -73,6 +79,9 @@ import {
     simpleLetImpl,
     stringValue,
     ternaryImpl,
+    trycatchImpl,
+    whileImpl,
+    withImpl,
 } from "./grammar_handlers";
 import { BackolonGrammarHooks } from "./hooks";
 
@@ -254,6 +263,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
                 rule("body_exprs", kw("keyword", "end"), yes()),
             ),
         ),
+        run: makeFormFunc(letBlockImpl),
     },
     let_loop_block: {
         def: ssep(
@@ -280,6 +290,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
                 altFirst(rule("if_else"), rule("if_no_else")),
             ),
         ),
+        run: makeFormFunc(ifImpl),
     },
     if_else: {
         def: seq(
@@ -305,6 +316,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
                 rule("body_exprs", kw("keyword", "end"), yes()),
             ),
         ),
+        run: makeFormFunc(whileImpl),
     },
     for: {
         def: ssep(
@@ -316,6 +328,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
                 rule("body_exprs", kw("keyword", "end"), yes()),
             ),
         ),
+        run: makeFormFunc(forImpl),
     },
     trycatch: {
         def: ssep(
@@ -330,6 +343,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
                 ignored(opt(seq(rule("blank"), kw("keyword", "end")))),
             ),
         ),
+        run: makeFormFunc(trycatchImpl),
     },
     trycatch_guarded: {
         def: rule(
@@ -379,6 +393,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             kw("keyword", "with"),
             seq(rule("expr"), rule("body_exprs", kw("keyword", "end"), yes())),
         ),
+        run: makeFormFunc(withImpl),
     },
     fn: {
         def: ssep(
@@ -405,6 +420,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
                 rule("body_exprs", kw("keyword", "end"), yes()),
             ),
         ),
+        run: makeFormFunc(alwaysImpl),
     },
     do: {
         def: ssep(
@@ -412,6 +428,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             kw("keyword", "do", "begin"),
             rule("body_exprs", kw("keyword", "end"), yes()),
         ),
+        run: makeFormFunc(doImpl),
     },
     body_exprs: {
         params: ["end", "consume"],
@@ -437,6 +454,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
                 ),
             ),
         ),
+        run: makeFormFunc(bodyExprsImpl),
     },
     simple_expr: { def: rule("cascade", rule("pipe")) },
     binary_op: {

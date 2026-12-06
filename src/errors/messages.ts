@@ -7,6 +7,7 @@ export type BackolonErrorArgs = {
     "backolon.variable.readonly": [name: string];
     "backolon.variable.unshadowable": [name: string];
     "backolon.variable.invalid_assignment": [target: any];
+    "backolon.variable.invalid_declaration": [target: any];
     "backolon.variable.destructure_mismatch": [value: any];
     "backolon.operator.binary.incompatible_types": [
         op: string,
@@ -28,6 +29,8 @@ export type BackolonErrorArgs = {
     "backolon.call.kw_splat.not_a_mapping": [obj: any];
     "backolon.call.kw_splat.lazy_computed": [obj: any];
     "backolon.block.not_a_mapping": [obj: any];
+    "backolon.trycatch.invalid_guard": [guard: any];
+    "backolon.always.not_a_name": [form: CSTNode<any>];
     "backolon.eval.unknown_cst_type": [node: CSTNode<any>];
     "backolon.eval.cst_type_not_runnable": [node: CSTNode<any>];
     "backolon.eval.not_a_cst_node": [obj: any];
@@ -49,6 +52,7 @@ export const english: Record<BackolonErrorMessageKey, string> = {
     "backolon.variable.readonly": "{0} is a constant",
     "backolon.variable.unshadowable": "{0} is special and cannot be shadowed",
     "backolon.variable.invalid_assignment": "cannot assign to {0|type}",
+    "backolon.variable.invalid_declaration": "cannot declare {0|type}",
     "backolon.variable.destructure_mismatch": "cannot destructure {0|type}",
     "backolon.operator.binary.incompatible_types":
         "unsupported operation {0} for {1|type} and {2|type}",
@@ -75,6 +79,10 @@ export const english: Record<BackolonErrorMessageKey, string> = {
     "backolon.call.kw_splat.lazy_computed":
         "cannot unpack mapping into lazy keyword argument {0}",
     "backolon.block.not_a_mapping": "block requires a mapping argument",
+    "backolon.trycatch.invalid_guard":
+        "catch guard {0|type} is not an error class",
+    "backolon.always.not_a_name":
+        "always can only watch variable names, not {0|type}",
     "backolon.eval.unknown_cst_type": "unknown CST node type {0}",
     "backolon.eval.cst_type_not_runnable": "CST type {0} has no implementation",
     "backolon.eval.not_a_cst_node": "cannot run {0|type} as a CST node",

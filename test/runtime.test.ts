@@ -70,7 +70,7 @@ class TestVM extends BackolonVM {
             return undefined;
         }, ARGUMENTS_SIG);
         const builtins = new Module([], vfsURL("builtins.bk"), null);
-        builtins.addUnshadowableFast("print", this.print);
+        builtins.addConstFast("print", this.print);
         this.builtins = builtins;
     }
     /**
@@ -319,7 +319,7 @@ describe("variables", () => {
         expectEvalError(
             vm,
             "let print = 1; print 1",
-            "backolon.eval.not_callable",
+            "backolon.call.not_callable",
         );
     });
     testTest(test, "reassignment", (vm) => {

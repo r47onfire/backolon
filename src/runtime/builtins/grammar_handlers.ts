@@ -1,28 +1,39 @@
 import { CSTNode } from "@r47onfire/nebula";
 import { isArray } from "lib0/array";
 import { abs } from "lib0/math";
-import { BSyntaxError, BTypeError } from "../../errors/classes";
-import { Builtin, Signature } from "../../obj/builtin_function";
+import {
+    BaseBackolonError,
+    BSyntaxError,
+    BTypeError,
+} from "../../errors/classes";
+import {
+    ARGUMENTS_SIG,
+    Builtin,
+    NO_ARGS_SIG,
+    Signature,
+} from "../../obj/builtin_function";
 import {
     bool,
-    length,
     compare,
     IndexRef,
+    length,
     NameRef,
+    nodeToRef,
     None,
     NoneWrapper,
     NotImplemented,
     Ref,
     RefWrapper,
-    TailCall,
-    nodeToRef,
     runBinaryMethod,
+    TailCall,
     type ComparisonOp,
 } from "../../obj/protocol";
-import { objectEntries } from "../../utils";
+import { objectEntries, type Identifier } from "../../utils";
+import { BLOCK_SIG, makeBlock } from "../block";
 import { callValue } from "../call";
 import type { Context } from "../context";
-import { handleError } from "../trycatch";
+import { Env, gensym } from "../env";
+import { handleError, type TryCatchHandler } from "../trycatch";
 import type { Task, TaskGen } from "../vm";
 import { assignOrDestructure, destructure } from "./destructure";
 import { BackolonGrammarHooks } from "./hooks";
@@ -597,6 +608,345 @@ export const invertedPredicateImpl: FormImpl = function* (ctx, node) {
     ));
 };
 
+/**
+ * A block body: a single same-line form, or an `exprs` sequence. Either way it
+ * is one child, forwarded as-is.
+ */
+export const bodyExprsImpl: FormImpl = function* (ctx, node) {
+    return node.children!.length > 0
+        ? new TailCall(node.children![0]!, ctx.env)
+        : null;
+};
+
+/** `do ... end` / `begin ... end`: a block; its body's value is its own. */
+export const doImpl: FormImpl = function* (ctx, node) {
+    return new TailCall(node.children![0]!, ctx.env);
+};
+
+/**
+ * `if cond then ... else ... end`: the taken branch is the value; an untaken
+ * branch without an `else` is `null`.
+ */
+export const ifImpl: FormImpl = function* (ctx, node) {
+    const { 0: condNode, 1: branch } = node.children!;
+    const cond = yield* ctx.task.eval(condNode!, ctx, []);
+    if (yield* bool(ctx, cond))
+        return new TailCall(branch!.children![0]!, ctx.env);
+    if (branch!.type === "if_else")
+        return new TailCall(branch!.children![1]!, ctx.env);
+    return null;
+};
+
+/**
+ * The control-flow signals `break` and `continue` throw. They are plain
+ * Javascript errors, not Backolon errors, so error handlers never see them; the
+ * loop identity tag decides which loop a signal belongs to, so a
+ * `break`/`continue` function can be passed into other calls and still affect
+ * the loop it was created for -- and only that loop.
+ */
+class BreakSignal extends Error {
+    constructor(
+        readonly tag: symbol,
+        readonly value: any,
+    ) {
+        super("break!");
+    }
+}
+class ContinueSignal extends Error {
+    constructor(readonly tag: symbol) {
+        super("continue!");
+    }
+}
+
+/** A `break`/`continue` function for one loop, tagged with its identity. */
+const loopControl = (tag: symbol, isBreak: boolean): Builtin<any, never> =>
+    new Builtin((_ctx: any, args: any[]) => {
+        if (isBreak)
+            throw new BreakSignal(tag, args.length > 0 ? args[0] : null);
+        throw new ContinueSignal(tag);
+    }, ARGUMENTS_SIG);
+
+/**
+ * The environment a loop body runs in: the current one, plus the loop's own
+ * `break` and `continue` functions. One such environment per loop execution,
+ * shared by all its iterations, so names declared in the body persist across
+ * iterations but not past the loop.
+ */
+const loopEnv = (ctx: Context, tag: symbol): Env =>
+    new Env(
+        [ctx.env],
+        new Map([
+            ["break", loopControl(tag, true)],
+            ["continue", loopControl(tag, false)],
+        ]),
+    );
+
+/**
+ * `while cond ... end`: re-evaluates the condition before each iteration; the
+ * value is the last body value, or `null` if the body never ran. `break(value)`
+ * ends the loop early and supplies its value instead.
+ */
+export const whileImpl: FormImpl = function* (ctx, node) {
+    const { 0: condNode, 1: body } = node.children!;
+    const tag = gensym("while");
+    const bodyCtx = ctx.setEnv(loopEnv(ctx, tag));
+    let result: any = null;
+    try {
+        while (yield* bool(ctx, yield* ctx.task.eval(condNode!, ctx, []))) {
+            try {
+                result = yield* ctx.task.eval(body!, bodyCtx, []);
+            } catch (e) {
+                if (e instanceof ContinueSignal && e.tag === tag) continue;
+                throw e;
+            }
+        }
+    } catch (e) {
+        if (e instanceof BreakSignal && e.tag === tag) return e.value;
+        throw e;
+    }
+    return result;
+};
+
+/**
+ * `for pattern = iterable ... end`: the header is an assignment node whose
+ * target is the loop pattern and whose value form is the iterable, evaluated
+ * once. Each item is destructured into the pattern before the body runs. Lists
+ * yield their items, strings their characters, Sets their values, and Maps
+ * their `[key, value]` entries; the value is the last body value.
+ */
+export const forImpl: FormImpl = function* (ctx, node) {
+    const { 0: header, 1: body } = node.children!;
+    const { 0: pattern, 1: iterableNode } = header!.children!;
+    const iterable = yield* ctx.task.eval(iterableNode!, ctx, []);
+    let items: Iterable<any>;
+    if (iterable instanceof Map) items = iterable.entries();
+    else if (
+        typeof iterable === "string" ||
+        isArray(iterable) ||
+        iterable instanceof Set
+    )
+        items = iterable;
+    else if (typeof iterable?.[Symbol.iterator] === "function")
+        items = iterable;
+    else
+        return yield* handleError(
+            ctx,
+            new BTypeError("backolon.call.splat.not_iterable", [iterable]),
+        );
+    const tag = gensym("for");
+    const bodyCtx = ctx.setEnv(loopEnv(ctx, tag));
+    let result: any = null;
+    try {
+        for (const item of items) {
+            yield* destructure(bodyCtx, pattern!, item, true);
+            try {
+                result = yield* ctx.task.eval(body!, bodyCtx, []);
+            } catch (e) {
+                if (e instanceof ContinueSignal && e.tag === tag) continue;
+                throw e;
+            }
+        }
+    } catch (e) {
+        if (e instanceof BreakSignal && e.tag === tag) return e.value;
+        throw e;
+    }
+    return result;
+};
+
+/** Thrown by a `with` handler when `__exit__` suppresses an error. */
+class SuppressSignal extends Error {
+    constructor(
+        readonly tag: symbol,
+        readonly value: any,
+    ) {
+        super("with __exit__ suppressed an error");
+    }
+}
+
+/**
+ * `with manager ... end`, after Python's `with` -- and, because Backolon errors
+ * are resumable, Scheme's dynamic-wind.
+ *
+ * The header is a manager expression; if it is an assignment or a bare name,
+ * `__enter__`'s result is bound to that variable for the body's duration. For
+ * the body's duration a catch-all handler is registered: when an error is
+ * routed to it, `__exit__` is called with the error. A truthy verdict
+ * suppresses the error and ends the `with` early with the verdict as its value;
+ * a falsy one declines, leaving the error to propagate -- possibly to be
+ * resumed by an outer handler, which lands execution back inside the body with
+ * the `with` still in effect. An error that unwinds as a throw is offered to
+ * `__exit__` the same way, unless the handler already presented it. On every
+ * other exit -- normal completion, `break`/`continue`, an unsuppressed throw --
+ * `__exit__` runs with `null`; non-error exits cannot be suppressed.
+ */
+export const withImpl: FormImpl = function* (ctx, node) {
+    const { 0: header, 1: body } = node.children!;
+    let manager: any;
+    let target: CSTNode<any> | undefined;
+    if (header!.type === "normal_assign") {
+        target = header!.children![0];
+        manager = yield* ctx.task.eval(header!.children![1]!, ctx, []);
+    } else {
+        manager = yield* ctx.task.eval(header!, ctx, []);
+    }
+    const enter = manager?.__enter__;
+    const exit = manager?.__exit__;
+    if (enter === undefined || exit === undefined)
+        return yield* handleError(
+            ctx,
+            new BTypeError("backolon.operator.unary.wrong_type", [
+                "with",
+                manager,
+            ]),
+        );
+    const entered = yield* callValue(ctx, enter, manager, [], true);
+    if (target !== undefined) yield* destructure(ctx, target!, entered, true);
+    const callExit = function* (c: Context, error: any) {
+        return yield* callValue(c, exit, manager, [error], true);
+    };
+    const tag = gensym("with");
+    const presented = new WeakSet<object>();
+    const handler: TryCatchHandler = {
+        cls: BaseBackolonError as TryCatchHandler["cls"],
+        handler: new Builtin(function* (h_ctx, injected) {
+            const error = injected[0] as BaseBackolonError;
+            presented.add(error);
+            const verdict = yield* callExit(h_ctx, error);
+            if (yield* bool(h_ctx, verdict))
+                throw new SuppressSignal(tag, verdict);
+            return yield* handleError(h_ctx, error);
+        }, BLOCK_SIG),
+    };
+    let result: any = null;
+    try {
+        result = yield* ctx.task.eval(body!, ctx.addHandler(handler), []);
+    } catch (e) {
+        if (e instanceof SuppressSignal && e.tag === tag) return e.value;
+        if (e instanceof BaseBackolonError) {
+            // An error the handler already presented to __exit__ was
+            // declined there; don't present it twice. Any other thrown
+            // error is presented now, and a truthy verdict suppresses it.
+            if (!presented.has(e)) {
+                const verdict = yield* callExit(ctx, e);
+                if (yield* bool(ctx, verdict)) return verdict;
+            }
+            throw e;
+        }
+        // A non-error exit (break/continue, a host throw): __exit__ runs
+        // with null.
+        yield* callExit(ctx, null);
+        throw e;
+    }
+    yield* callExit(ctx, null);
+    return result;
+};
+
+/**
+ * `always @(names...) ... end`: reactive watchers. Only variable names can be
+ * watched -- only `Env` can store watchers, and it stores them per name. The
+ * body runs once at registration, then again whenever any watched name is
+ * assigned (watchers fire on assignment, not on `let`). The watchers are
+ * registered after the first run, so the body's own assignments during it don't
+ * retrigger it. The value is the first run's value.
+ */
+export const alwaysImpl: FormImpl = function* (ctx, node) {
+    const { 0: watched, 1: body } = node.children!;
+    const forms = watched!.children![0]!.children!;
+    const names: Identifier[] = [];
+    for (const form of forms) {
+        if (form.type !== "name")
+            return yield* handleError(
+                ctx,
+                new BTypeError("backolon.always.not_a_name", [form]),
+            );
+        names.push(leafText(form));
+    }
+    const result = yield* ctx.task.eval(body!, ctx, []);
+    const watcher = new Builtin(function* (wctx) {
+        yield* wctx.task.eval(body!, wctx.setEnv(ctx.env), []);
+    }, NO_ARGS_SIG);
+    // TODO: should return the cancel handle?
+    for (const name of names) ctx.env.watch(name, watcher);
+    return result;
+};
+
+/**
+ * `try ... catch ... else ... finally ... end`.
+ *
+ * Each `catch` becomes a handler on the context the body is evaluated with: its
+ * guard form evaluates (now, in the current environment) to the error class it
+ * catches -- no guard catches every Backolon error -- and its body becomes a
+ * block, which is how the error machinery calls handlers. Errors routed through
+ * `handleError` inside the body resume at their site with the handler's value;
+ * an error that unwinds to here as a throw is matched against the same
+ * handlers, and the handler's value becomes the try's. The `else` body runs,
+ * and supplies the value, only when the body completes without an error
+ * escaping or being thrown; the `finally` body always runs, with the try's own
+ * handlers out of scope.
+ */
+export const trycatchImpl: FormImpl = function* (ctx, node) {
+    const children = node.children!;
+    const body = children[0]!;
+    let elseBody: CSTNode<any> | undefined;
+    let finallyBody: CSTNode<any> | undefined;
+    const handlers: TryCatchHandler[] = [];
+    for (let i = 1; i < children.length; i++) {
+        const child = children[i]!;
+        if (child.type === "trycatch_else") {
+            elseBody = child.children![0];
+        } else if (child.type === "trycatch_finally") {
+            finallyBody = child.children![0];
+        } else if (child.type === "trycatch_handler") {
+            const parts = child.children!;
+            let cls: TryCatchHandler["cls"] =
+                BaseBackolonError as TryCatchHandler["cls"];
+            if (parts.length > 1) {
+                const guard = yield* ctx.task.eval(parts[0]!, ctx, []);
+                if (
+                    typeof guard !== "function" ||
+                    (guard !== BaseBackolonError &&
+                        !(guard.prototype instanceof BaseBackolonError))
+                )
+                    return yield* handleError(
+                        ctx,
+                        new BTypeError("backolon.trycatch.invalid_guard", [
+                            guard,
+                        ]),
+                    );
+                cls = guard as TryCatchHandler["cls"];
+            }
+            handlers.push({
+                cls,
+                handler: makeBlock([parts[parts.length - 1]!], ctx.env),
+            });
+        }
+    }
+    // First handler in source order is checked first, and the handler list
+    // is walked from the head, so register in reverse.
+    let guarded = ctx;
+    for (let i = handlers.length - 1; i >= 0; i--)
+        guarded = guarded.addHandler(handlers[i]!);
+    let result: any = null;
+    try {
+        let completed = false;
+        try {
+            result = yield* ctx.task.eval(body, guarded, []);
+            completed = true;
+        } catch (e) {
+            if (!(e instanceof BaseBackolonError)) throw e;
+            const match = handlers.find((h) => e instanceof h.cls);
+            if (!match) throw e;
+            result = yield* callValue(ctx, match.handler, undefined, [e], true);
+        }
+        if (completed && elseBody !== undefined)
+            result = yield* ctx.task.eval(elseBody, ctx, []);
+    } finally {
+        if (finallyBody !== undefined)
+            yield* ctx.task.eval(finallyBody, ctx, []);
+    }
+    return result;
+};
+
 /** `value -> target`: an assignment with the value on the left. */
 export const assignRevImpl: FormImpl = function* (ctx, node) {
     const { 0: valueNode, 1: targetNode } = node.children!;
@@ -604,22 +954,53 @@ export const assignRevImpl: FormImpl = function* (ctx, node) {
 };
 
 /**
- * A simple `let`: each binding's value is destructured into its pattern,
- * declaring the pattern's names. A bare binding initializes to `null`.
+ * Declare a `let`'s bindings in the current environment: each binding's value
+ * is destructured into its pattern, declaring the pattern's names; a bare
+ * binding initializes to `null`. Only a name or a destructuring pattern can be
+ * declared. Returns the last binding's value.
  */
-export const simpleLetImpl: FormImpl = function* (ctx, node) {
-    const c = node.children![0]!.children;
-    for (let i = 0; i < c.length; i++) {
-        const binding = c[i]!;
+function* declareBindings(ctx: Context, bindings: CSTNode<any>): TaskGen<any> {
+    let result: any = null;
+    for (const binding of bindings.children!) {
         if (binding.type === "name") {
             yield* ctx.env.add(leafText(binding), null, ctx);
+            result = null;
         } else {
             const { 0: pattern, 1: valueNode } = binding.children!;
-            const value = yield* ctx.task.eval(valueNode!, ctx, []);
-            yield* destructure(ctx, pattern!, value, true);
+            if (
+                pattern!.type !== "name" &&
+                ctx.task.grammar[pattern!.type]?.destructure === undefined
+            )
+                return yield* handleError(
+                    ctx,
+                    new BTypeError("backolon.variable.invalid_declaration", [
+                        pattern,
+                    ]),
+                );
+            result = yield* ctx.task.eval(valueNode!, ctx, []);
+            yield* destructure(ctx, pattern!, result, true);
         }
     }
-    return null;
+    return result;
+}
+
+/**
+ * A simple `let`: declares its bindings in the current environment (blocks do
+ * not create scopes) and evaluates to the last binding's value.
+ */
+export const simpleLetImpl: FormImpl = function* (ctx, node) {
+    return yield* declareBindings(ctx, node.children![0]!);
+};
+
+/**
+ * A `let ... in ... end`: declares its bindings like a simple `let`, then
+ * evaluates the body in the same environment; the body is the let's value. However, unlike a simple `let`, the variables only exist for the duration of the body.
+ */
+export const letBlockImpl: FormImpl = function* (ctx, node) {
+    const { 0: bindings, 1: body } = node.children!;
+    const newCtx = ctx.setEnv(new Env([ctx.env]));
+    yield* declareBindings(newCtx, bindings!);
+    return new TailCall(body!, newCtx.env);
 };
 
 /**
