@@ -1,7 +1,8 @@
 import type { CSTNode } from "@r47onfire/nebula";
-import { BNameError, BTypeError } from "../errors";
+import { BNameError, BTypeError } from "../errors/classes";
 import { StackEntryKind } from "../errors/compress";
-import { callValue, type Context, type Env, type TaskGen } from "../runtime";
+import { callValue } from "../runtime/call";
+import type { Context, Env, TaskGen } from "../runtime";
 import { handleError } from "../runtime/trycatch";
 import type { Task } from "../runtime/vm";
 import {

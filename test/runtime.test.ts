@@ -3,24 +3,28 @@ import { parseToCST } from "@r47onfire/nebula";
 import { condenseCST } from "@r47onfire/nebula/compile";
 import { describe, expect, test } from "bun:test";
 import {
+    ARGUMENTS_SIG,
     BackolonErrorMessageKey,
     backolonGrammar,
     BackolonVM,
     BaseBackolonError,
     Block,
+    BNameError,
+    BTypeError,
+    Builtin,
     english,
     Importer,
     IndexResolver,
+    Lambda,
+    MacroWrapper,
     Module,
-    type TaskGen,
-} from "../src";
-import {
-    ARGUMENTS_SIG,
-    Builtin,
+    NativelyCallable,
     NO_ARGS_SIG,
+    NotImplementedError,
     ONE_ARG_SIG,
     type Signature,
-} from "../src/obj/builtin_function";
+    type TaskGen,
+} from "../src";
 import { IndexRef, None, NotImplemented, Ref } from "../src/obj/protocol";
 import { Finder } from "../src/runtime/modules/finder";
 
@@ -96,12 +100,12 @@ class TestVM extends BackolonVM {
 const testTest = (
     testFn: typeof test,
     name: string,
-    fn: (vm: TestVM, out: string[]) => void | Promise<void>,
+    fn: (vm: TestVM) => void | Promise<void>,
 ) =>
     testFn(name, async () => {
         const vm = new TestVM();
         try {
-            await fn(vm, vm.out);
+            await fn(vm);
         } catch (e) {
             if (e instanceof BaseBackolonError) {
                 const key = e.message;
@@ -243,12 +247,12 @@ testTest(test, "call", (vm) => {
     expectEval(vm, "print print 1 + 2 * 3, 4", undefined, ["7 4", "undefined"]);
 });
 
-testTest(test, "multiple call arguments", (vm, out) => {
+testTest(test, "multiple call arguments", (vm) => {
     const result = vm.evalStr(
         "print(1, 2)\nprint (1, 2)\nprint 1, 2\nprint()\nprint",
     );
     expect(result).toBe(vm.print);
-    expect(out).toEqual(["1 2", "1 2", "1 2", ""]);
+    expect(vm.out).toEqual(["1 2", "1 2", "1 2", ""]);
 });
 
 testTest(test, "associativity", (vm) => {
@@ -388,6 +392,239 @@ describe("lambdas", () => {
         },
     );
 });
+describe("lambdas callable from Javascript", () => {
+    testTest(test, "instanceof", (vm) => {
+        const f = vm.evalStr("fn(a, b) a + b end");
+        expect(typeof f).toBe("function");
+        expect(f).toBeInstanceOf(Lambda);
+        expect(f).toBeInstanceOf(NativelyCallable);
+    });
+    testTest(test, "call", (vm) => {
+        const add = vm.evalStr("fn(a, b) a + b end");
+        expect(add(2, 3)).toBe(5);
+    });
+    testTest(test, "defaults and rest parameters", (vm) => {
+        const f = vm.evalStr("fn(a, b = 10, ...rest) [a, b, rest] end");
+        expect(f(1)).toEqual([1, 10, []]);
+        expect(f(1, 2, 3, 4)).toEqual([1, 2, [3, 4]]);
+    });
+    testTest(test, "closures", (vm) => {
+        const counter = vm.evalStr("let n = 0; fn() n = n + 1 end");
+        counter();
+        counter();
+        expect(counter()).toBe(3);
+    });
+    testTest(test, "curried", (vm) => {
+        const adder = vm.evalStr("fn(a) fn(b) a + b end");
+        expect(adder(2)(3)).toBe(5);
+    });
+    testTest(test, "inout", (vm) => {
+        const twice = (f: any, x: any) => f(f(x));
+        expect(vm.evalStr("twice(fn(x) x * 3 end, 2)", { twice })).toBe(18);
+    });
+    testTest(test, "errors bubble up", (vm) => {
+        const f = vm.evalStr("fn() missing_name end");
+        let caught: any;
+        try {
+            f();
+        } catch (e) {
+            caught = e;
+        }
+        expect(caught).toBeInstanceOf(BNameError);
+        expect(caught.message).toBe("backolon.variable.nonexistent");
+    });
+    testTest(test, "not a constructor", (vm) => {
+        const f = vm.evalStr("fn() 1 end");
+        expect(() => new f()).toThrow(NotImplementedError);
+    });
+    testTest(test, "builtins cannot be called from JS", (vm) => {
+        expect(() => (vm.print as any)(1)).toThrow(NotImplementedError);
+    });
+});
+
+describe("macro results", () => {
+    const makeExpand = () =>
+        new Builtin(
+            ((_ctx: any, form: any) => new MacroWrapper(form)) as any,
+            {
+                byName: { x: { kind: "lazy" } },
+                head: ["x"],
+                tail: [],
+            } as Signature<any, any>,
+        );
+    testTest(test, "expands at the call site", (vm) => {
+        expect(
+            vm.evalStr("let y = 11; (fn() expand y end)()", {
+                expand: makeExpand(),
+            }),
+        ).toBe(11);
+    });
+    testTest(test, "can expand into another macro call", (vm) => {
+        expect(
+            vm.evalStr("let y = 6; expandTwice whatever", {
+                expand: makeExpand(),
+                expandTwice: new Builtin(
+                    ((_ctx: any, _form: any) =>
+                        new MacroWrapper(
+                            parseSource("expand y").children![0]!,
+                        )) as any,
+                    {
+                        byName: { x: { kind: "lazy" } },
+                        head: ["x"],
+                        tail: [],
+                    } as Signature<any, any>,
+                ),
+            }),
+        ).toBe(6);
+    });
+    testTest(test, "error carries a macro frame", (vm) => {
+        let caught: any;
+        // try {
+        vm.evalStr("expand missing_name", { expand: makeExpand() });
+        // } catch (e) {
+        //     caught = e;
+        // }
+        expect(caught).toBeInstanceOf(BNameError);
+        expect(caught.toString()).toContain("<macro");
+    });
+});
+
+describe("try-catch", () => {
+    const classes = { BNameError, BTypeError };
+    testTest(test, "handled error abandons the rest of the try body", (vm) => {
+        expect(
+            vm.evalStr(
+                "try (print 1; missing_name; print 2) catch e = BNameError do (print 3; 99) end end",
+                classes,
+            ),
+        ).toBe(99);
+        expect(vm.out).toEqual(["1", "3"]);
+    });
+    testTest(test, "handler block's value is the try's value", (vm) => {
+        expect(
+            vm.evalStr(
+                "try missing_name catch e = BNameError do 42 end end",
+                classes,
+            ),
+        ).toBe(42);
+    });
+    testTest(test, "resume with a value", (vm) => {
+        expect(
+            vm.evalStr(
+                "try (missing_name + 1) catch e = BNameError do print(e.offense.0); resume(10) end end",
+                classes,
+            ),
+        ).toBe(11);
+        expect(vm.out).toEqual(["missing_name"]);
+    });
+    testTest(test, "resume with no argument resumes with null", (vm) => {
+        expect(
+            vm.evalStr(
+                "try missing_name catch e = BNameError do resume() end end",
+                classes,
+            ),
+        ).toBe(null);
+    });
+    testTest(test, "resume can be accessed in nested scopes", (vm) => {
+        expect(
+            vm.evalStr(
+                "try missing_name catch e = BNameError do (fn() resume(8) end)() end end",
+                classes,
+            ),
+        ).toBe(8);
+    });
+    testTest(test, "can resume an error inside a function", (vm) => {
+        expect(
+            vm.evalStr(
+                "let f = fn() missing_name + 4 end; try f() catch e = BNameError do resume(3) end end",
+                classes,
+            ),
+        ).toBe(7);
+    });
+    testTest(test, "error is bound to the name in the catch clause", (vm) => {
+        const caught = vm.evalStr(
+            "let caught = (); try missing_name catch e = BNameError do caught = e end end; caught",
+            classes,
+        );
+        expect(caught).toBeInstanceOf(BNameError);
+        expect(caught.message).toBe("backolon.variable.nonexistent");
+        expect(caught.offense).toEqual(["missing_name"]);
+    });
+    testTest(test, "no name still selects by class", (vm) => {
+        expect(
+            vm.evalStr(
+                "try missing_name catch BNameError do 42 end end",
+                classes,
+            ),
+        ).toBe(42);
+    });
+    testTest(test, "tried in source order", (vm) => {
+        expect(
+            vm.evalStr(
+                "try missing_name catch e = BTypeError do 1 end catch e = BNameError do 2 end end",
+                classes,
+            ),
+        ).toBe(2);
+    });
+    testTest(test, "no catch", (vm) => {
+        expect(() =>
+            vm.evalStr(
+                "try missing_name catch e = BTypeError do 1 end end",
+                classes,
+            ),
+        ).toThrow("backolon.variable.nonexistent");
+    });
+    testTest(test, "nested", (vm) => {
+        // The handler block runs at the error site first (so 5 is printed
+        // before the inner finally's 3); only when it finishes does the
+        // operation unwind, running the inner finally on the way out.
+        expect(
+            vm.evalStr(
+                "try (try (missing_name; print 1) catch e = BTypeError do print 2 end finally print 3 end; print 4) catch e = BNameError do (print 5; 7) end end",
+                classes,
+            ),
+        ).toBe(7);
+        expect(vm.out).toEqual(["5", "3"]);
+    });
+    testTest(
+        test,
+        "else runs only on success and finally runs when handled",
+        (vm) => {
+            expect(
+                vm.evalStr(
+                    "try 1 catch e = BNameError do 2 end else 3 end",
+                    classes,
+                ),
+            ).toBe(3);
+            expect(
+                vm.evalStr(
+                    "try missing_name catch e = BNameError do 2 end else 3 finally print 9 end",
+                    classes,
+                ),
+            ).toBe(2);
+            expect(vm.out).toEqual(["9"]);
+        },
+    );
+    testTest(test, "invaid guard", (vm) => {
+        expectEvalError(
+            vm,
+            "try 1 catch e = 42 do 2 end end",
+            "backolon.trycatch.invalid_guard",
+        );
+    });
+    testTest(test, "resume un-resumable error", (vm) => {
+        const boom = new Builtin(() => {
+            throw new BNameError("backolon.variable.nonexistent", ["zzz"]);
+        }, ARGUMENTS_SIG);
+        expect(() =>
+            vm.evalStr("try boom() catch e = BNameError do resume(1) end end", {
+                ...classes,
+                boom,
+            }),
+        ).toThrow("backolon.trycatch.resume_without_site");
+    });
+});
+
 describe("conditionals", () => {
     testTest(test, "if true and if false", (vm) => {
         expectEval(vm, "if true then 'foo' else 'bar' end", "foo", []);

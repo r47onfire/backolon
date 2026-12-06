@@ -1,6 +1,6 @@
 import type { CSTNode } from "@r47onfire/nebula";
 import { StackEntryKind } from "../errors/compress";
-import { Nameable } from "../obj";
+import type { Nameable } from "../obj/protocol";
 import {
     ARGUMENTS_SIG,
     Builtin,

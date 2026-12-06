@@ -1,11 +1,11 @@
 import type { CSTNode } from "@r47onfire/nebula";
-import { BTypeError } from "../errors";
-import { Builtin, NativelyCallable, type Signature } from "../obj";
+import { BTypeError } from "../errors/classes";
+import { NativelyCallable, type Signature } from "../obj";
 import { type Identifier, objectEntries } from "../utils";
+import { Context } from "./context";
 import { Env } from "./env";
 import { handleError } from "./trycatch";
-import { Context } from "./context";
-import { TaskGen } from "./vm";
+import type { TaskGen } from "./vm";
 
 export const BLOCK_SIG: Signature<[], "injected", [], never> = {
     byName: { injected: { kind: "normal" } },
@@ -26,7 +26,7 @@ export class Block extends NativelyCallable<typeof BLOCK_SIG, any> {
     ) {
         super(BLOCK_SIG);
     }
-    *run(ctx: Context, _: any, injected: any[]): TaskGen<any> {
+    *run(ctx: Context, _: any, { 0: injected = [] }: [any[]]): TaskGen<any> {
         let env = this.env;
         if (injected.length > 0) {
             const newscope = new Map<Identifier, any>();

@@ -1,6 +1,6 @@
 import { EventDispatcher, insertionSort } from "@r47onfire/game-math";
 import { CSTNode, Memo } from "@r47onfire/nebula";
-import { BaseBackolonError, BTypeError, RuntimeError } from "../errors";
+import { BaseBackolonError, BTypeError, RuntimeError } from "../errors/classes";
 import { StackEntryKind } from "../errors/compress";
 import {
     isWrapper,
@@ -130,12 +130,7 @@ export class BackolonVM extends EventDispatcher<BackolonAuditEvents> {
      * Call a callable with already-computed arguments on an ad-hoc task and
      * return its value, synchronously.
      */
-    call(
-        f: Callable<any, any>,
-        thisArg: any,
-        args: any[],
-        env: Env,
-    ): any {
+    call(f: Callable<any, any>, thisArg: any, args: any[], env: Env): any {
         const task = new Task(this, "__call__", 0);
         const ctx = new Context(task, env, null, null);
         task.gen = (function* () {

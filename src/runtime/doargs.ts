@@ -1,5 +1,5 @@
 import { CSTNode, Span } from "@r47onfire/nebula";
-import { BTypeError } from "../errors";
+import { BTypeError } from "../errors/classes";
 import { StackEntryKind } from "../errors/compress";
 import type { Signature, SignatureParam } from "../obj";
 import { type Identifier, objectEntries } from "../utils";

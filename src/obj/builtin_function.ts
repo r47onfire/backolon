@@ -1,5 +1,5 @@
 import { CSTNode } from "@r47onfire/nebula";
-import { NotImplementedError } from "../errors";
+import { NotImplementedError } from "../errors/classes";
 import type { Context, Env, TaskGen } from "../runtime";
 import { AnyTuple, Identifier, Tuple } from "../utils";
 import { CallableClass } from "./callable_class";

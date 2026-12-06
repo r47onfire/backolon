@@ -1,6 +1,6 @@
 import type { CSTNode } from "@r47onfire/nebula";
 import { type Context } from "..";
-import { directAssign, nodeToRef } from "../../obj";
+import { directAssign, nodeToRef } from "../../obj/protocol";
 import { callValue } from "../call";
 import { type TaskGen } from "../vm";
 

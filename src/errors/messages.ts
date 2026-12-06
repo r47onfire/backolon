@@ -1,5 +1,5 @@
 import { CSTNode } from "@r47onfire/nebula";
-import { Module } from "../runtime/modules/module";
+import type { Module } from "../runtime/modules/module";
 import { Identifier } from "../utils";
 
 export type BackolonErrorArgs = {
@@ -30,6 +30,7 @@ export type BackolonErrorArgs = {
     "backolon.call.kw_splat.lazy_computed": [obj: any];
     "backolon.block.not_a_mapping": [obj: any];
     "backolon.trycatch.invalid_guard": [guard: any];
+    "backolon.trycatch.resume_without_site": [error: any];
     "backolon.always.not_a_name": [form: CSTNode<any>];
     "backolon.eval.unknown_cst_type": [node: CSTNode<any>];
     "backolon.eval.cst_type_not_runnable": [node: CSTNode<any>];
@@ -39,6 +40,7 @@ export type BackolonErrorArgs = {
     "backolon.eval.bad_length": [obj: any, bad: any];
     "backolon.eval.not_a_boolean": [obj: any, bad: any];
     "backolon.eval.mixed_list_and_map": [];
+    "backolon.eval.panic": [e: any];
     "backolon.string.unknown_escape": [esc: any];
     "backolon.import.main_cycle": [];
     "backolon.import.circular": [culprits: Module[]];
@@ -94,6 +96,8 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
     "backolon.block.not_a_mapping": "block requires a mapping argument",
     "backolon.trycatch.invalid_guard":
         "catch guard {0|type} is not an error class",
+    "backolon.trycatch.resume_without_site":
+        "{0|type} is not an error that can be resumed",
     "backolon.always.not_a_name":
         "always can only watch variable names, not {0|type}",
     "backolon.eval.unknown_cst_type": "unknown CST node type {0}",
@@ -108,6 +112,7 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
     "backolon.eval.not_a_boolean":
         "{1|type} returned by {0|type}.__bool__ can't be interpreted as a boolean",
     "backolon.eval.mixed_list_and_map": "mixed list and map items",
+    "backolon.eval.panic": "Javascript error: {0}",
     "backolon.string.unknown_escape": "unknown escape {0}",
     "backolon.import.main_cycle": "main module imported itself",
     "backolon.import.circular":

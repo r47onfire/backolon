@@ -1,12 +1,11 @@
 import type { CSTNode } from "@r47onfire/nebula";
-import { BTypeError } from "../errors";
+import { BTypeError } from "../errors/classes";
 import {
     NativelyCallable,
     SIGNATURE,
-    type Callable,
-    type CallableObject,
     type Signature,
-} from "../obj";
+} from "../obj/builtin_function";
+import type { Callable, CallableObject } from "../obj/protocol";
 import type { Context } from "./context";
 import { doargs } from "./doargs";
 import { handleError } from "./trycatch";

@@ -1,12 +1,13 @@
 import { issubclass } from "@r47onfire/game-math";
 import { CSTNode } from "@r47onfire/nebula";
-import { isArray } from "lib0/array";
+import { isArray, last } from "lib0/array";
 import { abs } from "lib0/math";
 import { StackEntryKind } from "../../errors";
 import {
     BaseBackolonError,
     BSyntaxError,
     BTypeError,
+    RuntimeError,
 } from "../../errors/classes";
 import {
     ARGUMENTS_SIG,
@@ -37,7 +38,12 @@ import { callValue } from "../call";
 import type { Context } from "../context";
 import { Env, gensym } from "../env";
 import { Lambda } from "../lambda";
-import { handleError, type TryCatchHandler } from "../trycatch";
+import {
+    HandledSignal,
+    handleError,
+    runThrownHandler,
+    type TryCatchHandler,
+} from "../trycatch";
 import type { Task, TaskGen } from "../vm";
 import { assignOrDestructure, destructure } from "./destructure";
 import { BackolonGrammarHooks } from "./hooks";
@@ -1031,6 +1037,7 @@ export const trycatchImpl: FormImpl = function* (ctx, node) {
     let elseBody: CSTNode<any> | undefined;
     let finallyBody: CSTNode<any> | undefined;
     const handlers: TryCatchHandler[] = [];
+    const tag = gensym("try");
     for (let i = 1; i < children.length; i++) {
         const child = children[i]!;
         if (child.type === "trycatch_else") {
@@ -1041,8 +1048,16 @@ export const trycatchImpl: FormImpl = function* (ctx, node) {
             const parts = child.children!;
             let cls: TryCatchHandler["cls"] =
                 BaseBackolonError as TryCatchHandler["cls"];
+            let name: Identifier | undefined;
             if (parts.length > 1) {
-                const guard = yield* ctx.task.eval(parts[0]!, ctx, []);
+                // `catch e = Guard ...` binds the error to a name in the
+                // handler block; `catch Guard ...` only selects by class.
+                let guardForm = parts[0]!;
+                if (guardForm.type === "normal_assign") {
+                    name = leafText(guardForm.children![0]!);
+                    guardForm = guardForm.children![1]!;
+                }
+                const guard = yield* ctx.task.eval(guardForm, ctx, []);
                 if (
                     typeof guard !== "function" ||
                     (guard !== BaseBackolonError &&
@@ -1058,7 +1073,9 @@ export const trycatchImpl: FormImpl = function* (ctx, node) {
             }
             handlers.push({
                 cls,
-                handler: new Block([parts[parts.length - 1]!], ctx.env),
+                handler: new Block([last(parts)], ctx.env),
+                tag,
+                name,
             });
         }
     }
@@ -1074,10 +1091,24 @@ export const trycatchImpl: FormImpl = function* (ctx, node) {
             result = yield* ctx.task.eval(body, guarded, []);
             completed = true;
         } catch (e) {
-            if (!(e instanceof BaseBackolonError)) throw e;
-            const match = handlers.find((h) => e instanceof h.cls);
-            if (!match) throw e;
-            result = yield* callValue(ctx, match.handler, undefined, [e], true);
+            // A HandledSignal for a different try is not this try's to
+            // catch (or to wrap as a panic): it is on its way to its own.
+            if (e instanceof HandledSignal && e.tag !== tag) throw e;
+            if (e instanceof HandledSignal) {
+                // A handler block finished: the error is handled and the
+                // try completes with the block's value.
+                result = e.value;
+            } else {
+                if (!(e instanceof BaseBackolonError))
+                    e = new RuntimeError("backolon.eval.panic", [e]);
+                const match = handlers.find((h) => e instanceof h.cls);
+                if (!match) throw e;
+                result = yield* runThrownHandler(
+                    ctx,
+                    match,
+                    e as BaseBackolonError,
+                );
+            }
         }
         if (completed && elseBody !== undefined)
             result = yield* ctx.task.eval(elseBody, ctx, []);
