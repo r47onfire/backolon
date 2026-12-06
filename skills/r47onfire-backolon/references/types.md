@@ -186,6 +186,10 @@ CallableObject<P, R> | NativelyCallable<P, R>
 **Properties:**
 - `__len__: Callable<Signature<[], never, [], never>, number | typeof NotImplemented>`
 
+### `Container`
+**Properties:**
+- `__contains__: Callable<Signature<["arg"], never, [], never>, boolean | typeof NotImplemented>`
+
 ### `Stringable`
 A value that can turn itself into a string, e.g. for interpolation.
 **Properties:**

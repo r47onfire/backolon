@@ -15,13 +15,13 @@ homoiconic scripting language
 
 ## Quick Reference
 
-143 exports (37 functions, 36 classes, 39 types, 1 enums, 30 constants) — see references/ for full API.
+168 exports (40 functions, 36 classes, 40 types, 1 enums, 51 constants) — see references/ for full API.
 
 ## References
 
 Load these on demand — do NOT read all at once:
 
-- When calling any function → read `references/functions.md` for full signatures, parameters, and return types
+- When calling any function → browse `references/functions/` for grouped indexes, full signatures, parameters, and return types
 - When using a class → browse `references/classes/` for grouped indexes, properties, methods, and inheritance
 - When defining typed variables or function parameters → read `references/types.md`
 - When using exported constants → read `references/variables.md`

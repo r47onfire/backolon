@@ -204,6 +204,166 @@ pattern.
 const collectionDestructure: DestructureImpl
 ```
 
+### `comparisonImpl`
+A comparison chain: each adjacent pair is compared in turn, with each operand
+evaluated exactly once; the chain is the Boolean conjunction of its links.
+```ts
+const comparisonImpl: FormImpl
+```
+
+### `ternaryImpl`
+`cond ? then : else`: only the taken branch is evaluated.
+```ts
+const ternaryImpl: FormImpl
+```
+
+### `negateImpl`
+`-x`: the operand's `__neg__`.
+```ts
+const negateImpl: (ctx: Context, node: CSTNode<any>) => TaskGen<any>
+```
+
+### `bitNotImpl`
+`~x`: the operand's `__invert__`.
+```ts
+const bitNotImpl: (ctx: Context, node: CSTNode<any>) => TaskGen<any>
+```
+
+### `posImpl`
+`+x`: the operand's `__abs__`.
+```ts
+const posImpl: (ctx: Context, node: CSTNode<any>) => TaskGen<any>
+```
+
+### `notImpl`
+`!x`: the boolean negation of the operand's truthiness.
+```ts
+const notImpl: FormImpl
+```
+
+### `lengthImpl`
+`#x`: the operand's `__len__`.
+```ts
+const lengthImpl: FormImpl
+```
+
+### `richCollectionImpl`
+`%x`: the rich-collection prefix -- a list becomes a Set of its items, a map
+literal becomes a real Map; Sets and Maps are already rich. Any other value
+is identity.
+```ts
+const richCollectionImpl: FormImpl
+```
+
+### `needleInHaystackImpl`
+`needle in haystack`, or `needle &lt;: haystack`.
+```ts
+const needleInHaystackImpl: FormImpl
+```
+
+### `haystackHasNeedleImpl`
+`haystack has needle`, or `haystack :&gt; needle`.
+```ts
+const haystackHasNeedleImpl: FormImpl
+```
+
+### `normalPredicateImpl`
+`a is b`: `b(a)`
+```ts
+const normalPredicateImpl: FormImpl
+```
+
+### `invertedPredicateImpl`
+`a is not b`: `!b(a)`
+```ts
+const invertedPredicateImpl: FormImpl
+```
+
+### `bodyExprsImpl`
+A block body: a single same-line form, or an `exprs` sequence. Either way it
+is one child, forwarded as-is.
+```ts
+const bodyExprsImpl: FormImpl
+```
+
+### `doImpl`
+`do ... end` / `begin ... end`: a block; its body's value is its own.
+```ts
+const doImpl: FormImpl
+```
+
+### `ifImpl`
+`if cond then ... else ... end`: the taken branch is the value; an untaken
+branch without an `else` is `null`.
+```ts
+const ifImpl: FormImpl
+```
+
+### `whileImpl`
+`while cond ... end`: re-evaluates the condition before each iteration; the
+value is the last body value, or `null` if the body never ran. `break(value)`
+ends the loop early and supplies its value instead.
+```ts
+const whileImpl: FormImpl
+```
+
+### `forImpl`
+`for pattern = iterable ... end`: the header is an assignment node whose
+target is the loop pattern and whose value form is the iterable, evaluated
+once. Each item is destructured into the pattern before the body runs. Lists
+yield their items, strings their characters, Sets their values, and Maps
+their `[key, value]` entries; the value is the last body value.
+```ts
+const forImpl: FormImpl
+```
+
+### `withImpl`
+`with manager ... end`, after Python's `with` -- and, because Backolon errors
+are resumable, Scheme's dynamic-wind.
+
+The header is a manager expression; if it is an assignment or a bare name,
+`__enter__`'s result is bound to that variable for the body's duration. For
+the body's duration a catch-all handler is registered: when an error is
+routed to it, `__exit__` is called with the error. A truthy verdict
+suppresses the error and ends the `with` early with the verdict as its value;
+a falsy one declines, leaving the error to propagate -- possibly to be
+resumed by an outer handler, which lands execution back inside the body with
+the `with` still in effect. An error that unwinds as a throw is offered to
+`__exit__` the same way, unless the handler already presented it. On every
+other exit -- normal completion, `break`/`continue`, an unsuppressed throw --
+`__exit__` runs with `null`; non-error exits cannot be suppressed.
+```ts
+const withImpl: FormImpl
+```
+
+### `alwaysImpl`
+`always @(names...) ... end`: reactive watchers. Only variable names can be
+watched -- only `Env` can store watchers, and it stores them per name. The
+body runs once at registration, then again whenever any watched name is
+assigned (watchers fire on assignment, not on `let`). The watchers are
+registered after the first run, so the body's own assignments during it don't
+retrigger it. The value is the first run's value.
+```ts
+const alwaysImpl: FormImpl
+```
+
+### `trycatchImpl`
+`try ... catch ... else ... finally ... end`.
+
+Each `catch` becomes a handler on the context the body is evaluated with: its
+guard form evaluates (now, in the current environment) to the error class it
+catches -- no guard catches every Backolon error -- and its body becomes a
+block, which is how the error machinery calls handlers. Errors routed through
+`handleError` inside the body resume at their site with the handler's value;
+an error that unwinds to here as a throw is matched against the same
+handlers, and the handler's value becomes the try's. The `else` body runs,
+and supplies the value, only when the body completes without an error
+escaping or being thrown; the `finally` body always runs, with the try's own
+handlers out of scope.
+```ts
+const trycatchImpl: FormImpl
+```
+
 ### `assignRevImpl`
 `value -&gt; target`: an assignment with the value on the left.
 ```ts
@@ -211,10 +371,19 @@ const assignRevImpl: FormImpl
 ```
 
 ### `simpleLetImpl`
-A simple `let`: each binding's value is destructured into its pattern,
-declaring the pattern's names. A bare binding initializes to `null`.
+A simple `let`: declares its bindings in the current environment (blocks do
+not create scopes) and evaluates to the last binding's value.
 ```ts
 const simpleLetImpl: FormImpl
+```
+
+### `letBlockImpl`
+A `let ... in ... end`: declares its bindings like a simple `let`, then
+evaluates the body in the same environment; the body is the let's value.
+However, unlike a simple `let`, the variables only exist for the duration of
+the body.
+```ts
+const letBlockImpl: FormImpl
 ```
 
 ### `refImpl`
