@@ -324,6 +324,9 @@ describe("variables", () => {
             "backolon.variable.invalid_declaration",
         );
     });
+    testTest(test, "literal is not assignable", (vm) => {
+        expectEvalError(vm, "5 = 3", "backolon.variable.invalid_assignment");
+    });
     testTest(test, "declarations override globals", (vm) => {
         expectEvalError(
             vm,
@@ -667,45 +670,6 @@ describe("references", () => {
     testTest(test, "compound assignment on a name", (vm) => {
         expect(vm.evalStr("x += 5\nx", { x: 10 })).toBe(15);
     });
-    describe("compound assignment", () => {
-        testTest(test, "evaluates an indexing target once", (vm) => {
-            const arr = [10, 20, 30];
-            const pick = mockBuiltin();
-            const pickKey = new Builtin(() => {
-                pick.count++;
-                return 1;
-            }, NO_ARGS_SIG);
-            expect(
-                vm.evalStr("arr.(pick()) += 5\narr", {
-                    arr,
-                    pick: pickKey,
-                }),
-            ).toEqual([10, 25, 30]);
-            expect(pick.count).toBe(1);
-        });
-        testTest(
-            test,
-            "evaluates the right side once even when i-method declines",
-            (vm) => {
-                const arr = [
-                    10,
-                    {
-                        __iadd__: new Builtin(
-                            () => NotImplemented,
-                            ONE_ARG_SIG,
-                        ),
-                        __add__: new Builtin(() => "foo", ONE_ARG_SIG),
-                    },
-                    30,
-                ];
-                const pick = mockBuiltin();
-                expect(
-                    vm.evalStr("arr.1 += pick()", { arr, pick: pick.fn }),
-                ).toBe("foo");
-                expect(pick.count).toBe(1);
-            },
-        );
-    });
     testTest(test, "logical assignment short-circuits", (vm) => {
         const tick = mockBuiltin();
         expect(
@@ -734,39 +698,30 @@ describe("references", () => {
         // takes an explicit deref
         expect(vm.evalStr("*at(arr, 0)", { arr, at })).toBe(99);
     });
-    testTest(
-        test,
-        "reference can be stored and passed around",
-        async (vm) => {
-            // (the ; separators matter: a line starting with * would otherwise
-            // continue the previous line's expression as a multiplication, as
-            // with any binary operator)
-            expect(vm.evalStr("let r = &x; *r = 5; x", { x: 1 })).toBe(5);
-            expect(vm.evalStr("let s = &y; *s", { y: 2 })).toBe(2);
-            const arr = [1, 2];
-            expect(
-                vm.evalStr("let t = &arr.(0); *t = 7; arr.(0)", { arr }),
-            ).toBe(7);
-        },
-    );
-    testTest(test, "dereferencing a non-reference is an error", async (vm) => {
-        expectEvalError(vm, "*5", "backolon.operator.unary.wrong_type");
-    });
-    testTest(
-        test,
-        "taking the reference of a non-target is an error",
-        async (vm) => {
-            expectEvalError(vm, "&5", "backolon.variable.invalid_assignment");
-        },
-    );
-    testTest(test, "call returning non-ref is not assignable", (vm) => {
-        const plain = new Builtin(() => 42, NO_ARGS_SIG);
-        expect(() => vm.evalStr("plain() = 1", { plain })).toThrow(
-            "backolon.variable.invalid_assignment",
+    testTest(test, "can be stored and passed around", (vm) => {
+        // (the ; separators matter: a line starting with * would otherwise
+        // continue the previous line's expression as a multiplication, as
+        // with any binary operator)
+        expect(vm.evalStr("let r = &x; *r = 5; x", { x: 1 })).toBe(5);
+        expect(vm.evalStr("let s = &y; *s", { y: 2 })).toBe(2);
+        const arr = [1, 2];
+        expect(vm.evalStr("let t = &arr.(0); *t = 7; arr.(0)", { arr })).toBe(
+            7,
         );
     });
-    testTest(test, "literal is not assignable", (vm) => {
-        expectEvalError(vm, "5 = 3", "backolon.variable.invalid_assignment");
+    describe("errors", () => {
+        testTest(test, "dereferencing a non-referencer", (vm) => {
+            expectEvalError(vm, "*5", "backolon.operator.unary.wrong_type");
+        });
+        testTest(test, "taking the reference of a non-target", (vm) => {
+            expectEvalError(vm, "&5", "backolon.variable.invalid_assignment");
+        });
+        testTest(test, "call returning non-ref is not assignable", (vm) => {
+            const plain = new Builtin(() => 42, NO_ARGS_SIG);
+            expect(() => vm.evalStr("plain() = 1", { plain })).toThrow(
+                "backolon.variable.invalid_assignment",
+            );
+        });
     });
     testTest(test, "__set__ receives the value form unevaluated", (vm) => {
         class TestRef extends Ref {
@@ -848,13 +803,58 @@ describe("null chaining", () => {
 });
 
 describe("compound assignment", () => {
-    testTest(test, "can decline using NotImplemented", (vm) => {
-        const obj: any = {
-            __iadd__: new Builtin(() => NotImplemented, ONE_ARG_SIG),
-            __add__: new Builtin(() => "add-result", ONE_ARG_SIG),
-        };
-        expect(vm.evalStr("x += 1; x", { x: obj })).toBe("add-result");
+    testTest(
+        test,
+        "an in-place method can return NotImplemented and overrides the normal op",
+        (vm) => {
+            const obj: any = {
+                __iadd__: new Builtin(() => NotImplemented, ONE_ARG_SIG),
+                __add__: new Builtin(() => "add-result", ONE_ARG_SIG),
+            };
+            expect(vm.evalStr("x += 1", { x: obj })).toBe(NotImplemented);
+        },
+    );
+    testTest(test, "evaluates an indexing target once", (vm) => {
+        const arr = [10, 20, 30];
+        const pick = mockBuiltin();
+        const pickKey = new Builtin(() => {
+            pick.count++;
+            return 1;
+        }, NO_ARGS_SIG);
+        expect(
+            vm.evalStr("arr.(pick()) += 5\narr", {
+                arr,
+                pick: pickKey,
+            }),
+        ).toEqual([10, 25, 30]);
+        expect(pick.count).toBe(1);
     });
+    testTest(
+        test,
+        "evaluates the right side once when an i-method exists",
+        (vm) => {
+            const arr = [
+                10,
+                {
+                    __iadd__: new Builtin(
+                        (_ctx: any, other: any) => `iadd:${other}`,
+                        ONE_ARG_SIG,
+                    ),
+                    __add__: new Builtin(
+                        () => expect.unreachable(),
+                        ONE_ARG_SIG,
+                    ),
+                },
+                30,
+            ] as any[];
+            const pick = mockBuiltin();
+            expect(vm.evalStr("arr.1 += pick()", { arr, pick: pick.fn })).toBe(
+                "iadd:1",
+            );
+            expect(arr).toEqual([10, "iadd:1", 30]);
+            expect(pick.count).toBe(1);
+        },
+    );
     testTest(test, "result is still the result of the operation", (vm) => {
         class Box {
             constructor(readonly v: number) {}

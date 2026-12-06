@@ -471,20 +471,18 @@ const assignmentFactory = (op: string): FormImpl =>
             yield* target.setValue(ctx, value);
             return value;
         }
-        // Try the in-place method first, only fall back to binary op if it
-        // doesn't exist or defers
-        let result: any = NotImplemented;
+        // An in-place method, when one exists, is expected to implement the whole thing.
+        // We actually ignore a NotImplemented result if so!
         const inPlaceMethod = current?.[`__i${op}__`];
         if (inPlaceMethod !== undefined) {
-            // Call with the raw node, this allows __iop__s to be lazy
-            result = yield* callValue(ctx, inPlaceMethod, current, [
+            const result = yield* callValue(ctx, inPlaceMethod, current, [
                 valueNode!,
             ]);
+            yield* target.setValue(ctx, result);
+            return result;
         }
-        if (result === NotImplemented) {
-            const rhs = yield* ctx.task.eval(valueNode!, ctx, []);
-            result = yield* runBinaryMethod(ctx, op, current, rhs);
-        }
+        const rhs = yield* ctx.task.eval(valueNode!, ctx, []);
+        const result = yield* runBinaryMethod(ctx, op, current, rhs);
         yield* target.setValue(ctx, result);
         return result;
     };
