@@ -29,9 +29,9 @@ import {
     Ref,
     RefWrapper,
     runBinaryMethod,
-    TailCall,
     type ComparisonOp,
 } from "../../obj/protocol";
+import { TailCall } from "../../obj/wrapper";
 import { objectEntries, type Identifier } from "../../utils";
 import { Block, BLOCK_SIG, formValue, makeValueForm } from "../block";
 import { callValue } from "../call";
@@ -353,7 +353,7 @@ export const collectionValue: FormImpl = function* (ctx, node) {
                 undefined,
                 (mapItem > listItem ? children[mapItem] : children[listItem])!
                     .span,
-                StackEntryKind.SYNTAX,
+                StackEntryKind.CONTROL_FLOW,
             ),
             new BSyntaxError("backolon.eval.mixed_list_and_map"),
         );
@@ -390,7 +390,7 @@ export const collectionValue: FormImpl = function* (ctx, node) {
                         ctx.addTraceback(
                             undefined,
                             item.span,
-                            StackEntryKind.SYNTAX,
+                            StackEntryKind.CONTROL_FLOW,
                         ),
                         new BTypeError(
                             "backolon.call.kw_splat.not_a_mapping",
@@ -711,7 +711,7 @@ export const quasiquoteImpl: FormImpl = function* (ctx, node) {
                 ctx.addTraceback(
                     undefined,
                     unquote.span,
-                    StackEntryKind.SYNTAX,
+                    StackEntryKind.CONTROL_FLOW,
                 ),
                 new BTypeError("backolon.eval.quasiquote.bad_splice", [
                     unquote,
@@ -737,7 +737,7 @@ export const quasiquoteImpl: FormImpl = function* (ctx, node) {
                     ctx.addTraceback(
                         undefined,
                         unquote.span,
-                        StackEntryKind.SYNTAX,
+                        StackEntryKind.CONTROL_FLOW,
                     ),
                     new BTypeError("backolon.eval.quasiquote.bad_splice", [
                         value,
@@ -1047,6 +1047,39 @@ export const filterPipeImpl: FormImpl = function* (ctx, node) {
     const out: any[] = [];
     for (const item of iterable) if (yield* keep(item)) out.push(item);
     return out;
+};
+
+/**
+ * `values |+>[seed] form`: fold the items into one value. The seed form (an
+ * exprs, so an empty bracket starts from null) is the initial accumulator; the
+ * step form runs per item with `_` bound to the accumulator so far and `it` to
+ * the item, and its value is the next accumulator.
+ */
+export const reducePipeImpl: FormImpl = function* (ctx, node) {
+    const { 0: lhs, 1: seedNode, 2: form } = node.children!;
+    const iterable = yield* ctx.task.eval(lhs!, ctx, []);
+    if (!isIterable(iterable))
+        return yield* handleError(
+            ctx.addTraceback(undefined, lhs!.span, StackEntryKind.CONTROL_FLOW),
+            new BTypeError("backolon.call.splat.not_iterable", [iterable]),
+        );
+    let acc = yield* ctx.task.eval(seedNode!, ctx, []);
+    for (const item of iterable) {
+        acc = yield* ctx.task.eval(
+            form!,
+            ctx.setEnv(
+                new Env(
+                    [ctx.env],
+                    new Map<Identifier, any>([
+                        ["it", item],
+                        ["_", acc],
+                    ]),
+                ),
+            ),
+            [],
+        );
+    }
+    return acc;
 };
 
 /**

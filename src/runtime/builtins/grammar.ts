@@ -35,7 +35,8 @@ import {
     yes,
 } from "@r47onfire/nebula";
 import { last } from "lib0/array";
-import { TailCall, type Stringable } from "../../obj/protocol";
+import { type Stringable } from "../../obj/protocol";
+import { TailCall } from "../../obj/wrapper";
 import { objectValues } from "../../utils";
 import { callValue } from "../call";
 import {
@@ -50,6 +51,7 @@ import {
     decimalValue,
     derefImpl,
     doImpl,
+    filterPipeImpl,
     fnImpl,
     forImpl,
     haystackHasNeedleImpl,
@@ -67,28 +69,28 @@ import {
     makeDestructureFunc,
     makeFormFunc,
     makeLogicalMethod,
+    mapPipeImpl,
     nameDestructure,
     nameValue,
     needleInHaystackImpl,
-    filterPipeImpl,
-    mapPipeImpl,
     negateImpl,
     normalPipeImpl,
-    quasiquoteImpl,
-    quoteImpl,
     normalPredicateImpl,
     notImpl,
     numberValue,
     posImpl,
+    quasiquoteImpl,
+    quoteImpl,
+    reducePipeImpl,
     refImpl,
-    unquoteImpl,
-    unquoteSplicingImpl,
-    valueImpl,
     richCollectionImpl,
     simpleLetImpl,
     stringValue,
     ternaryImpl,
     trycatchImpl,
+    unquoteImpl,
+    unquoteSplicingImpl,
+    valueImpl,
     whileImpl,
     withImpl,
 } from "./grammar_handlers";
@@ -586,6 +588,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             bind("guard", false, nothing(), rule("exprs")),
             op("punctuation", "]"),
         ),
+        run: makeFormFunc(reducePipeImpl),
     },
 
     // the shared node types for both call forms -

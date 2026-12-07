@@ -4,11 +4,10 @@ import {
     ARGUMENTS_SIG,
     Builtin,
     NativelyCallable,
-    ONE_ARG_SIG,
     SIGNATURE,
     type Signature,
 } from "../obj/builtin_function";
-import type { Nameable } from "../obj/protocol";
+import { MacroWrapper } from "../obj/wrapper";
 import type { Identifier } from "../utils";
 import type { Context } from "./context";
 import { Env, gensym } from "./env";
@@ -31,11 +30,7 @@ class Return extends Signal {
  *
  * A Lambda is a {@link NativelyCallable}, so `typeof lambda === "function"`.
  */
-export class Lambda
-    extends NativelyCallable<Signature, any>
-    implements Nameable
-{
-    name?: string;
+export class Lambda extends NativelyCallable<Signature, any> {
     constructor(
         /** The form the lambda evaluates per invocation. */
         readonly body: CSTNode<any>,
@@ -72,20 +67,19 @@ export class Lambda
         const bodyCtx = ctx
             .addTraceback(this.name, this.body.span, StackEntryKind.FUNCTION)
             .setEnv(new Env([this.closureEnv], bindings));
+        let result: any;
         try {
-            return yield* ctx.task.eval(this.body, bodyCtx, []);
+            result = yield* ctx.task.eval(this.body, bodyCtx, [MacroWrapper]);
         } catch (e) {
-            if (e instanceof Return && e.tag === tag) return e.value;
-            throw e;
+            if (e instanceof Return && e.tag === tag) result = e.value;
+            else throw e;
         }
+        if (result instanceof MacroWrapper) result.name = this.name;
+        return result;
     }
 
     /** Javascript calling into Backolon: run the invocation to completion. */
     __invoke(...args: any[]): any {
         return this.vm.call(this, undefined, args, this.closureEnv);
     }
-
-    __set_name__ = new Builtin(function* (this: Lambda, ctx, name) {
-        this.name ??= name as string;
-    }, ONE_ARG_SIG);
 }

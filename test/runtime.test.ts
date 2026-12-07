@@ -443,8 +443,8 @@ describe("lambdas callable from Javascript", () => {
 });
 
 describe("macro results", () => {
-    const makeExpand = () =>
-        new Builtin(
+    const makeExpand = () => {
+        const x = new Builtin(
             ((_ctx: any, form: any) => new MacroWrapper(form)) as any,
             {
                 byName: { x: { kind: "lazy" } },
@@ -452,6 +452,9 @@ describe("macro results", () => {
                 tail: [],
             } as Signature<any, any>,
         );
+        x.name = "expand";
+        return x;
+    };
     testTest(test, "expands at the call site", (vm) => {
         expect(
             vm.evalStr("let y = 11; (fn() expand y end)()", {
@@ -485,7 +488,7 @@ describe("macro results", () => {
             caught = e;
         }
         expect(caught).toBeInstanceOf(BNameError);
-        expect(caught.toString()).toContain("<macro");
+        expect(caught.toString()).toContain("<macro expand>");
     });
 });
 
@@ -842,74 +845,86 @@ describe("pipes", () => {
             [],
         );
     });
+    testTest(test, "reduce pipe", (vm) => {
+        expectEval(vm, "[1, 2, 3] |+>[0] _ + it", 6, []);
+        expectEval(vm, "[1, 2, 3] |+>[1] _ * it", 6, []);
+        expectEval(vm, "[3, 4] |+>[0] _ + it * it", 25, []);
+    });
+    testTest(test, "reduce pipe no items", (vm) => {
+        expectEval(vm, "[] |+>[42] _ + it", 42, []);
+    });
     testTest(test, "pipes error", (vm) => {
         expectEvalError(vm, "5 |?> it", "backolon.call.splat.not_iterable");
         expectEvalError(vm, "5 |*> it", "backolon.call.splat.not_iterable");
+        expectEvalError(vm, "5 |+>[0] _", "backolon.call.splat.not_iterable");
     });
 });
-describe("recursion stress tests with memoization", () => {
-    const MEMOIZE =
-        "let memoize = fn(f) let cache = [:]; fn(x) x in cache ? cache.(x) : (cache.(x) = f(x)) end end";
-    const MEMOIZE_F = (f: (a: number) => number) => {
-        const cache: Record<string, number> = {};
-        return (a: number) => (cache["" + a] ??= f(a));
-    };
-    testTest(test, "A000142 (factorial)", (vm) => {
-        const x = 100;
-        const factorial = (a: number): number =>
-            a > 1 ? a * factorial(a - 1) : 1;
-        expectEval(
-            vm,
-            `let factorial = fn(a) a > 1 ? a * factorial(a - 1) : 1 end; factorial ${x}`,
-            factorial(x),
-            [],
-        );
-    });
-    testTest(test, "A000045 (Fibonacci sequence)", (vm) => {
-        const x = 100;
-        const fibonacci = MEMOIZE_F((a) =>
-            a < 2 ? a : fibonacci(a - 1) + fibonacci(a - 2),
-        );
-        expectEval(
-            vm,
-            `${MEMOIZE}; let fibonacci = memoize fn(a) a < 2 ? a : fibonacci(a - 1) + fibonacci(a - 2) end; fibonacci ${x}`,
-            fibonacci(x),
-            [],
-        );
-    });
-    testTest(test, "A005185 (Hofstadter 'Q' sequence)", (vm) => {
-        const x = 80;
-        const q = MEMOIZE_F((a) =>
-            a < 3 ? 1 : q(a - q(a - 1)) + q(a - q(a - 2)),
-        );
-        expectEval(
-            vm,
-            `${MEMOIZE}; let q = memoize fn(a) a < 3 ? 1 : q(a - q(a - 1)) + q(a - q(a - 2)) end; q ${x}`,
-            q(x),
-            [],
-        );
-    });
-    testTest(test, "A063510", (vm) => {
-        const x = 65536;
-        const A063510 = (a: number): number =>
-            a < 2 ? 1 : 1 + A063510((a ** 0.5) | 0);
-        expectEval(
-            vm,
-            "let f = fn(a) a < 2 ? 1 : f((a ** .5) | 0) + 1 end; f 65536",
-            A063510(x),
-            [],
-        );
-    });
-    testTest(test, "list building via splat", (vm) => {
-        const x = 8;
-        expectEval(
-            vm,
-            `let f = fn(a, n) n > 0 ? f(a, n - 1) + f(a, n - 1) : [a] end; f 1, ${x}`,
-            new Array(2 ** x).fill(1),
-            [],
-        );
-    });
-});
+describe.skipIf(Boolean(process.env.NO_RECURSION_STRESS))(
+    "recursion stress tests with memoization",
+    () => {
+        const MEMOIZE =
+            "let memoize = fn(f) let cache = [:]; fn(x) x in cache ? cache.(x) : (cache.(x) = f(x)) end end";
+        const MEMOIZE_F = (f: (a: number) => number) => {
+            const cache: Record<string, number> = {};
+            return (a: number) => (cache["" + a] ??= f(a));
+        };
+        testTest(test, "A000142 (factorial)", (vm) => {
+            const x = 100;
+            const factorial = (a: number): number =>
+                a > 1 ? a * factorial(a - 1) : 1;
+            expectEval(
+                vm,
+                `let factorial = fn(a) a > 1 ? a * factorial(a - 1) : 1 end; factorial ${x}`,
+                factorial(x),
+                [],
+            );
+        });
+        testTest(test, "A000045 (Fibonacci sequence)", (vm) => {
+            const x = 100;
+            const fibonacci = MEMOIZE_F((a) =>
+                a < 2 ? a : fibonacci(a - 1) + fibonacci(a - 2),
+            );
+            expectEval(
+                vm,
+                `${MEMOIZE}; let fibonacci = memoize fn(a) a < 2 ? a : fibonacci(a - 1) + fibonacci(a - 2) end; fibonacci ${x}`,
+                fibonacci(x),
+                [],
+            );
+        });
+        testTest(test, "A005185 (Hofstadter 'Q' sequence)", (vm) => {
+            const x = 80;
+            const q = MEMOIZE_F((a) =>
+                a < 3 ? 1 : q(a - q(a - 1)) + q(a - q(a - 2)),
+            );
+            expectEval(
+                vm,
+                `${MEMOIZE}; let q = memoize fn(a) a < 3 ? 1 : q(a - q(a - 1)) + q(a - q(a - 2)) end; q ${x}`,
+                q(x),
+                [],
+            );
+        });
+        testTest(test, "A063510", (vm) => {
+            const x = 65536;
+            const A063510 = (a: number): number =>
+                a < 2 ? 1 : 1 + A063510((a ** 0.5) | 0);
+            expectEval(
+                vm,
+                "let f = fn(a) a < 2 ? 1 : f((a ** .5) | 0) + 1 end; f 65536",
+                A063510(x),
+                [],
+            );
+        });
+        testTest(test, "list building via splat", (vm) => {
+            const x = 8;
+            expectEval(
+                vm,
+                `let f = fn(a, n) n > 0 ? f(a, n - 1) + f(a, n - 1) : [a] end; f 1, ${x}`,
+                new Array(2 ** x).fill(1),
+                [],
+            );
+        });
+    },
+);
 
 describe("references", () => {
     const TWO_ARGS_SIG: Signature<["a", "b"], never, [], never> = {

@@ -2,12 +2,8 @@ import { EventDispatcher, insertionSort } from "@r47onfire/game-math";
 import { CSTNode, Memo } from "@r47onfire/nebula";
 import { BaseBackolonError, BTypeError, RuntimeError } from "../errors/classes";
 import { StackEntryKind } from "../errors/compress";
-import {
-    isWrapper,
-    TailCall,
-    type Callable,
-    type WrapperClass,
-} from "../obj/protocol";
+import { type Callable, type WrapperClass } from "../obj/protocol";
+import { isWrapper, TailCall } from "../obj/wrapper";
 import { BackolonAuditEvents } from "./audit";
 import { backolonGrammar } from "./builtins/grammar";
 import { callValue } from "./call";
@@ -313,7 +309,7 @@ export class Task extends EventDispatcher<TaskEvents> {
                     currentCtx.addTraceback(
                         currentForm.type ?? undefined,
                         currentForm.span,
-                        StackEntryKind.SYNTAX,
+                        StackEntryKind.CONTROL_FLOW,
                     ),
                     new BTypeError("backolon.eval.unknown_cst_type", [
                         currentForm,
@@ -326,7 +322,7 @@ export class Task extends EventDispatcher<TaskEvents> {
                     currentCtx.addTraceback(
                         currentForm.type ?? undefined,
                         currentForm.span,
-                        StackEntryKind.SYNTAX,
+                        StackEntryKind.CONTROL_FLOW,
                     ),
                     new BTypeError("backolon.eval.cst_type_not_runnable", [
                         currentForm,

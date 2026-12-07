@@ -1,10 +1,8 @@
 import type { CSTNode } from "@r47onfire/nebula";
 import { BNameError, BTypeError } from "../errors/classes";
-import { StackEntryKind } from "../errors/compress";
 import type { Context, Env, TaskGen } from "../runtime";
 import { callValue } from "../runtime/call";
 import { handleError } from "../runtime/trycatch";
-import type { Task } from "../runtime/vm";
 import {
     Builtin,
     NativelyCallable,
@@ -13,6 +11,7 @@ import {
     Signature,
     SIGNATURE,
 } from "./builtin_function";
+import { Wrapper } from "./wrapper";
 
 export const NotImplemented = Symbol("NotImplemented");
 
@@ -38,86 +37,6 @@ export interface CallableObject<P extends Signature, R = unknown> {
  */
 export type Callable<P extends Signature<any> = Signature<never>, R = unknown> =
     CallableObject<P, R> | NativelyCallable<P, R>;
-
-/**
- * A value that wraps another value: produces the wrapped value from
- * {@link __unwrap__}. {@link Task.eval} unwraps every value it returns, unless
- * the wrapper is an instance of a wrapper class the caller is prepared to
- * receive.
- */
-export abstract class Wrapper {
-    /**
-     * Produce the wrapped value.
-     *
-     * The default value is a {@link Builtin} that simply calls {@link unwrap}; a
-     * subclass may replace it with another {@link Callable} after `super()`.
-     */
-    readonly __unwrap__ = new Builtin((ctx) => this.unwrap(ctx), NO_ARGS_SIG);
-    constructor() {}
-    protected abstract unwrap(ctx: Context): TaskGen<any>;
-}
-
-/**
- * Whether a value is a wrapper: it carries both a **tag** property and an
- * **unwrap**. The tag is a plain property, never computed, so probing a value
- * for wrapper-ness does not run code.
- */
-export const isWrapper = (x: unknown): x is Wrapper =>
-    x !== null &&
-    (typeof x === "object" || typeof x === "function") &&
-    "__unwrap__" in x;
-
-/**
- * A form's run handler returns this to say "my value is this other form's
- * value" -- a parenthesized form's inner form, a sequence block's last form, a
- * let's bindings. {@link Task.eval} handles it specially and evaluates the
- * wrapped form on the spot, with the whitelist the original caller passed, so a
- * wrapper the inner form produces reaches that caller instead of being
- * unexpectedly unwrapped on the way through.
- *
- * {@link TailCall.__unwrap__} is the same evaluation with no whitelist, for any
- * path that unwraps it outside of eval's inline handling.
- */
-export class TailCall extends Wrapper {
-    constructor(
-        /** The form to evaluate in the returning form's place. */
-        readonly form: CSTNode<any>,
-        /** The environment to evaluate it in (a forwarder may cross scopes). */
-        readonly env: Env,
-    ) {
-        super();
-    }
-    protected *unwrap(ctx: Context): TaskGen<any> {
-        return yield* ctx.task.eval(this.form, ctx.setEnv(this.env), []);
-    }
-}
-
-/**
- * A form produced as the result of a macro call. Evaluation unwraps it by
- * evaluating the form in the environment of the code that received it -- the
- * expansion happens where the result lands, not where it was made -- under a
- * MACRO_EXPANSION_RESULT traceback frame. A callable that wants its result
- * treated as code to expand (rather than as a value) returns one of these.
- */
-export class MacroWrapper extends Wrapper {
-    constructor(
-        /** The form to evaluate in the receiving code's place. */
-        readonly form: CSTNode<any>,
-    ) {
-        super();
-    }
-    protected *unwrap(ctx: Context): TaskGen<any> {
-        return yield* ctx.task.eval(
-            this.form,
-            ctx.addTraceback(
-                undefined,
-                this.form.span,
-                StackEntryKind.MACRO_EXPANSION_RESULT,
-            ),
-            [],
-        );
-    }
-}
 
 export interface NoncommutativeMathable {
     __add__: Callable<typeof ONE_ARG_SIG, any>;
@@ -438,6 +357,9 @@ export class NameRef extends Ref {
         yield* this.env.set(this.name, value, ctx);
         if (value?.__set_name__) {
             yield* callValue(ctx, value.__set_name__, value, [this.name], true);
+        }
+        if (value instanceof NativelyCallable) {
+            value.name ??= this.name;
         }
     }
 }
