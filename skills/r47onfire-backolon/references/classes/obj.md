@@ -5,67 +5,50 @@
 ### `NativelyCallable`
 Base class for anything that can be called natively. It implements
 SIGNATURE.
+
+NOTE: This is a subclass of CallableClass so `typeof someCallable ===
+"function"`.
+*extends `CallableClass`*
 ```ts
 constructor<P, R>(signature: P): NativelyCallable<P, R>
 ```
 **Properties:**
+- `name: string` (optional)
 - `[SIGNATURE]: P`
 **Methods:**
 - `run(ctx: Context, thisArg: any, realArgs: Tuple<any, SignatureToParameters<P>["length"]>): TaskGen<R>`
+- `__invoke(args: any[]): any` — Called when the object is invoked as a function (i.e. `this(...)`)
+- `__construct(args: any[]): any` — Called when the object is invoked as a class constructor (i.e. `new
+this(...)`)
 
 ### `Builtin`
-A real function wrapped up as a Callable, together with the signature its
-calls are bound and evaluated against. This is the bottom of every `__call__`
-chain: callValue unwraps layers of duck-typed callables until it
-reaches a Builtin, and the Builtin's function is the one real function it
-calls. A Builtin knows its own signature: it carries it under
-SIGNATURE, where signature resolution reads it.
+A Javascript function wrapped up as a Callable, together with the signature
+its calls are bound and evaluated against.
 *extends `NativelyCallable<P, R>`*
 ```ts
 constructor<P, R>(func: BuiltinFunc<P, R>, signature: P): Builtin<P, R>
 ```
 **Properties:**
 - `func: BuiltinFunc<P, R>`
+- `name: string` (optional)
 - `[SIGNATURE]: P`
 **Methods:**
 - `run(ctx: Context, thisArg: any, realArgs: Tuple<any, SignatureToParameters<P>["length"]>): TaskGen<R>`
+- `__invoke(args: any[]): any` — Called when the object is invoked as a function (i.e. `this(...)`)
+- `__construct(args: any[]): any` — Called when the object is invoked as a class constructor (i.e. `new
+this(...)`)
 
-### `Wrapper`
-A value that wraps another value: produces the wrapped value from
-__unwrap__. Task.eval unwraps every value it returns, unless
-the wrapper is an instance of a wrapper class the caller is prepared to
-receive.
+### `CallableClass`
+Callable hack from https://stackoverflow.com/a/78553691. Subclasses of this
+are actually functions, so `typeof instance === "function"`.
+*extends `(Anonymous class)<this>`*
 ```ts
-constructor(): Wrapper
+constructor(): CallableClass
 ```
-**Properties:**
-- `__unwrap__: Builtin<Signature<[], never, [], never>, any>` — Produce the wrapped value.
-
-The default value is a Builtin that simply calls unwrap; a
-subclass may replace it with another Callable after `super()`.
 **Methods:**
-- `unwrap(ctx: Context): TaskGen<any>`
-
-### `TailCall`
-A form's run handler returns this to say "my value is this other form's
-value" -- a parenthesized form's inner form, a sequence block's last form, a
-let's bindings. Task.eval handles it specially and evaluates the
-wrapped form on the spot, with the whitelist the original caller passed, so a
-wrapper the inner form produces reaches that caller instead of being
-unexpectedly unwrapped on the way through.
-
-TailCall.__unwrap__ is the same evaluation with no whitelist, for any
-path that unwraps it outside of eval's inline handling.
-*extends `Wrapper`*
-```ts
-constructor(form: CSTNode<any>, env: Env): TailCall
-```
-**Properties:**
-- `form: CSTNode<any>` — The form to evaluate in the returning form's place.
-- `env: Env` — The environment to evaluate it in (a forwarder may cross scopes).
-*Inherits 1 properties from `Wrapper` — see [`Wrapper`](../wrapper.md)*
-**Methods:**
-- `unwrap(ctx: Context): TaskGen<any>`
+- `__invoke(args: any[]): any` — Called when the object is invoked as a function (i.e. `this(...)`)
+- `__construct(args: any[]): any` — Called when the object is invoked as a class constructor (i.e. `new
+this(...)`)
 
 ### `Ref`
 A reference to an assignable slot, with a `__get__` and a `__set__` to read
@@ -188,5 +171,59 @@ to the None inside.
 constructor(none: None): NoneWrapper
 ```
 *Inherits 2 properties from `RefWrapper` — see [`RefWrapper`](../refwrapper.md)*
+**Methods:**
+- `unwrap(ctx: Context): TaskGen<any>`
+
+### `Wrapper`
+A value that wraps another value: produces the wrapped value from
+__unwrap__. Task.eval unwraps every value it returns, unless
+the wrapper is an instance of a wrapper class the caller is prepared to
+receive.
+```ts
+constructor(): Wrapper
+```
+**Properties:**
+- `__unwrap__: Builtin<Signature<[], never, [], never>, any>` — Produce the wrapped value.
+
+The default value is a Builtin that simply calls unwrap; a
+subclass may replace it with another Callable after `super()`.
+**Methods:**
+- `unwrap(ctx: Context): TaskGen<any>`
+
+### `TailCall`
+A form's run handler returns this to say "my value is this other form's
+value" -- a parenthesized form's inner form, a sequence block's last form, a
+let's bindings. Task.eval handles it specially and evaluates the
+wrapped form on the spot, with the whitelist the original caller passed, so a
+wrapper the inner form produces reaches that caller instead of being
+unexpectedly unwrapped on the way through.
+
+TailCall.__unwrap__ is the same evaluation with no whitelist, for any
+path that unwraps it outside of eval's inline handling.
+*extends `Wrapper`*
+```ts
+constructor(form: CSTNode<any>, env: Env): TailCall
+```
+**Properties:**
+- `form: CSTNode<any>` — The form to evaluate in the returning form's place.
+- `env: Env` — The environment to evaluate it in (a forwarder may cross scopes).
+*Inherits 1 properties from `Wrapper` — see [`Wrapper`](../wrapper.md)*
+**Methods:**
+- `unwrap(ctx: Context): TaskGen<any>`
+
+### `MacroWrapper`
+A form produced as the result of a macro call. Evaluation unwraps it by
+evaluating the form in the environment of the code that received it -- the
+expansion happens where the result lands, not where it was made -- under a
+MACRO_EXPANSION_RESULT traceback frame. A callable that wants its result
+treated as code to expand (rather than as a value) returns one of these.
+*extends `Wrapper`*
+```ts
+constructor(form: CSTNode<any>): MacroWrapper
+```
+**Properties:**
+- `name: string` (optional)
+- `form: CSTNode<any>` — The form to evaluate in the receiving code's place.
+*Inherits 1 properties from `Wrapper` — see [`Wrapper`](../wrapper.md)*
 **Methods:**
 - `unwrap(ctx: Context): TaskGen<any>`

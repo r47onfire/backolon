@@ -1258,9 +1258,9 @@ function* signatureFromParams(
                 });
                 break;
             case "quote":
-                positional(leafText(first!), { kind: "lazy" });
+                positional(leafText(first!), { kind: "macro" });
                 break;
-            case "special":
+            case "block":
                 positional(leafText(first!), { kind: "block" });
                 break;
             case "splat":

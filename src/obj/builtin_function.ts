@@ -100,13 +100,13 @@ export class Builtin<P extends Signature, R = unknown> extends NativelyCallable<
 
 /**
  * How a parameter's argument is supplied to it: a "normal" parameter binds the
- * argument's value; a "lazy" parameter (a macro parameter) binds the argument's
- * raw form, unevaluated; a "block" parameter binds the argument's form wrapped
- * as a block -- a callable that evaluates the form in the caller's scope when
- * invoked. A lazy or block parameter cannot be given an already-computed
- * value.
+ * argument's value; a "macro" parameter (a macro parameter) binds the
+ * argument's raw form, unevaluated; a "block" parameter binds the argument's
+ * form wrapped as a block -- a callable that evaluates the form in the caller's
+ * scope when invoked. A lazy or block parameter cannot be given an
+ * already-computed value.
  */
-export type ParamKind = "normal" | "lazy" | "block";
+export type ParamKind = "normal" | "macro" | "block";
 
 /**
  * One parameter of a {@link Signature}: one field of the call's argument record,

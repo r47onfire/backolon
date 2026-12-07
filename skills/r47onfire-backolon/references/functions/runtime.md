@@ -2,17 +2,34 @@
 
 ## runtime
 
-### `makeBlock`
-Wrap one or more unevaluated forms as a block: a callable that evaluates them
-in order, in the environment they were written in, and returns the last one's
-value.
+### `makeValueForm`
+A synthetic form (type `value`) that evaluates to a fixed value: how the
+result of an unquote is embedded in a template's form.
 ```ts
-makeBlock(forms: CSTNode<any>[], closureEnv: Env): Builtin<Signature<[], "injected", [], never>, any>
+makeValueForm(span: Span, value: any): CSTNode<any>
 ```
 **Parameters:**
-- `forms: CSTNode<any>[]`
-- `closureEnv: Env`
-**Returns:** `Builtin<Signature<[], "injected", [], never>, any>`
+- `span: Span`
+- `value: any`
+**Returns:** `CSTNode<any>`
+
+### `formValue`
+The value a synthetic `value` form stands for.
+```ts
+formValue(node: CSTNode<any>): any
+```
+**Parameters:**
+- `node: CSTNode<any>`
+**Returns:** `any`
+
+### `showForm`
+TODO: reconstruct this from the grammar.
+```ts
+showForm(node: CSTNode<any>): string
+```
+**Parameters:**
+- `node: CSTNode<any>`
+**Returns:** `string`
 
 ### `callValue`
 ```ts

@@ -230,7 +230,7 @@ describe("doargs", () => {
     test("lazy parameter binds the raw form, unevaluated", () => {
         const order: string[] = [];
         const forms = argsOf("f(x)");
-        const got = callForms(sig([["m", { kind: "lazy" }]]), forms, order);
+        const got = callForms(sig([["m", { kind: "macro" }]]), forms, order);
         expect(got[0]).toBe(forms[0]);
         expect(order).toEqual([]);
     });
@@ -301,7 +301,7 @@ describe("splat args", () => {
     test("lazy parameter's default is the default form itself", () => {
         const form = exprOf("d");
         const got = callForms(
-            sig([["m", { kind: "lazy", opt: true, defaultForm: form }]]),
+            sig([["m", { kind: "macro", opt: true, defaultForm: form }]]),
             argsOf("f()"),
         );
         expect(got[0]).toBe(form);
@@ -359,9 +359,9 @@ describe("errors", () => {
     });
 
     test("computed value cannot fill a lazy parameter", () => {
-        expect(() => callValues(sig([["m", { kind: "lazy" }]]), ["x"])).toThrow(
-            "backolon.call.lazy_computed",
-        );
+        expect(() =>
+            callValues(sig([["m", { kind: "macro" }]]), ["x"]),
+        ).toThrow("backolon.call.lazy_computed");
     });
 
     test("too many computed values", () => {

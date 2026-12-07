@@ -1180,7 +1180,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             rule("unquote"),
             rule("unquote_splicing"),
             rule("special"),
-            rule("lazy"),
+            rule("block"),
             rule("ref"),
             rule("deref"),
         ),
@@ -1204,7 +1204,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
     // embedded as, built by the template rewrite
     value: { def: nothing(), run: makeFormFunc(valueImpl) },
     special: { def: op("operator", "@") },
-    lazy: { def: op("operator", "^") },
+    block: { def: op("operator", "^") },
     ref: { def: op("operator", "&"), run: makeFormFunc(refImpl) },
     deref: { def: op("operator", "*"), run: makeFormFunc(derefImpl) },
     member_prefix_op: {

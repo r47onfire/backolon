@@ -131,15 +131,15 @@ export const ParamTag: DocMetadataParser = firstLineRegex(
         let fullName = name2 ?? name!;
         const flags: string[] = [];
         if (fullName.startsWith("@")) {
-            flags.push("lazy");
-            fullName = fullName.slice(1);
-        }
-        if (fullName.startsWith("^")) {
             flags.push("macro");
             fullName = fullName.slice(1);
         }
-        if (fullName.startsWith("@") && !flags.includes("lazy")) {
-            flags.push("lazy");
+        if (fullName.startsWith("^")) {
+            flags.push("block");
+            fullName = fullName.slice(1);
+        }
+        if (fullName.startsWith("@") && !flags.includes("macro")) {
+            flags.push("macro");
             fullName = fullName.slice(1);
         }
         if (fullName.endsWith("...")) {

@@ -88,13 +88,13 @@ use it.
 
 ### `ParamKind`
 How a parameter's argument is supplied to it: a "normal" parameter binds the
-argument's value; a "lazy" parameter (a macro parameter) binds the argument's
+argument's value; a "macro" parameter (a macro parameter) binds the argument's
 raw form, unevaluated; a "block" parameter binds the argument's form wrapped
 as a block -- a callable that evaluates the form in the caller's scope when
 invoked. A lazy or block parameter cannot be given an already-computed
 value.
 ```ts
-"normal" | "lazy" | "block"
+"normal" | "macro" | "block"
 ```
 
 ### `SignatureParam`
@@ -173,6 +173,13 @@ CallableObject<P, R> | NativelyCallable<P, R>
 - `__mul__: Callable<Signature<["arg"], never, [], never>, any>`
 - `__div__: Callable<Signature<["arg"], never, [], never>, any>`
 - `__matmul__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+- `__pow__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+- `__mod__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+- `__and__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+- `__or__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+- `__xor__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+- `__shl__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+- `__shr__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
 
 ### `Negateable`
 **Properties:**
@@ -190,6 +197,10 @@ CallableObject<P, R> | NativelyCallable<P, R>
 **Properties:**
 - `__contains__: Callable<Signature<["arg"], never, [], never>, boolean | typeof NotImplemented>`
 
+### `Nameable`
+**Properties:**
+- `__set_name__: Callable<Signature<["arg"], never, [], never>, void>`
+
 ### `Stringable`
 A value that can turn itself into a string, e.g. for interpolation.
 **Properties:**
@@ -202,11 +213,29 @@ A value that can turn itself into a string, e.g. for interpolation.
 - `__rmul__: Callable<Signature<["arg"], never, [], never>, any>`
 - `__rdiv__: Callable<Signature<["arg"], never, [], never>, any>`
 - `__rmatmul__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+- `__rpow__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+- `__rmod__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+- `__rand__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+- `__ror__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+- `__rxor__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+- `__rshl__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+- `__rshr__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
 - `__add__: Callable<Signature<["arg"], never, [], never>, any>`
 - `__sub__: Callable<Signature<["arg"], never, [], never>, any>`
 - `__mul__: Callable<Signature<["arg"], never, [], never>, any>`
 - `__div__: Callable<Signature<["arg"], never, [], never>, any>`
 - `__matmul__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+- `__pow__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+- `__mod__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+- `__and__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+- `__or__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+- `__xor__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+- `__shl__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+- `__shr__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
+
+### `Invertable`
+**Properties:**
+- `__invert__: Callable<Signature<[], never, [], never>, any>`
 
 ### `Comparable`
 **Properties:**
@@ -257,6 +286,8 @@ Generator<PromiseLike<any>, T, any>
 argument is the node being evaluated.
 - `pure: boolean` (optional) — Flag to note to a parent node that the result of evaluating this node is
 safe to cache.
+- `literal: boolean` (optional) — Flag to note to `quote` that this form is a literal and is safe to ignore
+quoting.
 - `destructure: Callable<Signature<["node", "value", "create"], never, [], never>, any>` (optional) — Handler to handle when this node is the target of an assignment or a
 declaration and the value being distributed is composite: the form knows
 how the value's parts correspond to its subpatterns.

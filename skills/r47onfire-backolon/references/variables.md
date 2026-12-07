@@ -49,7 +49,7 @@ const FunctionOrMacroParsers: Record<string, DocMetadataParser>
 
 ### `english`
 ```ts
-const english: Record<BackolonErrorMessageKey, string>
+const english: Record<string, any>
 ```
 
 ## obj
@@ -190,8 +190,12 @@ const callImpl: FormImpl
 
 ### `collectionValue`
 A collection literal: an object if it has keyword items, an array otherwise.
-(A collection with keyword items is a map; positional items among them are
-not yet meaningful and are skipped.)
+The keyword items are `kw` pairs, `` `name: `` shorthands (the key is the
+name as written, the value is what it evaluates to) and `...:` splats (the
+value must be a mapping, whose entries are merged in). The positional items
+are plain expressions and `...` splats (the value must be iterable -- the
+same rule as a call's splat -- and its items are spread in place). Mixing the
+two kinds is an error.
 ```ts
 const collectionValue: FormImpl
 ```
@@ -233,6 +237,46 @@ const bitNotImpl: (ctx: Context, node: CSTNode<any>) => TaskGen<any>
 `+x`: the operand's `__abs__`.
 ```ts
 const posImpl: (ctx: Context, node: CSTNode<any>) => TaskGen<any>
+```
+
+### `quoteImpl`
+`` `form ``: quote. A name quotes to its own text; anything else quotes to a
+block holding the form, which evaluates it in the environment the quote was
+written in when called.
+```ts
+const quoteImpl: FormImpl
+```
+
+### `valueImpl`
+A synthetic `value` form: evaluates to the value an unquote embedded.
+```ts
+const valueImpl: FormImpl
+```
+
+### `unquoteImpl`
+An unquote that reaches evaluation was never inside a template.
+```ts
+const unquoteImpl: FormImpl
+```
+
+### `unquoteSplicingImpl`
+An unquote-splicing that reaches evaluation has nothing to splice into.
+```ts
+const unquoteSplicingImpl: FormImpl
+```
+
+### `quasiquoteImpl`
+`{...}`: a template. The unquotes that belong to this template (depth 1) are
+evaluated and embedded in the form; the result is a block holding the
+rewritten forms, in the environment the template was written in. Deeper
+unquotes belong to nested templates and are left for them.
+
+The rewrite goes through the CST rewriter in three passes: gather the depth-1
+unquotes and unquote-splicing, compute what each one is replaced with
+(evaluating it -- the rewriter itself is synchronous, so this cannot happen
+inside a visitor), then walk again to apply the replacements.
+```ts
+const quasiquoteImpl: FormImpl
 ```
 
 ### `notImpl`
@@ -308,13 +352,41 @@ const whileImpl: FormImpl
 ```
 
 ### `forImpl`
-`for pattern = iterable ... end`: the header is an assignment node whose
-target is the loop pattern and whose value form is the iterable, evaluated
-once. Each item is destructured into the pattern before the body runs. Lists
-yield their items, strings their characters, Sets their values, and Maps
-their `[key, value]` entries; the value is the last body value.
 ```ts
 const forImpl: FormImpl
+```
+
+### `normalPipeImpl`
+`value |&gt; form`: evaluate the form with `it` bound to the value. The form is
+usually an expression that mentions `it`, which is how the value flows into
+it.
+```ts
+const normalPipeImpl: FormImpl
+```
+
+### `filterPipeImpl`
+`values |?&gt; form`: keep the items the form, evaluated with `it` bound to each
+item in turn, is truthy for. The result is the same kind of collection as the
+input.
+```ts
+const filterPipeImpl: FormImpl
+```
+
+### `reducePipeImpl`
+`values |+&gt;[seed] form`: fold the items into one value. The seed form (an
+exprs, so an empty bracket starts from null) is the initial accumulator; the
+step form runs per item with `_` bound to the accumulator so far and `it` to
+the item, and its value is the next accumulator.
+```ts
+const reducePipeImpl: FormImpl
+```
+
+### `mapPipeImpl`
+`values |*&gt; form`: replace each item with the form's value, evaluated with
+`it` bound to the item. A Map keeps its keys and maps its entries' values; a
+string maps to a list of the results, since they need not be characters.
+```ts
+const mapPipeImpl: FormImpl
 ```
 
 ### `withImpl`
@@ -345,6 +417,14 @@ registered after the first run, so the body's own assignments during it don't
 retrigger it. The value is the first run's value.
 ```ts
 const alwaysImpl: FormImpl
+```
+
+### `fnImpl`
+`fn(params) ... end`: a Lambda over the body, closing over the current
+environment, with the declared signature (whose defaults evaluate in a scope
+over this environment, per the signature's closure env).
+```ts
+const fnImpl: FormImpl
 ```
 
 ### `trycatchImpl`

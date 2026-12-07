@@ -198,7 +198,7 @@ export function* doargs<P extends Signature>(
         form: CSTNode<any>,
         inEnv: Env,
     ): TaskGen<any> {
-        if (param.kind === "lazy") return form;
+        if (param.kind === "macro") return form;
         if (param.kind === "block") return new Block([form], inEnv);
         return yield* ctx.task.eval(form, ctx.setEnv(inEnv), []);
     }

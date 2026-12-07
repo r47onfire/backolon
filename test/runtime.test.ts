@@ -447,7 +447,7 @@ describe("macro results", () => {
         const x = new Builtin(
             ((_ctx: any, form: any) => new MacroWrapper(form)) as any,
             {
-                byName: { x: { kind: "lazy" } },
+                byName: { x: { kind: "macro" } },
                 head: ["x"],
                 tail: [],
             } as Signature<any, any>,
@@ -472,7 +472,7 @@ describe("macro results", () => {
                             parseSource("expand y").children![0]!,
                         )) as any,
                     {
-                        byName: { x: { kind: "lazy" } },
+                        byName: { x: { kind: "macro" } },
                         head: ["x"],
                         tail: [],
                     } as Signature<any, any>,

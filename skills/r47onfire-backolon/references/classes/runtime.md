@@ -2,6 +2,27 @@
 
 ## runtime
 
+### `Block`
+Wraps one or more unevaluated forms as a block: a callable that evaluates
+them in order, in the environment they were written in, and returns the last
+one's value.
+*extends `NativelyCallable<typeof BLOCK_SIG, any>`*
+```ts
+constructor(forms: CSTNode<any>[], env: Env): Block
+```
+**Properties:**
+- `forms: CSTNode<any>[]`
+- `env: Env`
+- `__str__: Builtin<Signature<[], never, [], never>, string>`
+- `name: string` (optional)
+- `[SIGNATURE]: Signature`
+**Methods:**
+- `run(ctx: Context, _: any, __namedParameters: [any[]]): TaskGen<any>`
+- `toString(): string` — Returns a string representation of an object.
+- `__invoke(args: any[]): any` — Called when the object is invoked as a function (i.e. `this(...)`)
+- `__construct(args: any[]): any` — Called when the object is invoked as a class constructor (i.e. `new
+this(...)`)
+
 ### `Context`
 The Task being run, the Env it runs in, the traceback
 accumulated so far, and the error handlers in force.
@@ -64,6 +85,28 @@ all.
 - `set(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any>, any, any>` — Finds the scope in which this value is defined, and sets it there. If
 there are watchers defined for the value, it runs those too.
 
+### `Lambda`
+A Backolon function implemented as a body form and the signature its `fn`
+declared, closed over the environment it was defined in.
+
+A Lambda is a NativelyCallable, so `typeof lambda === "function"`.
+*extends `NativelyCallable<Signature, any>`*
+```ts
+constructor(body: CSTNode<any>, closureEnv: Env, vm: BackolonVM, signature: Signature): Lambda
+```
+**Properties:**
+- `body: CSTNode<any>` — The form the lambda evaluates per invocation.
+- `closureEnv: Env` — The environment the lambda was defined in.
+- `vm: BackolonVM` — The VM the lambda was defined on; enables Javascript-&gt;Backolon
+calling.
+- `name: string` (optional)
+- `[SIGNATURE]: Signature`
+**Methods:**
+- `run(ctx: Context, _: any, realArgs: any[]): TaskGen<any>`
+- `__invoke(args: any[]): any` — Javascript calling into Backolon: run the invocation to completion.
+- `__construct(args: any[]): any` — Called when the object is invoked as a class constructor (i.e. `new
+this(...)`)
+
 ### `BackolonVM`
 The Backolon thread dispatcher: on top of the base VM it keeps the module
 cache, and the current grammar (if any).
@@ -86,12 +129,14 @@ the new thread; the thread's result is the module.
 If `source` is given, it is the module's source text, used instead of
 fetching the file at `url` -- for a REPL or a /command, where the code
 has no file behind it but still needs a URL to be a module at.
-- `call(form: CSTNode<any>, env: Env): any` — Evaluate a form to completion on an ad-hoc task and return its value,
+- `eval(form: CSTNode<any>, env: Env): any` — Evaluate a form to completion on an ad-hoc task and return its value,
 synchronously. The evaluation must not yield a promise: if it does, it
-has gone async, and this throws -- use callAsync for evaluations
+has gone async, and this throws -- use evalAsync for evaluations
 that may await host operations.
-- `callAsync(form: CSTNode<any>, env: Env): Promise<any>` — Evaluate a form to completion on an ad-hoc task, awaiting each promise it
+- `evalAsync(form: CSTNode<any>, env: Env): Promise<any>` — Evaluate a form to completion on an ad-hoc task, awaiting each promise it
 yields as it settles, and return a promise for its value.
+- `call(f: Callable<any, any>, thisArg: any, args: any[], env: Env): any` — Call a callable with already-computed arguments on an ad-hoc task and
+return its value, synchronously.
 - `runAll(): boolean` — Step the highest-priority tasks that are not waiting on a promise. Does
 not actually return any result for a task.
 - `waitForAll(): Promise<void>` — Calls `await new Promise(r =&gt; setImmediate(r))` at least twice, in order

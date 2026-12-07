@@ -276,7 +276,7 @@ export function* compare(
  * right-hand side {@link CSTNode})
  */
 export const SET_SIG: Signature<["value"], never, [], never> = {
-    byName: { value: { kind: "lazy" } },
+    byName: { value: { kind: "macro" } },
     head: ["value"],
     tail: [],
 };
@@ -408,8 +408,8 @@ const LAZY_ARGUMENTS_SIG: Signature<[], "arguments", [], "kwargs"> = {
     posRest: "arguments",
     kwRest: "kwargs",
     byName: {
-        arguments: { kind: "lazy" },
-        kwargs: { kind: "lazy" },
+        arguments: { kind: "macro" },
+        kwargs: { kind: "macro" },
     },
 };
 
