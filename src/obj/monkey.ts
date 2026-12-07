@@ -80,7 +80,19 @@ const numberBinaryOp = (
             return reflect ? op(numberOther, this) : op(this, numberOther);
         }
         if (typeof other === "number") {
-            return reflect ? op(other, this) : op(this, other);
+            const a = reflect ? other : Number(this);
+            const b = reflect ? Number(this) : other;
+            const result = op(a, b);
+            // An integer result too large for a double to represent
+            // exactly is recomputed with bigints, to not lose precision
+            if (
+                Number.isInteger(a) &&
+                Number.isInteger(b) &&
+                Number.isInteger(result) &&
+                !Number.isSafeInteger(result)
+            )
+                return op(BigInt(a), BigInt(b));
+            return result;
         }
         return NotImplemented;
     }, ONE_ARG_SIG);
@@ -414,7 +426,7 @@ objectMethod(
         const result: number | typeof NotImplemented = this.__len__
             ? yield* callValue(ctx, this.__len__, this, [], true)
             : NotImplemented;
-        if (result !== NotImplemented) return result > 0;
+        if (result !== NotImplemented) return (result as number) > 0;
         return Boolean(this);
     }, NO_ARGS_SIG),
 );

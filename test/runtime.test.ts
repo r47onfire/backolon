@@ -974,7 +974,7 @@ describe.skipIf(Boolean(process.env.NO_RECURSION_STRESS))(
             expectEval(
                 vm,
                 `${MEMOIZE}; let q = memoize fn(a) a < 3 ? 1 : q(a - q(a - 1)) + q(a - q(a - 2)) end; q ${x}`,
-                q(x),
+                Number(q(x)),
                 [],
             );
         });
