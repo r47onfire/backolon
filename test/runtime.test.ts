@@ -1119,6 +1119,38 @@ describe("references", () => {
     });
 });
 
+describe("cascades", () => {
+    testTest(
+        test,
+        "always returns the left side unconditionally",
+        (vm) => {
+            expectEval(vm, "let o = [x: 1]; o..x = 5; o.x", 5, []);
+            expectEval(
+                vm,
+                "let o = [n: 0, inc: fn() @n = @n + 1 end]; o..inc()..inc(); o.n",
+                2,
+                [],
+            );
+            // a bare member section's value is discarded, not returned
+            expectEval(vm, "let o = [x: 1]; o..x", { x: 1 }, []);
+        },
+    );
+    testTest(test, "chained, computed and indexed sections", (vm) => {
+        expectEval(vm, "let o = [a: [b: 1]]; o..a.b = 7; o.a.b", 7, []);
+        expectEval(vm, "let o = [x: 1]; o..('x') = 9; o.x", 9, []);
+        expectEval(vm, "let a = [10, 20]; a..(0) = 99; a.(0)", 99, []);
+        expectEval(vm, "let o = [x: 1]; o..x += 10; o.x", 11, []);
+    });
+    testTest(test, "null cascade", (vm) => {
+        expect(vm.evalStr("a?..x = 1", { a: null })).toBeNull();
+        expect(vm.evalStr("a?..x = 1", { a: undefined })).toBeUndefined();
+        const obj: Record<string, any> = { x: 0 };
+        const result = vm.evalStr("a?..x = 1 ..y = 2", { a: obj });
+        expect(result).toBe(obj);
+        expect(obj).toEqual({ x: 1, y: 2 });
+    });
+});
+
 describe("null chaining", () => {
     testTest(test, "short-circuits on null and undefined", (vm) => {
         expect(vm.evalStr("a?.b", { a: null })).toBeNull();

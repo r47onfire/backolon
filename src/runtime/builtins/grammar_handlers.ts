@@ -16,6 +16,7 @@ import {
     Signature,
     type SignatureParam,
 } from "../../obj/builtin_function";
+import { NotImplemented } from "../../obj/not_implemented";
 import {
     bool,
     compare,
@@ -26,7 +27,6 @@ import {
     runBinaryMethod,
     type ComparisonOp,
 } from "../../obj/protocol";
-import { NotImplemented } from "../../obj/not_implemented";
 import { IndexRef, NameRef, Ref } from "../../obj/ref";
 import { RefWrapper, TailCall } from "../../obj/wrapper";
 import { objectEntries, type Identifier } from "../../utils";
@@ -304,6 +304,72 @@ export const indexingValue: FormImpl = function* (ctx, node) {
                 : new RefWrapper(ref);
     }
     return current;
+};
+
+/**
+ * Root a cascade section at the receiver: the section is an ordinary form whose
+ * head fragment -- the leftmost operand, reached by descending first children
+ * -- is a member with no base of its own. Rebuild the form along that spine
+ * with the fragment replaced by a synthetic form standing for a reference to
+ * the receiver's member, so every position the fragment can occupy (call
+ * callee, assignment target, indexing base, plain value) sees the reference
+ * exactly as if the member had been written out in full. A parenthesized
+ * fragment is a computed key, evaluated here and used as the reference's key.
+ */
+function* rootSection(
+    ctx: Context,
+    receiver: any,
+    form: CSTNode<any>,
+): TaskGen<CSTNode<any>> {
+    if (form.type === "name")
+        return makeValueForm(
+            form.span,
+            new RefWrapper(new IndexRef(receiver, leafText(form))),
+        );
+    if (form.type === "par_exp") {
+        const key = yield* ctx.task.eval(form.children![0]!, ctx, []);
+        return makeValueForm(
+            form.span,
+            new RefWrapper(new IndexRef(receiver, key)),
+        );
+    }
+    const children = form.children!;
+    if (!children.length) return form;
+    return new CSTNode(
+        form.span,
+        form.type,
+        [yield* rootSection(ctx, receiver, children[0]!), ...children.slice(1)],
+        form.ignored,
+        form.tag,
+        form.text,
+        form.errorExpected,
+    );
+}
+
+/**
+ * A cascade (`recv..section..section`): the receiver is evaluated once, each
+ * section is evaluated against it for its effects, and the cascade's value is
+ * the receiver itself. A `?..` link whose receiver is None skips its section
+ * and every later one -- the receiver never changes, so the cascade is done.
+ */
+export const cascadeImpl: FormImpl = function* (ctx, node) {
+    const children = node.children!;
+    const receiver = yield* ctx.task.eval(children[0]!, ctx, []);
+    for (let i = 1; i + 1 < children.length; i += 2) {
+        if (
+            children[i]!.type === "up_dot_null" &&
+            (receiver === null ||
+                receiver === undefined ||
+                receiver instanceof None)
+        )
+            return receiver;
+        yield* ctx.task.eval(
+            yield* rootSection(ctx, receiver, children[i + 1]!),
+            ctx,
+            [],
+        );
+    }
+    return receiver;
 };
 
 /**
