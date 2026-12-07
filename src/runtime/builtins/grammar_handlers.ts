@@ -27,7 +27,7 @@ import {
     runBinaryMethod,
     type ComparisonOp,
 } from "../../obj/protocol";
-import { IndexRef, NameRef, Ref } from "../../obj/ref";
+import { AttrRef, ItemRef, NameRef, Ref } from "../../obj/ref";
 import { RefWrapper, TailCall } from "../../obj/wrapper";
 import { objectEntries, type Identifier } from "../../utils";
 import { Block, BLOCK_SIG, formValue, makeValueForm } from "../block";
@@ -274,9 +274,10 @@ export const nameDestructure: DestructureImpl = function* (
 
 /**
  * An indexing evaluates to a reference to the member: the base is evaluated,
- * then each (operator, member) link builds an IndexRef over the previous link's
- * value. Only the last link stays a reference; the evaluation of the whole form
- * reads it, as with a name.
+ * then each (operator, member) link builds a member reference over the
+ * previous link's value -- an {@link AttrRef} for a written name, an
+ * {@link ItemRef} for a computed or numeric key. Only the last link stays a
+ * reference; the evaluation of the whole form reads it, as with a name.
  */
 export const indexingValue: FormImpl = function* (ctx, node) {
     const children = node.children!;
@@ -297,7 +298,10 @@ export const indexingValue: FormImpl = function* (ctx, node) {
             member.type === "name"
                 ? leafText(member)
                 : yield* ctx.task.eval(member, ctx, []);
-        const ref = new IndexRef(current, key);
+        const ref =
+            member.type === "name"
+                ? new AttrRef(current, key)
+                : new ItemRef(current, key);
         current =
             i + 2 < children.length
                 ? yield* callValue(ctx, ref.__get__, ref, [])
@@ -324,13 +328,13 @@ function* rootSection(
     if (form.type === "name")
         return makeValueForm(
             form.span,
-            new RefWrapper(new IndexRef(receiver, leafText(form))),
+            new RefWrapper(new AttrRef(receiver, leafText(form))),
         );
     if (form.type === "par_exp") {
         const key = yield* ctx.task.eval(form.children![0]!, ctx, []);
         return makeValueForm(
             form.span,
-            new RefWrapper(new IndexRef(receiver, key)),
+            new RefWrapper(new ItemRef(receiver, key)),
         );
     }
     const children = form.children!;
@@ -520,10 +524,11 @@ export const collectionDestructure: DestructureImpl = function* (
         for (const item of children) {
             if (item.type !== "kw") continue;
             const { 0: keyNode, 1: subpattern } = item.children!;
+            const ref = new AttrRef(value, leafText(keyNode!));
             yield* destructure(
                 ctx,
                 subpattern!,
-                value[leafText(keyNode!)],
+                yield* callValue(ctx, ref.__get__, ref, []),
                 create,
             );
         }
@@ -755,15 +760,20 @@ export const specialImpl: FormImpl = function* (ctx, node) {
         );
     const operand = node.children![0]!;
     let key: any;
-    if (operand.type === "name") key = leafText(operand);
-    else if (operand.type === "option") {
+    let isAttr = false;
+    if (operand.type === "name") {
+        key = leafText(operand);
+        isAttr = true;
+    } else if (operand.type === "option") {
         const member = operand.children![0]!;
-        key =
-            member.type === "name"
-                ? leafText(member)
-                : yield* ctx.task.eval(member, ctx, []);
+        if (member.type === "name") {
+            key = leafText(member);
+            isAttr = true;
+        } else key = yield* ctx.task.eval(member, ctx, []);
     } else key = yield* ctx.task.eval(operand, ctx, []);
-    return new RefWrapper(new IndexRef(thisValue, key));
+    return new RefWrapper(
+        isAttr ? new AttrRef(thisValue, key) : new ItemRef(thisValue, key),
+    );
 };
 
 /** An unquote that reaches evaluation was never inside a template. */

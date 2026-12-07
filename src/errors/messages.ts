@@ -38,6 +38,7 @@ export type BackolonErrorArgs = {
     "backolon.eval.not_a_cst_node": [obj: any];
     "backolon.eval.async": [];
     "backolon.eval.no_this": [];
+    "backolon.eval.no_attribute": [obj: any, name: string];
     "backolon.eval.no_length": [obj: any];
     "backolon.eval.bad_length": [obj: any, bad: any];
     "backolon.eval.not_a_boolean": [obj: any, bad: any];
@@ -114,6 +115,7 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
     "backolon.eval.async":
         "attempted an asynchronous operation in a synchronous context",
     "backolon.eval.no_this": "no this in scope for @",
+    "backolon.eval.no_attribute": "{0|type} object has no attribute {1}",
     "backolon.eval.bad_length":
         "{1|type} returned by {0|type}.__len__ can't be interpreted as a length",
     "backolon.eval.no_length": "{0|type} object has no length",

@@ -1,5 +1,5 @@
 import type { CSTNode } from "@r47onfire/nebula";
-import { BNameError } from "../errors";
+import { BNameError, BTypeError } from "../errors";
 import { callValue } from "../runtime/call";
 import type { Context } from "../runtime/context";
 import type { Env } from "../runtime/env";
@@ -11,6 +11,7 @@ import {
     NO_ARGS_SIG,
     Signature,
 } from "./builtin_function";
+import { NotImplemented } from "./not_implemented";
 
 /**
  * The signature of a reference's `__set__` (one lazy parameter which gets the
@@ -116,25 +117,59 @@ export class NameRef extends Ref {
     }
 }
 /**
- * A reference to `container[key]`: the container and key are evaluated once,
- * when the ref is built.
+ * A reference to a member of a container. Reads and writes dispatch through the
+ * container's member-access dunders -- which ones depends on how the member
+ * was addressed (see {@link AttrRef} and {@link ItemRef}).
  */
-
-export class IndexRef extends Ref {
-    hasThis = true;
+export abstract class MemberRef extends Ref {
     constructor(
         readonly container: any,
         readonly key: any,
     ) {
         super();
     }
-    *getValue(): TaskGen<any> {
-        return this.container[this.key];
+    /** The dunder a read of this reference dispatches through. */
+    abstract readonly getDunder: string;
+    /** The dunder a write of this reference dispatches through. */
+    abstract readonly setDunder: string;
+    *getValue(ctx: Context): TaskGen<any> {
+        return yield* callValue(
+            ctx,
+            this.container[this.getDunder],
+            this.container,
+            [this.key],
+            true,
+        );
     }
-    *setValue(_ctx: Context, value: any): TaskGen<void> {
-        this.container[this.key] = value;
+    *setValue(ctx: Context, value: any): TaskGen<void> {
+        return yield* callValue(
+            ctx,
+            this.container[this.setDunder],
+            this.container,
+            [this.key, value],
+            true,
+        );
     }
+}
+
+/**
+ * A reference to `container.name`. Binds `this` as well.
+ */
+export class AttrRef extends MemberRef {
+    hasThis = true;
+    getDunder = "__getattribute__";
+    setDunder = "__setattr__";
     get this_() {
         return this.container;
     }
+}
+
+/**
+ * A reference to `container.(key)`. Does not bind `this`.
+ */
+export class ItemRef extends MemberRef {
+    hasThis = false;
+    this_ = undefined;
+    getDunder = "__getitem__";
+    setDunder = "__setitem__";
 }

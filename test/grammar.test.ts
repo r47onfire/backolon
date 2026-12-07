@@ -43,15 +43,15 @@ const TESTS: Record<string, [string, ASTNode | "BAD"][]> = {
 
     numbers: (
         [
-            ["123", "dec", "123"],
-            ["3.14", "dec", "3.14"],
-            [".5", "dec", ".5"],
-            ["0x1F", "hex", "1F"],
-            ["0xc0ffee", "hex", "c0ffee"],
+            ["123", "int", "dec", "123"],
+            ["3.14", "float", "exp", "3.14"],
+            [".5", "float", "exp", ".5"],
+            ["0x1F", "int", "hex", "1F"],
+            ["0xc0ffee", "int", "hex", "c0ffee"],
             // cSpell: ignore ffee
-            ["1.e+4", "dec", "1.e+4"],
+            ["1.e+4", "float", "exp", "1.e+4"],
         ] as const
-    ).map(([s, t, r]) => [s, ["exprs", ["number", [t, r]]]]),
+    ).map(([s, c, t, r]) => [s, ["exprs", [c, [t, r]]]]),
 
     names: ["foo", "_", "foo123", "_bar", "fn", "𓆏"].map((s) => [s, ["exprs", ["name", s]]]),
 
@@ -59,67 +59,66 @@ const TESTS: Record<string, [string, ASTNode | "BAD"][]> = {
         [`"hello"`, ["exprs", ["i_string", ["i_body", "hello"]]]],
         [`'hello'`, ["exprs", ["r_string", ["r_body", "hello"]]]],
         [`"fizzbuzz: \\(n) mississippi"`, ["exprs", ["i_string", ["i_body", "fizzbuzz: "], ["i_interpolation", ["exprs", ["name", "n"]]], ["i_body", " mississippi"]]]],
-        [`"fizzbuzz: \\(\n    print 1\n    1 + 2\n) mississippi"`, ["exprs", ["i_string", ["i_body", "fizzbuzz: "], ["i_interpolation", ["exprs", ["call", ["name", "print"], ["args", ["number", ["dec", "1"]]]], ["add", ["number", ["dec", "1"]], ["number", ["dec", "2"]]]]], ["i_body", " mississippi"]]]],
+        [`"fizzbuzz: \\(\n    print 1\n    1 + 2\n) mississippi"`, ["exprs", ["i_string", ["i_body", "fizzbuzz: "], ["i_interpolation", ["exprs", ["call", ["name", "print"], ["args", ["int", ["dec", "1"]]]], ["add", ["int", ["dec", "1"]], ["int", ["dec", "2"]]]]], ["i_body", " mississippi"]]]],
         [`"a\\"b"`, ["exprs", ["i_string", ["i_body", "a"], ["i_known_escape", '"'], ["i_body", "b"]]]],
         [`'it\\'s'`, ["exprs", ["r_string", ["r_body", "it"], ["r_escape", "\\'"], ["r_body", "s"]]]],
     ],
 
     "comments + separators": [
-        [`## hello\nprint 1`, ["exprs", ["call", ["name", "print"], ["args", ["number", ["dec", "1"]]]]]],
-        [`print 1; print 2`, ["exprs", ["call", ["name", "print"], ["args", ["number", ["dec", "1"]]]], ["call", ["name", "print"], ["args", ["number", ["dec", "2"]]]]]],
-        [`print 1\nprint 2`, ["exprs", ["call", ["name", "print"], ["args", ["number", ["dec", "1"]]]], ["call", ["name", "print"], ["args", ["number", ["dec", "2"]]]]]],
-        [`print 1;;;;;;;;;print 2`, ["exprs", ["call", ["name", "print"], ["args", ["number", ["dec", "1"]]]], ["call", ["name", "print"], ["args", ["number", ["dec", "2"]]]]]],
-        [`;print 1;`, ["exprs", ["call", ["name", "print"], ["args", ["number", ["dec", "1"]]]]]],
-        [`print 1 ## trailing\nprint 2`, ["exprs", ["call", ["name", "print"], ["args", ["number", ["dec", "1"]]]], ["call", ["name", "print"], ["args", ["number", ["dec", "2"]]]]]],
+        [`## hello\nprint 1`, ["exprs", ["call", ["name", "print"], ["args", ["int", ["dec", "1"]]]]]],
+        [`print 1; print 2`, ["exprs", ["call", ["name", "print"], ["args", ["int", ["dec", "1"]]]], ["call", ["name", "print"], ["args", ["int", ["dec", "2"]]]]]],
+        [`print 1\nprint 2`, ["exprs", ["call", ["name", "print"], ["args", ["int", ["dec", "1"]]]], ["call", ["name", "print"], ["args", ["int", ["dec", "2"]]]]]],
+        [`print 1;;;;;;;;;print 2`, ["exprs", ["call", ["name", "print"], ["args", ["int", ["dec", "1"]]]], ["call", ["name", "print"], ["args", ["int", ["dec", "2"]]]]]],
+        [`;print 1;`, ["exprs", ["call", ["name", "print"], ["args", ["int", ["dec", "1"]]]]]],
+        [`print 1 ## trailing\nprint 2`, ["exprs", ["call", ["name", "print"], ["args", ["int", ["dec", "1"]]]], ["call", ["name", "print"], ["args", ["int", ["dec", "2"]]]]]],
         [`##[[\nprint 1\n##]]`, ["exprs"]],
-        [`###[[\nprint 1\n##]]`, ["exprs", ["call", ["name", "print"], ["args", ["number", ["dec", "1"]]]]]],
-        [`##[[\nprint 1\n##]]\nprint 1\n##[[\nprint 1\n##]]`, ["exprs", ["call", ["name", "print"], ["args", ["number", ["dec", "1"]]]]]],
+        [`###[[\nprint 1\n##]]`, ["exprs", ["call", ["name", "print"], ["args", ["int", ["dec", "1"]]]]]],
+        [`##[[\nprint 1\n##]]\nprint 1\n##[[\nprint 1\n##]]`, ["exprs", ["call", ["name", "print"], ["args", ["int", ["dec", "1"]]]]]],
     ],
 
     "precedence/associativity": [
         // 1 + 2 * 3 : the sum's right operand is a term (2 * 3)
-        [`1 + 2 * 3`, ["exprs", ["add", ["number", ["dec", "1"]], ["mul", ["number", ["dec", "2"]], ["number", ["dec", "3"]]]]]],
+        [`1 + 2 * 3`, ["exprs", ["add", ["int", ["dec", "1"]], ["mul", ["int", ["dec", "2"]], ["int", ["dec", "3"]]]]]],
         // (1 + 2) * 3 : the term's left operand is a par_exp
-        [`(1 + 2) * 3`, ["exprs", ["mul", ["par_exp", ["exprs", ["add", ["number", ["dec", "1"]], ["number", ["dec", "2"]]]]], ["number", ["dec", "3"]]]]],
+        [`(1 + 2) * 3`, ["exprs", ["mul", ["par_exp", ["exprs", ["add", ["int", ["dec", "1"]], ["int", ["dec", "2"]]]]], ["int", ["dec", "3"]]]]],
         // left assoc: 1 + 2 + 3 nests the sum on the left
-        [`1 + 2 + 3`, ["exprs", ["add", ["add", ["number", ["dec", "1"]], ["number", ["dec", "2"]]], ["number", ["dec", "3"]]]]],
+        [`1 + 2 + 3`, ["exprs", ["add", ["add", ["int", ["dec", "1"]], ["int", ["dec", "2"]]], ["int", ["dec", "3"]]]]],
         // right assoc pow: 2 ** 3 ** 2 nests factor on the right
-        [`2 ** 3 ** 2`, ["exprs", ["pow", ["number", ["dec", "2"]], ["pow", ["number", ["dec", "3"]], ["number", ["dec", "2"]]]]]],
+        [`2 ** 3 ** 2`, ["exprs", ["pow", ["int", ["dec", "2"]], ["pow", ["int", ["dec", "3"]], ["int", ["dec", "2"]]]]]],
         // -2 ** 2 is -(2 ** 2): prefix outside the factor
-        [`-2 ** 2`, ["exprs", ["negate", ["pow", ["number", ["dec", "2"]], ["number", ["dec", "2"]]]]]],
+        [`-2 ** 2`, ["exprs", ["negate", ["pow", ["int", ["dec", "2"]], ["int", ["dec", "2"]]]]]],
         // a * -b : term takes a prefix operand
         [`a * -b`, ["exprs", ["mul", ["name", "a"], ["negate", ["name", "b"]]]]],
         // -0.8-8 : (-0.8) - 8
-        [`-0.8-8`, ["exprs", ["sub", ["negate", ["number", ["dec", "0.8"]]], ["number", ["dec", "8"]]]]],
+        [`-0.8-8`, ["exprs", ["sub", ["negate", ["float", ["exp", "0.8"]]], ["int", ["dec", "8"]]]]],
         // Right associative: a = (b <- 1)
-        [`a = b <- 1`, ["exprs", ["normal_assign", ["name", "a"], ["old_assign", ["name", "b"], ["number", ["dec", "1"]]]]]],
+        [`a = b <- 1`, ["exprs", ["normal_assign", ["name", "a"], ["old_assign", ["name", "b"], ["int", ["dec", "1"]]]]]],
         [`x -> y -> z`, ["exprs", ["arrow", ["arrow", ["name", "x"], ["name", "y"]], ["name", "z"]]]],
         // Augmented assignment
         [`a += b /= c`, ["exprs", ["add_assign", ["name", "a"], ["div_assign", ["name", "b"], ["name", "c"]]]]],
         // Implicit calling
-        // [`a + b 1 + c`, ["exprs", ["add", ["name", "a"], ["call", ["name", "b"], ["args", ["add", ["number", ["dec", "1"]], ["name", "c"]]]]]]],],calls: [[`print(1, 2)`,["exprs",["call",["name", "print"],["args",["number", ["dec", "1"]],["number", ["dec", "2"]],],],],],[`print (1, 2)`,["exprs",["call",["name", "print"],["args",["number", ["dec", "1"]],["number", ["dec", "2"]],],],],],[`print 1, 2`,["exprs",["call",["name", "print"],["args",["number", ["dec", "1"]],["number", ["dec", "2"]],],],],],// juxtaposition is right-nested: 'print print 1, 2' parses as 'print(print(1, 2))'
-        [`print print 1, 2`, ["exprs", ["call", ["name", "print"], ["args", ["call", ["name", "print"], ["args", ["number", ["dec", "1"]], ["number", ["dec", "2"]]]]]]]],
+        // [`a + b 1 + c`, ["exprs", ["add", ["name", "a"], ["call", ["name", "b"], ["args", ["add", ["int", ["dec", "1"]], ["name", "c"]]]]]]],],calls: [[`print(1, 2)`,["exprs",["call",["name", "print"],["args",["int", ["dec", "1"]],["int", ["dec", "2"]],],],],],[`print (1, 2)`,["exprs",["call",["name", "print"],["args",["int", ["dec", "1"]],["int", ["dec", "2"]],],],],],[`print 1, 2`,["exprs",["call",["name", "print"],["args",["int", ["dec", "1"]],["int", ["dec", "2"]],],],],],// juxtaposition is right-nested: 'print print 1, 2' parses as 'print(print(1, 2))'
+        [`print print 1, 2`, ["exprs", ["call", ["name", "print"], ["args", ["call", ["name", "print"], ["args", ["int", ["dec", "1"]], ["int", ["dec", "2"]]]]]]]],
         // a cascade in an implicit argument binds to the argument (as in
         // f(a..b)), not to the whole call; a pipe stays outside it
         [`f a..b`, ["exprs", ["call", ["name", "f"], ["args", ["cascade", ["name", "a"], ["up_dot"], ["name", "b"]]]]]],
         // zero args
         [`print()`, ["exprs", ["call", ["name", "print"], ["args"]]]],
         // (1,,2) has an empty middle arg (null)
-        [`print(1,,2)`, ["exprs", ["call", ["name", "print"], ["args", ["number", ["dec", "1"]], ["empty_arg", undefined], ["number", ["dec", "2"]]]]]],
-        [`print 1,,2`, ["exprs", ["call", ["name", "print"], ["args", ["number", ["dec", "1"]], ["empty_arg", undefined], ["number", ["dec", "2"]]]]]],
+        [`print(1,,2)`, ["exprs", ["call", ["name", "print"], ["args", ["int", ["dec", "1"]], ["empty_arg", undefined], ["int", ["dec", "2"]]]]]],
+        [`print 1,,2`, ["exprs", ["call", ["name", "print"], ["args", ["int", ["dec", "1"]], ["empty_arg", undefined], ["int", ["dec", "2"]]]]]],
         // chained calls: f(x)(y)
-        [`print(1)(2)`, ["exprs", ["call", ["call", ["name", "print"], ["args", ["number", ["dec", "1"]]]], ["args", ["number", ["dec", "2"]]]]]],
+        [`print(1)(2)`, ["exprs", ["call", ["call", ["name", "print"], ["args", ["int", ["dec", "1"]]]], ["args", ["int", ["dec", "2"]]]]]],
         // bare name is NOT a call
         [`print`, ["exprs", ["name", "print"]]],
         // arguments are list items too: kw pairs and splats may
         // appear directly in a call, explicit or implicit
-        [`f(a: 1, b: 2)`, ["exprs", ["call", ["name", "f"], ["args", ["kw", ["name", "a"], ["number", ["dec", "1"]]], ["kw", ["name", "b"], ["number", ["dec", "2"]]]]]]],
-        [`f a: 1`, ["exprs", ["call", ["name", "f"], ["args", ["kw", ["name", "a"], ["number", ["dec", "1"]]]]]]],
+        [`f(a: 1, b: 2)`, ["exprs", ["call", ["name", "f"], ["args", ["kw", ["name", "a"], ["int", ["dec", "1"]]], ["kw", ["name", "b"], ["int", ["dec", "2"]]]]]]],
+        [`f a: 1`, ["exprs", ["call", ["name", "f"], ["args", ["kw", ["name", "a"], ["int", ["dec", "1"]]]]]]],
         [`f(...args)`, ["exprs", ["call", ["name", "f"], ["args", ["splat", ["name", "args"]]]]]],
         [`f ...args`, ["exprs", ["call", ["name", "f"], ["args", ["splat", ["name", "args"]]]]]],
-        // a lone kw pair is not in an item position: it reads as an
-        // implicit call with a sym argument
-        [`a: 1`, ["exprs", ["call", ["name", "a"], ["args", ["sym", ["number", ["dec", "1"]]]]]]],
+        // a lone kw pair is not in an item position: it reads as an implicit call with a sym argument
+        [`a: 1`, ["exprs", ["call", ["name", "a"], ["args", ["sym", ["int", ["dec", "1"]]]]]]],
         // i'm not sure what this actually is supposed to do
         ["print(1, 2), 3", "BAD"],
     ],
@@ -146,7 +145,7 @@ const TESTS: Record<string, [string, ASTNode | "BAD"][]> = {
         [`a.b.c = d.e.f`, ["exprs", ["normal_assign", ["indexing", ["name", "a"], ["dot"], ["name", "b"], ["dot"], ["name", "c"]], ["indexing", ["name", "d"], ["dot"], ["name", "e"], ["dot"], ["name", "f"]]]]],
         [`a?.b.c = d.e?.f`, ["exprs", ["normal_assign", ["indexing", ["name", "a"], ["null_dot"], ["name", "b"], ["dot"], ["name", "c"]], ["indexing", ["name", "d"], ["dot"], ["name", "e"], ["null_dot"], ["name", "f"]]]]],
         // after a dot, only a member: a name, a number, or a par_exp
-        [`a.5`, ["exprs", ["indexing", ["name", "a"], ["dot"], ["number", ["dec", "5"]]]]],
+        [`a.5`, ["exprs", ["indexing", ["name", "a"], ["dot"], ["int", ["dec", "5"]]]]],
         [`a.(k)`, ["exprs", ["indexing", ["name", "a"], ["dot"], ["par_exp", ["exprs", ["name", "k"]]]]]],
         // indexing binds TIGHTER than referencing!
         [`&x.y`, ["exprs", ["ref", ["indexing", ["name", "x"], ["dot"], ["name", "y"]]]]],
@@ -165,22 +164,22 @@ const TESTS: Record<string, [string, ASTNode | "BAD"][]> = {
         // the receiver is everything before the first .., calls included
         [`a.b()..c()`, ["exprs", ["cascade", ["call", ["indexing", ["name", "a"], ["dot"], ["name", "b"]], ["args"]], ["up_dot"], ["call", ["name", "c"], ["args"]]]]],
         // a section head may be computed: dynamic dispatch on a ternary-chosen name
-        [`x..(foo ? 'a' : 'b')(45)`, ["exprs", ["cascade", ["name", "x"], ["up_dot"], ["call", ["par_exp", ["exprs", ["ternary", ["name", "foo"], ["r_string", ["r_body", "a"]], ["r_string", ["r_body", "b"]]]]], ["args", ["number", ["dec", "45"]]]]]]],
+        [`x..(foo ? 'a' : 'b')(45)`, ["exprs", ["cascade", ["name", "x"], ["up_dot"], ["call", ["par_exp", ["exprs", ["ternary", ["name", "foo"], ["r_string", ["r_body", "a"]], ["r_string", ["r_body", "b"]]]]], ["args", ["int", ["dec", "45"]]]]]]],
         // cascades are values: assignment rhs, not assignment targets
         [`x = a..b`, ["exprs", ["normal_assign", ["name", "x"], ["cascade", ["name", "a"], ["up_dot"], ["name", "b"]]]]],
         // a cascade's value is always its left side, so the receiver being guarded never changes after the first link, which makes ?.. after the first link pointless, but we still support it anyway because that makes things easier to parse
         [`a?..b..c`, ["exprs", ["cascade", ["name", "a"], ["up_dot_null"], ["name", "b"], ["up_dot"], ["name", "c"]]]],
         [`a..b?..c`, ["exprs", ["cascade", ["name", "a"], ["up_dot"], ["name", "b"], ["up_dot_null"], ["name", "c"]]]],
         // a section may be a numeric index, like a member after a dot
-        [`a..5`, ["exprs", ["cascade", ["name", "a"], ["up_dot"], ["number", ["dec", "5"]]]]],
+        [`a..5`, ["exprs", ["cascade", ["name", "a"], ["up_dot"], ["int", ["dec", "5"]]]]],
         // an assignment section's value may not itself be a cascade:
         // the ..d is a second section, not part of the assigned value
         [`a..b = c..d`, ["exprs", ["cascade", ["name", "a"], ["up_dot"], ["normal_assign", ["name", "b"], ["name", "c"]], ["up_dot"], ["name", "d"]]]],
         // a multi-line cascade on an implicit call result, with an
         // assignment section per line
-        [`return makeFoo()\n  ..bar = 1\n  ..baz = 2`, ["exprs", ["call", ["name", "return"], ["args", ["cascade", ["call", ["name", "makeFoo"], ["args"]], ["up_dot"], ["normal_assign", ["name", "bar"], ["number", ["dec", "1"]]], ["up_dot"], ["normal_assign", ["name", "baz"], ["number", ["dec", "2"]]]]]]]],
+        [`return makeFoo()\n  ..bar = 1\n  ..baz = 2`, ["exprs", ["call", ["name", "return"], ["args", ["cascade", ["call", ["name", "makeFoo"], ["args"]], ["up_dot"], ["normal_assign", ["name", "bar"], ["int", ["dec", "1"]]], ["up_dot"], ["normal_assign", ["name", "baz"], ["int", ["dec", "2"]]]]]]]],
         // parenthesis always reset ambients
-        [`return foo()..(x()..y = 2) = 1`, ["exprs", ["call", ["name", "return"], ["args", ["cascade", ["call", ["name", "foo"], ["args"]], ["up_dot"], ["normal_assign", ["par_exp", ["exprs", ["cascade", ["call", ["name", "x"], ["args"]], ["up_dot"], ["normal_assign", ["name", "y"], ["number", ["dec", "2"]]]]]], ["number", ["dec", "1"]]]]]]]],
+        [`return foo()..(x()..y = 2) = 1`, ["exprs", ["call", ["name", "return"], ["args", ["cascade", ["call", ["name", "foo"], ["args"]], ["up_dot"], ["normal_assign", ["par_exp", ["exprs", ["cascade", ["call", ["name", "x"], ["args"]], ["up_dot"], ["normal_assign", ["name", "y"], ["int", ["dec", "2"]]]]]], ["int", ["dec", "1"]]]]]]]],
         // a cascade operator with no section after it: the parse
         // stops at the receiver and drops the operator
         [`a..`, "BAD"],
@@ -194,7 +193,7 @@ const TESTS: Record<string, [string, ASTNode | "BAD"][]> = {
         [`x is callable`, ["exprs", ["normal_predicate", ["name", "x"], ["name", "callable"]]]],
         [`x is a.b`, ["exprs", ["normal_predicate", ["name", "x"], ["indexing", ["name", "a"], ["dot"], ["name", "b"]]]]],
         // the left side absorbs everything down to a sum
-        [`n + 1 is even`, ["exprs", ["normal_predicate", ["add", ["name", "n"], ["number", ["dec", "1"]]], ["name", "even"]]]],
+        [`n + 1 is even`, ["exprs", ["normal_predicate", ["add", ["name", "n"], ["int", ["dec", "1"]]], ["name", "even"]]]],
         // but a comparison stays outside it
         [`x is callable == true`, ["exprs", ["comparison", ["normal_predicate", ["name", "x"], ["name", "callable"]], ["equal"], ["boolean", ["boolean_true"]]]]],
         // left associative: x is f is g is g(f(x))
@@ -211,7 +210,7 @@ const TESTS: Record<string, [string, ASTNode | "BAD"][]> = {
 
     ternary: [
         [`a ? b : c`, ["exprs", ["ternary", ["name", "a"], ["name", "b"], ["name", "c"]]]],
-        [`n % 15 == 0 ? "fizzbuzz" : n % 5 == 0 ? "buzz" : "\\(n)"`, ["exprs", ["ternary", ["comparison", ["mod", ["name", "n"], ["number", ["dec", "15"]]], ["equal"], ["number", ["dec", "0"]]], ["i_string", ["i_body", "fizzbuzz"]], ["ternary", ["comparison", ["mod", ["name", "n"], ["number", ["dec", "5"]]], ["equal"], ["number", ["dec", "0"]]], ["i_string", ["i_body", "buzz"]], ["i_string", ["i_interpolation", ["exprs", ["name", "n"]]]]]]]],
+        [`n % 15 == 0 ? "fizzbuzz" : n % 5 == 0 ? "buzz" : "\\(n)"`, ["exprs", ["ternary", ["comparison", ["mod", ["name", "n"], ["int", ["dec", "15"]]], ["equal"], ["int", ["dec", "0"]]], ["i_string", ["i_body", "fizzbuzz"]], ["ternary", ["comparison", ["mod", ["name", "n"], ["int", ["dec", "5"]]], ["equal"], ["int", ["dec", "0"]]], ["i_string", ["i_body", "buzz"]], ["i_string", ["i_interpolation", ["exprs", ["name", "n"]]]]]]]],
     ],
 
     let: [
@@ -263,14 +262,14 @@ const TESTS: Record<string, [string, ASTNode | "BAD"][]> = {
     ],
 
     for: [
-        [`for i = range 1, 100 do print fizzbuzz i end`, ["exprs", ["for", ["normal_assign", ["name", "i"], ["call", ["name", "range"], ["args", ["number", ["dec", "1"]], ["number", ["dec", "100"]]]]], ["body_exprs", ["do", ["body_exprs", ["exprs", ["call", ["name", "print"], ["args", ["call", ["name", "fizzbuzz"], ["args", ["name", "i"]]]]]]]]]]]],
-        [`for i = range 1, 100\n    print fizzbuzz i\nend`, ["exprs", ["for", ["normal_assign", ["name", "i"], ["call", ["name", "range"], ["args", ["number", ["dec", "1"]], ["number", ["dec", "100"]]]]], ["body_exprs", ["exprs", ["call", ["name", "print"], ["args", ["call", ["name", "fizzbuzz"], ["args", ["name", "i"]]]]]]]]]],
+        [`for i = range 1, 100 do print fizzbuzz i end`, ["exprs", ["for", ["normal_assign", ["name", "i"], ["call", ["name", "range"], ["args", ["int", ["dec", "1"]], ["int", ["dec", "100"]]]]], ["body_exprs", ["do", ["body_exprs", ["exprs", ["call", ["name", "print"], ["args", ["call", ["name", "fizzbuzz"], ["args", ["name", "i"]]]]]]]]]]]],
+        [`for i = range 1, 100\n    print fizzbuzz i\nend`, ["exprs", ["for", ["normal_assign", ["name", "i"], ["call", ["name", "range"], ["args", ["int", ["dec", "1"]], ["int", ["dec", "100"]]]]], ["body_exprs", ["exprs", ["call", ["name", "print"], ["args", ["call", ["name", "fizzbuzz"], ["args", ["name", "i"]]]]]]]]]],
     ],
 
     fn: [
-        [`fn(x) x + 1`, ["exprs", ["fn", ["args", ["name", "x"]], ["body_exprs", ["add", ["name", "x"], ["number", ["dec", "1"]]]]]]],
-        [`fn (x) x + 1`, ["exprs", ["fn", ["args", ["name", "x"]], ["body_exprs", ["add", ["name", "x"], ["number", ["dec", "1"]]]]]]],
-        [`fn(x)\n    x + 1\nend`, ["exprs", ["fn", ["args", ["name", "x"]], ["body_exprs", ["exprs", ["add", ["name", "x"], ["number", ["dec", "1"]]]]]]]],
+        [`fn(x) x + 1`, ["exprs", ["fn", ["args", ["name", "x"]], ["body_exprs", ["add", ["name", "x"], ["int", ["dec", "1"]]]]]]],
+        [`fn (x) x + 1`, ["exprs", ["fn", ["args", ["name", "x"]], ["body_exprs", ["add", ["name", "x"], ["int", ["dec", "1"]]]]]]],
+        [`fn(x)\n    x + 1\nend`, ["exprs", ["fn", ["args", ["name", "x"]], ["body_exprs", ["exprs", ["add", ["name", "x"], ["int", ["dec", "1"]]]]]]]],
         [`fn(x, y, ...z) x`, ["exprs", ["fn", ["args", ["name", "x"], ["name", "y"], ["splat", ["name", "z"]]], ["body_exprs", ["name", "x"]]]]],
         [`fn(x) callcc fn(c) c`, ["exprs", ["fn", ["args", ["name", "x"]], ["body_exprs", ["call", ["name", "callcc"], ["args", ["fn", ["args", ["name", "c"]], ["body_exprs", ["name", "c"]]]]]]]]],
         [`fn(x) x;\nfn(x) x`, ["exprs", ["fn", ["args", ["name", "x"]], ["body_exprs", ["name", "x"]]], ["fn", ["args", ["name", "x"]], ["body_exprs", ["name", "x"]]]]],
@@ -278,20 +277,20 @@ const TESTS: Record<string, [string, ASTNode | "BAD"][]> = {
     ],
 
     "lists/maps": [
-        [`[1, x, 3]`, ["exprs", ["collection", ["number", ["dec", "1"]], ["name", "x"], ["number", ["dec", "3"]]]]],
+        [`[1, x, 3]`, ["exprs", ["collection", ["int", ["dec", "1"]], ["name", "x"], ["int", ["dec", "3"]]]]],
         [`[]`, ["exprs", ["collection", ["empty_list"]]]],
         [`[:]`, ["exprs", ["collection", ["empty_map"]]]],
-        [`[foo: 1, bar: 2]`, ["exprs", ["collection", ["kw", ["name", "foo"], ["number", ["dec", "1"]]], ["kw", ["name", "bar"], ["number", ["dec", "2"]]]]]],
+        [`[foo: 1, bar: 2]`, ["exprs", ["collection", ["kw", ["name", "foo"], ["int", ["dec", "1"]]], ["kw", ["name", "bar"], ["int", ["dec", "2"]]]]]],
         // a kw key must be a member: a number is one, and a computed
         // key goes through a par_exp
-        [`[5: 1]`, ["exprs", ["collection", ["kw", ["number", ["dec", "5"]], ["number", ["dec", "1"]]]]]],
-        [`[(a.b): 1]`, ["exprs", ["collection", ["kw", ["par_exp", ["exprs", ["indexing", ["name", "a"], ["dot"], ["name", "b"]]]], ["number", ["dec", "1"]]]]]],
+        [`[5: 1]`, ["exprs", ["collection", ["kw", ["int", ["dec", "5"]], ["int", ["dec", "1"]]]]]],
+        [`[(a.b): 1]`, ["exprs", ["collection", ["kw", ["par_exp", ["exprs", ["indexing", ["name", "a"], ["dot"], ["name", "b"]]]], ["int", ["dec", "1"]]]]]],
         // a prefixed member is a key too: a sym key is a pair, not a
         // call of the sym on a sym of the value
-        [`[:x: 1]`, ["exprs", ["collection", ["kw", ["sym", ["name", "x"]], ["number", ["dec", "1"]]]]]],
-        [`[:x: 1, :y: 2]`, ["exprs", ["collection", ["kw", ["sym", ["name", "x"]], ["number", ["dec", "1"]]], ["kw", ["sym", ["name", "y"]], ["number", ["dec", "2"]]]]]],
-        [`[::x: 1]`, ["exprs", ["collection", ["kw", ["unique_sym", ["name", "x"]], ["number", ["dec", "1"]]]]]],
-        [`[(:x): 1]`, ["exprs", ["collection", ["kw", ["par_exp", ["exprs", ["sym", ["name", "x"]]]], ["number", ["dec", "1"]]]]]],
+        [`[:x: 1]`, ["exprs", ["collection", ["kw", ["sym", ["name", "x"]], ["int", ["dec", "1"]]]]]],
+        [`[:x: 1, :y: 2]`, ["exprs", ["collection", ["kw", ["sym", ["name", "x"]], ["int", ["dec", "1"]]], ["kw", ["sym", ["name", "y"]], ["int", ["dec", "2"]]]]]],
+        [`[::x: 1]`, ["exprs", ["collection", ["kw", ["unique_sym", ["name", "x"]], ["int", ["dec", "1"]]]]]],
+        [`[(:x): 1]`, ["exprs", ["collection", ["kw", ["par_exp", ["exprs", ["sym", ["name", "x"]]]], ["int", ["dec", "1"]]]]]],
         [`[a ? b : c]`, ["exprs", ["collection", ["ternary", ["name", "a"], ["name", "b"], ["name", "c"]]]]],
         [`[\`foo:]`, ["exprs", ["collection", ["collection_shorthand", ["name", "foo"]]]]],
         [`[\`foo:, \`bar: baz]`, ["exprs", ["collection", ["collection_shorthand", ["name", "foo"]], ["kw", ["quote", ["name", "bar"]], ["name", "baz"]]]]],
@@ -300,14 +299,14 @@ const TESTS: Record<string, [string, ASTNode | "BAD"][]> = {
         [`[...:m]`, ["exprs", ["collection", ["splat_kw", ["name", "m"]]]]],
         // a kw value is an assign_rev: it may itself be an assignment,
         // and it stops at the item's comma
-        [`[a: x = 1, b: 2]`, ["exprs", ["collection", ["kw", ["name", "a"], ["normal_assign", ["name", "x"], ["number", ["dec", "1"]]]], ["kw", ["name", "b"], ["number", ["dec", "2"]]]]]],
+        [`[a: x = 1, b: 2]`, ["exprs", ["collection", ["kw", ["name", "a"], ["normal_assign", ["name", "x"], ["int", ["dec", "1"]]]], ["kw", ["name", "b"], ["int", ["dec", "2"]]]]]],
         // % before a collection is rich_collection: at runtime the
         // Array is reinterpreted as a Set, the Object as a Map
         [`%[a, b]`, ["exprs", ["rich_collection", ["collection", ["name", "a"], ["name", "b"]]]]],
-        [`%[a: 1]`, ["exprs", ["rich_collection", ["collection", ["kw", ["name", "a"], ["number", ["dec", "1"]]]]]]],
+        [`%[a: 1]`, ["exprs", ["rich_collection", ["collection", ["kw", ["name", "a"], ["int", ["dec", "1"]]]]]]],
         [`%[]`, ["exprs", ["rich_collection", ["collection", ["empty_list"]]]]],
         [`%[:]`, ["exprs", ["rich_collection", ["collection", ["empty_map"]]]]],
-        [`1 + % 2`, ["exprs", ["add", ["number", ["dec", "1"]], ["rich_collection", ["number", ["dec", "2"]]]]]],
+        [`1 + % 2`, ["exprs", ["add", ["int", ["dec", "1"]], ["rich_collection", ["int", ["dec", "2"]]]]]],
     ],
 
     quotes: [
@@ -318,8 +317,8 @@ const TESTS: Record<string, [string, ASTNode | "BAD"][]> = {
     ],
 
     parens: [
-        [`(1 + 2) * 3`, ["exprs", ["mul", ["par_exp", ["exprs", ["add", ["number", ["dec", "1"]], ["number", ["dec", "2"]]]]], ["number", ["dec", "3"]]]]],
-        [`(print 1; print 2)`, ["exprs", ["par_exp", ["exprs", ["call", ["name", "print"], ["args", ["number", ["dec", "1"]]]], ["call", ["name", "print"], ["args", ["number", ["dec", "2"]]]]]]]],
+        [`(1 + 2) * 3`, ["exprs", ["mul", ["par_exp", ["exprs", ["add", ["int", ["dec", "1"]], ["int", ["dec", "2"]]]]], ["int", ["dec", "3"]]]]],
+        [`(print 1; print 2)`, ["exprs", ["par_exp", ["exprs", ["call", ["name", "print"], ["args", ["int", ["dec", "1"]]]], ["call", ["name", "print"], ["args", ["int", ["dec", "2"]]]]]]]],
         [`(a)`, ["exprs", ["par_exp", ["exprs", ["name", "a"]]]]],
         [`()`, ["exprs", ["par_exp", ["exprs"]]]],
         [`(f)(x)`, ["exprs", ["call", ["par_exp", ["exprs", ["name", "f"]]], ["args", ["name", "x"]]]]],
@@ -344,9 +343,9 @@ const TESTS: Record<string, [string, ASTNode | "BAD"][]> = {
     ],
 
     "format operator": [
-        [`1 %% 2`, ["exprs", ["format", ["number", ["dec", "1"]], ["number", ["dec", "2"]]]]],
+        [`1 %% 2`, ["exprs", ["format", ["int", ["dec", "1"]], ["int", ["dec", "2"]]]]],
         // format binds at the term level, like the other term operators
-        [`1 + 2 %% 3 * 4`, ["exprs", ["add", ["number", ["dec", "1"]], ["mul", ["format", ["number", ["dec", "2"]], ["number", ["dec", "3"]]], ["number", ["dec", "4"]]]]]],
+        [`1 + 2 %% 3 * 4`, ["exprs", ["add", ["int", ["dec", "1"]], ["mul", ["format", ["int", ["dec", "2"]], ["int", ["dec", "3"]]], ["int", ["dec", "4"]]]]]],
     ],
 };
 

@@ -181,6 +181,13 @@ export type SignatureToParameters<T extends Signature> =
           ]
         : never;
 
+/** The signature of a callable that takes two positional arguments. */
+export const TWO_ARGS_SIG: Signature<["a", "b"], never, [], never> = {
+    head: ["a", "b"],
+    tail: [],
+    byName: { a: { kind: "normal" }, b: { kind: "normal" } },
+};
+
 /** The signature of a callable that takes no arguments at all. */
 export const NO_ARGS_SIG: Signature<[], never, [], never> = {
     head: [],

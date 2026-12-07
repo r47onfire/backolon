@@ -1130,7 +1130,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
 
     // what may follow a dot: a static key, an index, or a computed key
     member: {
-        def: alt(rule("name"), rule("number"), rule("par_exp")),
+        def: alt(rule("name"), rule("int"), rule("par_exp")),
     },
 
     // primary: unary operators or atom
@@ -1229,7 +1229,15 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
         ),
     },
     number: {
+        def: alt(rule("int"), rule("float")),
+    },
+    int: {
         def: tag("number", alt(rule("hex"), rule("bin"), rule("dec"))),
+        run: makeFormFunc(numberValue),
+        literal: true,
+    },
+    float: {
+        def: tag("number", alt(rule("exp"))),
         run: makeFormFunc(numberValue),
         literal: true,
     },
@@ -1250,6 +1258,14 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
         }),
     },
     dec: {
+        literal: true,
+        def: regex(/(?!0\d)\d+/),
+        pure: true,
+        run: makeFormFunc(function* (ctx, node) {
+            return integerValue(leafText(node), 10);
+        }),
+    },
+    exp: {
         literal: true,
         def: regex(/((?!0\d)\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?/i),
         pure: true,

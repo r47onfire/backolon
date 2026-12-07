@@ -10,6 +10,7 @@ import {
     ONE_ARG_SIG,
     Signature,
     SIGNATURE,
+    TWO_ARGS_SIG,
 } from "./builtin_function";
 import { NotImplemented } from "./not_implemented";
 import { Ref } from "./ref";
@@ -65,6 +66,12 @@ export interface Sized {
 
 export interface Container {
     __contains__: Callable<typeof ONE_ARG_SIG, boolean | typeof NotImplemented>;
+}
+
+/** A value whose items can be read and written with `x.(key)` access. */
+export interface Subscriptable {
+    __getitem__: Callable<typeof ONE_ARG_SIG, any>;
+    __setitem__: Callable<typeof TWO_ARGS_SIG, void>;
 }
 
 export interface Nameable {

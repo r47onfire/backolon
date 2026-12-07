@@ -15,7 +15,7 @@ import {
     english,
     Finder,
     Importer,
-    IndexRef,
+    ItemRef,
     IndexResolver,
     Lambda,
     MacroWrapper,
@@ -396,7 +396,7 @@ describe("lambdas", () => {
     );
     testTest(test, "macro splat", (vm) => {
         const rest = vm.evalStr("let f = fn(...`rest) rest end; f(1, x + 2)");
-        expect(rest.map((n: any) => n.type)).toEqual(["number", "add"]);
+        expect(rest.map((n: any) => n.type)).toEqual(["int", "add"]);
     });
     testTest(test, "block splat", (vm) => {
         expectEval(
@@ -415,7 +415,7 @@ describe("lambdas", () => {
     });
     testTest(test, "macro keyword splat", (vm) => {
         const kw = vm.evalStr("let f = fn(...:`kw) kw end; f(a: 1)");
-        expect(kw.a.type).toBe("number");
+        expect(kw.a.type).toBe("int");
     });
     testTest(test, "@key", (vm) => {
         const f = vm.evalStr("fn() @name end");
@@ -1009,7 +1009,7 @@ describe("references", () => {
     };
     const indexingBuiltin = () =>
         new Builtin(
-            (_ctx: any, arr: any, i: any) => new IndexRef(arr, i),
+            (_ctx: any, arr: any, i: any) => new ItemRef(arr, i),
             TWO_ARGS_SIG,
         );
 
@@ -1119,6 +1119,61 @@ describe("references", () => {
     });
 });
 
+describe("member access", () => {
+    testTest(test, "attributes and items coincide on plain objects", (vm) => {
+        expectEval(vm, "let o = [x: 5]; o.x", 5, []);
+        expectEval(vm, 'let o = [x: 5]; o.("x")', 5, []);
+        expectEval(vm, 'let o = []; o.y = 6; o.("y")', 6, []);
+        expectEval(vm, 'let o = []; o.("z") = 7; o.z', 7, []);
+    });
+    testTest(test, "numeric members are items and chain", (vm) => {
+        expectEval(vm, "let a = [10, 20, 30]; a.0", 10, []);
+        expectEval(vm, "let a = [10, 20, 30]; a.0 + a.(1)", 30, []);
+        expectEval(vm, "let a = [[1, 2], [3, 4]]; a.1.0", 3, []);
+        expectEval(vm, "let a = [10, 20, 30]; a.0 = 99; a.0", 99, []);
+        expectEval(vm, "let a = [1, 2]; a.0 += 10; a.0", 11, []);
+    });
+    testTest(test, "map items are entries, attributes are its own", (vm) => {
+        expectEval(vm, 'let m = %[get: 42]; m.("get")', 42, []);
+        expectEval(vm, "let m = %[get: 42]; m.size", 1, []);
+        expectEval(vm, 'let m = %[get: 42]; m.("size")', undefined, []);
+        expectEval(vm, 'let m = %[]; m.("k") = 7; m.("k")', 7, []);
+    });
+    testTest(test, "__getattr__ is the fallback for a missing attribute", (vm) => {
+        expectEval(
+            vm,
+            "let o = []; o.__getattr__ = fn(name) name end; o.whatever",
+            "whatever",
+            [],
+        );
+        expectEvalError(
+            vm,
+            "let o = []; o.missing",
+            "backolon.eval.no_attribute",
+        );
+    });
+    testTest(test, "an attribute call binds this, an item call does not", (vm) => {
+        expectEval(vm, "let o = [x: 5, getx: fn() @x]; o.getx()", 5, []);
+        expectEvalError(
+            vm,
+            'let o = [x: 5, getx: fn() @x]; o.("getx")()',
+            "backolon.eval.no_this",
+        );
+    });
+    testTest(test, "a module's members are its bindings", (vm) => {
+        const mod = new Module([], new URL("test:///mod.bk"), null);
+        mod.bindings.set("foo", 42);
+        expect(vm.evalStr("m.foo", { m: mod })).toBe(42);
+        expect(vm.evalStr('m.("foo")', { m: mod })).toBe(42);
+        expect(vm.evalStr("let [foo: v] = m; v", { m: mod })).toBe(42);
+        vm.evalStr("m.bar = 7", { m: mod });
+        expect(mod.bindings.get("bar")).toBe(7);
+        expect(() => vm.evalStr("m.missing", { m: mod })).toThrow(
+            "backolon.eval.no_attribute",
+        );
+    });
+});
+
 describe("cascades", () => {
     testTest(
         test,
@@ -1180,7 +1235,7 @@ describe("null chaining", () => {
     describe("None", () => {
         test("instanceof", () => {
             expect(new None(null) instanceof Ref).toBeTrue();
-            expect(new IndexRef({ x: 1 }, "x") instanceof None).toBeFalse();
+            expect(new ItemRef({ x: 1 }, "x") instanceof None).toBeFalse();
         });
         testTest(test, "can be held and used directly", (vm) => {
             expect(vm.evalStr("let r = &(a?.b); *r", { a: null })).toBeNull();

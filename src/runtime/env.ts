@@ -1,6 +1,7 @@
 import { RemovableSet } from "@r47onfire/game-math";
 import { BNameError, BTypeError } from "../errors/classes";
 import { type Callable, type NO_ARGS_SIG } from "../obj";
+import { Builtin, ONE_ARG_SIG, TWO_ARGS_SIG } from "../obj/builtin_function";
 import type { Identifier } from "../utils";
 import { callValue } from "./call";
 import type { Context } from "./context";
@@ -30,6 +31,28 @@ export class Env {
         Identifier,
         RemovableSet<Callable<typeof NO_ARGS_SIG, void>>
     >();
+    /**
+     * Member access on an environment (a module's members, above all) goes
+     * through its own bindings: attributes and items alike, since an
+     * environment's items are its bindings. Real properties of the Env
+     * object itself are found first, by the default `__getattribute__`.
+     */
+    readonly __getattr__ = new Builtin(function* (this: Env, ctx, name: any) {
+        if (this.bindings.has(name)) return this.bindings.get(name);
+        return yield* handleError(
+            ctx,
+            new BNameError("backolon.eval.no_attribute", [name]),
+        );
+    }, ONE_ARG_SIG);
+    readonly __setattr__ = new Builtin(function* (this: Env, ctx, name: any, value: any) {
+        yield* this.setMember(name, value, ctx);
+    }, TWO_ARGS_SIG);
+    readonly __getitem__ = new Builtin(function* (this: Env, _ctx, key: any) {
+        return this.bindings.get(key);
+    }, ONE_ARG_SIG);
+    readonly __setitem__ = new Builtin(function* (this: Env, ctx, key: any, value: any) {
+        yield* this.setMember(key, value, ctx);
+    }, TWO_ARGS_SIG);
     constructor(
         /** Parent environments searched after this one, in order */
         readonly parents: readonly Env[] = [],
@@ -129,6 +152,25 @@ export class Env {
                 new BTypeError("backolon.variable.readonly", [name]),
             );
         res.bindings.set(name, value);
+        const w = this.watchers.get(name);
+        if (w) {
+            for (let watcher of w) {
+                yield* callValue(ctx.setEnv(this), watcher, undefined, []);
+            }
+        }
+    }
+    /**
+     * Defines a member in this environment itself (the write half of member
+     * access): like {@link set}, but the definition always lands here rather
+     * than in whichever scope already defines the name.
+     */
+    *setMember(name: Identifier, value: any, ctx: Context) {
+        if (this.constants.has(name))
+            return yield* handleError(
+                ctx.setEnv(this),
+                new BTypeError("backolon.variable.readonly", [name]),
+            );
+        this.bindings.set(name, value);
         const w = this.watchers.get(name);
         if (w) {
             for (let watcher of w) {

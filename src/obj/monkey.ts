@@ -1,6 +1,6 @@
 import { isArray } from "lib0/array";
 import { add, max } from "lib0/math";
-import { BValueError, DivideByZeroError } from "../errors/classes";
+import { BNameError, BValueError, DivideByZeroError } from "../errors/classes";
 import { callValue } from "../runtime/call";
 import type { Context } from "../runtime/context";
 import { handleError } from "../runtime/trycatch";
@@ -9,7 +9,9 @@ import {
     Builtin,
     NO_ARGS_SIG,
     ONE_ARG_SIG,
+    TWO_ARGS_SIG,
 } from "./builtin_function";
+import { NotImplemented } from "./not_implemented";
 import {
     Absable,
     Callable,
@@ -22,8 +24,8 @@ import {
     Negateable,
     Sized,
     Stringable,
+    Subscriptable,
 } from "./protocol";
-import { NotImplemented } from "./not_implemented";
 
 declare global {
     interface Number
@@ -43,13 +45,16 @@ declare global {
         __eq__: Callable<typeof ONE_ARG_SIG, boolean | typeof NotImplemented>;
         __ne__: Callable<typeof ONE_ARG_SIG, boolean | typeof NotImplemented>;
     }
-    interface Map<K, V> extends Sized, Container {}
+    interface Map<K, V> extends Sized, Container, Subscriptable {}
     interface Set<T> extends Sized, Container {}
 
     // object implements only the default identity __eq__/__ne__
     // and the default __str__
-    interface Object extends Comparable, Stringable {
+    interface Object extends Comparable, Stringable, Subscriptable {
         __bool__: Callable<typeof NO_ARGS_SIG, boolean>;
+        __getattribute__: Callable<typeof ONE_ARG_SIG, any>;
+        __getattr__: Callable<typeof ONE_ARG_SIG, any>;
+        __setattr__: Callable<typeof TWO_ARGS_SIG, void>;
     }
 
     interface Function extends CallableObject<typeof ARGUMENTS_SIG, unknown> {}
@@ -393,6 +398,25 @@ Map.prototype.__contains__ = Set.prototype.__contains__ = new Builtin(
     ONE_ARG_SIG,
 );
 
+// A Map's items are its entries; its attributes (reached with dot access,
+// through the default __getattribute__) stay its own properties and methods.
+Map.prototype.__getitem__ = new Builtin(function* (
+    this: Map<unknown, unknown>,
+    _ctx,
+    key,
+) {
+    return this.get(key);
+}, ONE_ARG_SIG);
+
+Map.prototype.__setitem__ = new Builtin(function* (
+    this: Map<unknown, unknown>,
+    _ctx,
+    key,
+    value,
+) {
+    this.set(key, value);
+}, TWO_ARGS_SIG);
+
 /**
  * Non-enumerable so it doesn't leak into every single for-in loop everywhere
  * and break everything
@@ -436,6 +460,49 @@ objectMethod(
     new Builtin(function* (this: any, ctx, item: any) {
         return this && Reflect.has(this, item);
     }, ONE_ARG_SIG),
+);
+
+// The default attribute access: an existing property (own or inherited) is
+// the attribute; anything else is up to __getattr__, which by default does
+// not exist. Item access and both writes go straight through Reflect, so on
+// a plain object attributes and items coincide.
+objectMethod(
+    "__getattribute__",
+    new Builtin(function* (this: any, ctx, name: any) {
+        if (Reflect.has(this, name)) return Reflect.get(this, name);
+        return yield* callValue(ctx, this.__getattr__, this, [name], true);
+    }, ONE_ARG_SIG),
+);
+
+objectMethod(
+    "__getattr__",
+    new Builtin(function* (this: any, ctx, name: any) {
+        return yield* handleError(
+            ctx,
+            new BNameError("backolon.eval.no_attribute", [this, name]),
+        );
+    }, ONE_ARG_SIG),
+);
+
+objectMethod(
+    "__setattr__",
+    new Builtin(function* (this: any, _ctx, name: any, value: any) {
+        Reflect.set(this, name, value);
+    }, TWO_ARGS_SIG),
+);
+
+objectMethod(
+    "__getitem__",
+    new Builtin(function* (this: any, _ctx, key: any) {
+        return Reflect.get(this, key);
+    }, ONE_ARG_SIG),
+);
+
+objectMethod(
+    "__setitem__",
+    new Builtin(function* (this: any, _ctx, key: any, value: any) {
+        Reflect.set(this, key, value);
+    }, TWO_ARGS_SIG),
 );
 
 /**
