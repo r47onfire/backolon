@@ -23,10 +23,10 @@ import {
     nodeToRef,
     None,
     NoneWrapper,
-    NotImplemented,
     runBinaryMethod,
     type ComparisonOp,
 } from "../../obj/protocol";
+import { NotImplemented } from "../../obj/not_implemented";
 import { IndexRef, NameRef, Ref } from "../../obj/ref";
 import { RefWrapper, TailCall } from "../../obj/wrapper";
 import { objectEntries, type Identifier } from "../../utils";

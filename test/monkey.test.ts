@@ -9,12 +9,8 @@ import {
 } from "../src";
 import { BTypeError, BValueError } from "../src/errors/classes";
 import { Builtin, ONE_ARG_SIG } from "../src/obj/builtin_function";
-import {
-    ComparisonOp,
-    NotImplemented,
-    runBinaryMethod,
-    compare,
-} from "../src/obj/protocol";
+import { ComparisonOp, runBinaryMethod, compare } from "../src/obj/protocol";
+import { NotImplemented } from "../src/obj/not_implemented";
 import "../src/obj/monkey";
 
 const vm = new BackolonVM(new Importer(new IndexResolver(), []));

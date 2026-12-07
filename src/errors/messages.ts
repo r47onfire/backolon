@@ -45,6 +45,7 @@ export type BackolonErrorArgs = {
     "backolon.eval.quasiquote.too_many_unquotes": [node: CSTNode<any>];
     "backolon.eval.quasiquote.bad_splice": [obj: any];
     "backolon.eval.panic": [e: any];
+    "backolon.eval.not_implemented_truthiness": [];
     "backolon.string.unknown_escape": [esc: any];
     "backolon.import.main_cycle": [];
     "backolon.import.circular": [culprits: Module[]];
@@ -124,6 +125,8 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
     "backolon.eval.quasiquote.bad_splice":
         "unquote splicing needs a block or list to splice, got {0|type}",
     "backolon.eval.panic": "Javascript error: {0}",
+    "backolon.eval.not_implemented_truthiness":
+        "invalid interpretation of NotImplemented in a boolean context",
     "backolon.string.unknown_escape": "unknown escape {0}",
     "backolon.import.main_cycle": "main module imported itself",
     "backolon.import.circular":

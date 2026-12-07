@@ -11,10 +11,9 @@ import {
     Signature,
     SIGNATURE,
 } from "./builtin_function";
-import { RefWrapper, Wrapper } from "./wrapper";
+import { NotImplemented } from "./not_implemented";
 import { Ref } from "./ref";
-
-export const NotImplemented = Symbol("NotImplemented");
+import { RefWrapper, Wrapper } from "./wrapper";
 
 /** A class of wrappers, as threaded through the evaluation context. */
 export type WrapperClass = abstract new (...args: any[]) => Wrapper;

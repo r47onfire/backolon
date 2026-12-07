@@ -20,10 +20,10 @@ import {
     Invertable,
     Mathable,
     Negateable,
-    NotImplemented,
     Sized,
     Stringable,
 } from "./protocol";
+import { NotImplemented } from "./not_implemented";
 
 declare global {
     interface Number
