@@ -440,6 +440,29 @@ describe("lambdas", () => {
             "backolon.call.no_such_option",
         );
     });
+    testTest(test, ".options with a default", (vm) => {
+        expectEval(vm, "let f = fn(mode: [`fast: 1] = 9) mode end; f()", 9, []);
+        expectEval(
+            vm,
+            "let f = fn(mode: [`fast: 1] = 9) mode end; f(.fast)",
+            1,
+            [],
+        );
+    });
+    testTest(test, "a method call's receiver is the lambda's this", (vm) => {
+        expectEval(
+            vm,
+            "let o = [name: 'foo', get: fn() @name end]; o.get()",
+            "foo",
+            [],
+        );
+        expectEval(
+            vm,
+            "let a = [b: [name: 'foo', get: fn() @name end]]; a.b.get()",
+            "foo",
+            [],
+        );
+    });
 });
 describe("lambdas callable from Javascript", () => {
     testTest(test, "instanceof", (vm) => {
@@ -1066,6 +1089,8 @@ describe("references", () => {
     });
     testTest(test, "__set__ receives the value form unevaluated", (vm) => {
         class TestRef extends Ref {
+            hasThis = false;
+            this_ = undefined;
             form: any = null;
             stored: any = null;
             *getValue(_ctx: any): TaskGen<any> {

@@ -317,11 +317,18 @@ export abstract class Ref {
     /** Store an already-computed value in this location. */
     abstract setValue(ctx: Context, value: any): TaskGen<void>;
 
+    /** True if this reference can supply a "this" context. */
+    abstract readonly hasThis: boolean;
+    /** The value of the reference's "this" context, if {@link hasThis} is true. */
+    abstract readonly this_: unknown;
+
     /**
      * Ref is duck typed - anything with a `__get__` and `__set__` is considered
      * a Ref.
      */
-    static [Symbol.hasInstance](x: unknown): x is Ref {
+    static [Symbol.hasInstance](
+        x: unknown,
+    ): x is { __get__: unknown; __set__: unknown } {
         return (
             typeof x === "object" &&
             x !== null &&
@@ -333,6 +340,8 @@ export abstract class Ref {
 
 /** A reference to a variable: reads and writes go through the Env. */
 export class NameRef extends Ref {
+    hasThis = false;
+    this_ = undefined;
     constructor(
         /**
          * The environment the name was looked up in (Env finds the scope that
@@ -369,6 +378,7 @@ export class NameRef extends Ref {
  * when the ref is built.
  */
 export class IndexRef extends Ref {
+    hasThis = true;
     constructor(
         readonly container: any,
         readonly key: any,
@@ -380,6 +390,9 @@ export class IndexRef extends Ref {
     }
     *setValue(ctx: Context, value: any): TaskGen<void> {
         this.container[this.key] = value;
+    }
+    get this_() {
+        return this.container;
     }
 }
 
@@ -432,6 +445,8 @@ export class None
     extends Ref
     implements CallableObject<typeof LAZY_ARGUMENTS_SIG, None>
 {
+    hasThis = false;
+    this_ = undefined;
     constructor(
         /** The null or undefined the dead chain started from. */
         readonly value: null | undefined,
@@ -482,7 +497,7 @@ export function* nodeToRef(
     let resolved = yield* ctx.task.eval(targetNode, ctx, [Wrapper]);
     for (;;) {
         if (resolved instanceof RefWrapper) resolved = resolved.ref;
-        if (resolved instanceof Ref) return resolved;
+        if (resolved instanceof Ref) return resolved as Ref;
         resolved = yield* handleError(
             ctx,
             new BTypeError("backolon.variable.invalid_assignment", [resolved]),

@@ -317,12 +317,24 @@ export const indexingValue: FormImpl = function* (ctx, node) {
  */
 export const callImpl: FormImpl = function* (ctx, node) {
     const { 0: calleeNode, 1: argsNode } = node.children!;
-    // Whitelist NoneWrapper so we can chain its value calls
-    const callee = yield* ctx.task.eval(calleeNode!, ctx, [NoneWrapper]);
+    // Whitelist NoneWrapper so we can chain its value calls, and RefWrapper
+    // so a method call can see its receiver before the reference is read.
+    const callee = yield* ctx.task.eval(calleeNode!, ctx, [
+        NoneWrapper,
+        RefWrapper,
+    ]);
+    let callable: any = callee;
+    let thisArg: any;
+    if (callee instanceof NoneWrapper) callable = callee.ref;
+    else if (callee instanceof RefWrapper) {
+        const ref = callee.ref;
+        thisArg = ref.hasThis ? ref.this_ : undefined;
+        callable = yield* callValue(ctx, ref.__get__, ref, []);
+    }
     return yield* callValue(
         ctx,
-        callee instanceof NoneWrapper ? callee.ref : callee,
-        undefined,
+        callable,
+        thisArg,
         argsNode!.children!.slice(),
     );
 };
@@ -1332,7 +1344,11 @@ function* signatureFromParams(
                 const { 0: name, 1: kind } = splatParam(first!);
                 if (posRest)
                     return yield* handleError(
-                        ctx.addTraceback(name, first!.span, StackEntryKind.PARAMETER),
+                        ctx.addTraceback(
+                            name,
+                            first!.span,
+                            StackEntryKind.PARAMETER,
+                        ),
                         new BSyntaxError("backolon.call.duplicate_argument", [
                             first,
                         ]),
@@ -1349,7 +1365,11 @@ function* signatureFromParams(
                 const { 0: name, 1: kind } = splatParam(first!);
                 if (kwRest)
                     return yield* handleError(
-                        ctx.addTraceback(name, first!.span, StackEntryKind.PARAMETER),
+                        ctx.addTraceback(
+                            name,
+                            first!.span,
+                            StackEntryKind.PARAMETER,
+                        ),
                         new BSyntaxError("backolon.call.duplicate_argument", [
                             first,
                         ]),
@@ -1358,9 +1378,58 @@ function* signatureFromParams(
                 byName[kwRest] = { kind };
                 break;
             }
+            case "kw": {
+                // `name: [options]` or `name: [options] = default`
+                const { 0: name, 1: kind } = splatParam(first!);
+                let mapping = second!;
+                let defaultForm: CSTNode<any> | undefined;
+                if (mapping.type === "normal_assign") {
+                    defaultForm = mapping.children![1]!;
+                    mapping = mapping.children![0]!;
+                }
+                if (mapping.type !== "collection")
+                    return yield* handleError(
+                        ctx.addTraceback(
+                            name,
+                            mapping.span,
+                            StackEntryKind.PARAMETER,
+                        ),
+                        new BSyntaxError(
+                            "backolon.eval.cst_type_not_runnable",
+                            [mapping],
+                        ),
+                    );
+                const options: Record<Identifier, CSTNode<any>> = {};
+                for (const item of mapping.children!) {
+                    if (item.type !== "kw")
+                        return yield* handleError(
+                            ctx.addTraceback(
+                                name,
+                                item.span,
+                                StackEntryKind.PARAMETER,
+                            ),
+                            new BSyntaxError(
+                                "backolon.eval.cst_type_not_runnable",
+                                [item],
+                            ),
+                        );
+                    options[leafText(item.children![0]!)] = item.children![1]!;
+                }
+                positional(name, {
+                    kind,
+                    opt: defaultForm !== undefined,
+                    defaultForm,
+                    options,
+                });
+                break;
+            }
             default:
                 return yield* handleError(
-                    ctx.addTraceback(undefined, paramNode.span, StackEntryKind.PARAMETER),
+                    ctx.addTraceback(
+                        undefined,
+                        paramNode.span,
+                        StackEntryKind.PARAMETER,
+                    ),
                     new BSyntaxError("backolon.eval.cst_type_not_runnable", [
                         paramNode,
                     ]),
@@ -1559,5 +1628,5 @@ export const derefImpl: FormImpl = function* (ctx, node) {
                 operand,
             ]),
         );
-    return new RefWrapper(operand);
+    return new RefWrapper(operand as Ref);
 };
