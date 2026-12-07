@@ -6,6 +6,7 @@ import {
     type Signature,
 } from "../obj/builtin_function";
 import type { Callable, CallableObject } from "../obj/protocol";
+import { MacroWrapper } from "../obj/wrapper";
 import type { Context } from "./context";
 import { doargs } from "./doargs";
 import { handleError } from "./trycatch";
@@ -42,7 +43,16 @@ export function* callValue<P extends Signature, R>(
           // overloaded with one overload true and the other overload false.
           doargs(ctx, sig, args, true)
         : doargs(ctx, sig, args, false);
-    return (yield* callable.run(ctx, realThisArg, finalArgs as any)) as R;
+    const result = (yield* callable.run(
+        ctx,
+        realThisArg,
+        finalArgs as any,
+    )) as R;
+    // A macro result takes the name of the callable that produced it, so
+    // its expansion is attributed to the macro in tracebacks. A wrapper
+    // that is merely passing through keeps the name it already has.
+    if (result instanceof MacroWrapper) result.name ??= callable.name;
+    return result;
 }
 
 /**

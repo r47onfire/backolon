@@ -1,4 +1,4 @@
-import { NotImplementedError } from "../errors";
+import { NotImplementedError } from "../errors/classes";
 import type { Context, TaskGen } from "../runtime";
 import { handleError } from "../runtime/trycatch";
 

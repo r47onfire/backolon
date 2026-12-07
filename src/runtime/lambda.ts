@@ -81,7 +81,6 @@ export class Lambda extends NativelyCallable<Signature, any> {
             if (e instanceof Return && e.tag === tag) result = e.value;
             else throw e;
         }
-        if (result instanceof MacroWrapper) result.name = this.name;
         return result;
     }
 

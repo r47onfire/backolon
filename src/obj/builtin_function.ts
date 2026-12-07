@@ -3,7 +3,6 @@ import { NotImplementedError } from "../errors/classes";
 import type { Context, Env, TaskGen } from "../runtime";
 import { AnyTuple, Identifier, Tuple } from "../utils";
 import { CallableClass } from "./callable_class";
-import { MacroWrapper } from "./wrapper";
 
 /**
  * A real function, ready to be wrapped in a {@link Builtin}: it is called with
@@ -93,7 +92,6 @@ export class Builtin<P extends Signature, R = unknown> extends NativelyCallable<
             if (typeof (result as TaskGen<R>).next === "function")
                 return yield* result as TaskGen<R>;
         }
-        if (result instanceof MacroWrapper) result.name = this.name;
         return result as R;
     }
 }

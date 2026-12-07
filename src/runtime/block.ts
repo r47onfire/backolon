@@ -1,7 +1,11 @@
 import { CSTNode, type Span } from "@r47onfire/nebula";
 import { BTypeError } from "../errors/classes";
-import { NativelyCallable, type Signature } from "../obj";
-import { Builtin, NO_ARGS_SIG } from "../obj/builtin_function";
+import {
+    Builtin,
+    NativelyCallable,
+    NO_ARGS_SIG,
+    type Signature,
+} from "../obj/builtin_function";
 import { type Identifier, objectEntries } from "../utils";
 import { Context } from "./context";
 import { Env } from "./env";
