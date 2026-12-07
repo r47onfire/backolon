@@ -819,6 +819,34 @@ describe("homoiconicity", () => {
         expectEval(vm, "let x = 1; let y = 2; [`x:, `y:]", { x: 1, y: 2 }, []);
     });
 });
+describe("pipes", () => {
+    testTest(test, "normal pipe", (vm) => {
+        expectEval(vm, "5 |> print it", undefined, ["5"]);
+    });
+    testTest(test, "normal pipes chain, left to right", (vm) => {
+        expectEval(vm, "let d = fn(x) x * 2 end; 3 |> d it |> d it", 12, []);
+    });
+    testTest(test, "filter pipe", (vm) => {
+        expectEval(vm, "[1, 2, 3, 4] |?> it % 2 == 0", [2, 4], []);
+        expectEval(vm, "'abc' |?> it != \"b\"", "ac", []);
+    });
+    testTest(test, "map pipe", (vm) => {
+        expectEval(vm, "[1, 2, 3] |*> it * 10", [10, 20, 30], []);
+        expectEval(vm, "%[1, 2] |*> it + 1", new Set([2, 3]), []);
+    });
+    testTest(test, "filter then map", (vm) => {
+        expectEval(
+            vm,
+            "[1, 2, 3, 4] |?> it % 2 == 0 |*> it * 10",
+            [20, 40],
+            [],
+        );
+    });
+    testTest(test, "pipes error", (vm) => {
+        expectEvalError(vm, "5 |?> it", "backolon.call.splat.not_iterable");
+        expectEvalError(vm, "5 |*> it", "backolon.call.splat.not_iterable");
+    });
+});
 describe("recursion stress tests with memoization", () => {
     const MEMOIZE =
         "let memoize = fn(f) let cache = [:]; fn(x) x in cache ? cache.(x) : (cache.(x) = f(x)) end end";

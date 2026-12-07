@@ -70,7 +70,10 @@ import {
     nameDestructure,
     nameValue,
     needleInHaystackImpl,
+    filterPipeImpl,
+    mapPipeImpl,
     negateImpl,
+    normalPipeImpl,
     quasiquoteImpl,
     quoteImpl,
     normalPredicateImpl,
@@ -566,9 +569,15 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             rule("reduce_pipe"),
         ),
     },
-    normal_pipe: { def: op("operator", "|>") },
-    filter_pipe: { def: op("operator", "|?>") },
-    map_pipe: { def: op("operator", "|*>") },
+    normal_pipe: {
+        def: op("operator", "|>"),
+        run: makeFormFunc(normalPipeImpl),
+    },
+    filter_pipe: {
+        def: op("operator", "|?>"),
+        run: makeFormFunc(filterPipeImpl),
+    },
+    map_pipe: { def: op("operator", "|*>"), run: makeFormFunc(mapPipeImpl) },
     reduce_pipe: {
         def: seq(
             op("operator", "|+>"),
@@ -1224,6 +1233,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
         literal: true,
     },
     hex: {
+        literal: true,
         def: seq(ignored(lit("0x")), cut(), regex(/[a-f0-9]+/i)),
         pure: true,
         run: makeFormFunc(function* (ctx, node) {
@@ -1231,6 +1241,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
         }),
     },
     bin: {
+        literal: true,
         def: seq(ignored(lit("0b")), cut(), regex(/[01]+/i)),
         pure: true,
         run: makeFormFunc(function* (ctx, node) {
@@ -1238,6 +1249,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
         }),
     },
     dec: {
+        literal: true,
         def: regex(/((?!0\d)\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?/i),
         pure: true,
         run: makeFormFunc(function* (ctx, node) {
@@ -1257,6 +1269,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
     },
     r_part: { def: alt(rule("r_escape"), rule("r_body")) },
     r_escape: {
+        literal: true,
         def: tag("escape", regex(/\\./)),
         pure: true,
         run: makeFormFunc(function* (ctx, node) {
@@ -1264,6 +1277,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
         }),
     },
     r_body: {
+        literal: true,
         def: tag("string", regex(/[^'\\]+/)),
         pure: true,
         run: makeFormFunc(function* (ctx, node) {
@@ -1295,6 +1309,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
         literal: true,
     },
     i_escape: {
+        literal: true,
         def: alt(
             rule("i_known_escape"),
             rule("i_x_escape"),
@@ -1302,16 +1317,19 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
         ),
     },
     i_known_escape: {
+        literal: true,
         def: regex(/./),
         pure: true,
         run: knownEscape,
     },
     i_x_escape: {
+        literal: true,
         def: seq(ignored(lit("x")), cut(), regex(/[0-9a-f]{2}/)),
         pure: true,
         run: hexEscape,
     },
     i_u_escape: {
+        literal: true,
         def: seq(
             ignored(regex(/u/i)),
             alt(
@@ -1350,6 +1368,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
         }),
     },
     i_body: {
+        literal: true,
         def: tag("string", regex(/[^"\\]+/)),
         pure: true,
         run: makeFormFunc(function* (ctx, node) {
@@ -1383,8 +1402,14 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
         }),
         literal: true,
     },
-    boolean_true: { def: kw("boolean", "true", "True", "TRUE") },
-    boolean_false: { def: kw("boolean", "false", "False", "FALSE") },
+    boolean_true: {
+        def: kw("boolean", "true", "True", "TRUE"),
+        literal: true,
+    },
+    boolean_false: {
+        def: kw("boolean", "false", "False", "FALSE"),
+        literal: true,
+    },
     collection: {
         def: ssep(
             rule("blank"),

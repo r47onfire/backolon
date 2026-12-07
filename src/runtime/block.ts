@@ -29,7 +29,13 @@ export const makeValueForm = (span: Span, value: any): CSTNode<any> => {
 export const formValue = (node: CSTNode<any>): any => formValues.get(node);
 
 const showValue = (value: any): string =>
-    value === undefined ? "undefined" : value === null ? "null" : String(value);
+    value === undefined
+        ? "undefined"
+        : value === null
+          ? "null"
+          : typeof value === "string"
+            ? `"${["\\\\\\", '"\\"', "\n\\n", "\r\\r", "\t\\t"].reduce((a, x) => a.replaceAll(x[0]!, x.slice(1)), value)}"`
+            : String(value);
 
 /** The operator each binary form's type stands for, from the grammar. */
 const BINARY_OPS: Readonly<Record<string, string>> = {
@@ -48,6 +54,9 @@ const BINARY_OPS: Readonly<Record<string, string>> = {
     haystack_has_needle: "has",
     logical_and: "&&",
     logical_or: "||",
+    normal_pipe: "|>",
+    filter_pipe: "|?>",
+    map_pipe: "|*>",
 };
 
 /** The operator each comparison form's middle node stands for. */
@@ -86,6 +95,8 @@ export const showForm = (node: CSTNode<any>): string => {
         return `${showForm(c[0]!)} ${BINARY_OPS[type]} ${showForm(c[1]!)}`;
     if (type === "comparison")
         return `${showForm(c[0]!)} ${COMPARISON_OPS[c[1]!.type ?? ""] ?? "?"} ${showForm(c[2]!)}`;
+    if (type === "reduce_pipe")
+        return `${showForm(c[0]!)} |+>[${showForm(c[1]!)}] ${showForm(c[2]!)}`;
     if (type in PREFIX_OPS) return PREFIX_OPS[type] + showForm(c[0]!);
     switch (type) {
         case "exprs":

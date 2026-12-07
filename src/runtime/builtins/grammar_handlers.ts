@@ -610,9 +610,29 @@ export const posImpl = simpleUnaryHelper("abs");
 export const quoteImpl: FormImpl = function* (ctx, node) {
     const form = node.children![0]!;
     if (form.type === "name") return leafText(form);
-    if (ctx.task.grammar[form.type]?.literal)
-        return yield* ctx.task.eval(form, ctx, []);
+    if (isLiteralForm(ctx, form)) return yield* ctx.task.eval(form, ctx, []);
     return new Block([form], ctx.env);
+};
+
+/**
+ * A form is a literal if every named node in it is one: the grammar flags each
+ * entry that only ever stands for its own value `literal: true`, so a form
+ * built entirely from those (a number, a plain string) evaluates to itself,
+ * while anything with an unflagged node in it -- an interpolation in a string,
+ * say -- is a computation and quotes to a block instead.
+ */
+const isLiteralForm = (ctx: Context, form: CSTNode<any>): boolean => {
+    let literal = true;
+    traverseCST(form, (path) => {
+        if (
+            path.node.type !== null &&
+            !ctx.task.grammar[path.node.type]?.literal
+        ) {
+            literal = false;
+            path.stop();
+        }
+    });
+    return literal;
 };
 
 /** A synthetic `value` form: evaluates to the value an unquote embedded. */
@@ -933,21 +953,20 @@ export const whileImpl: FormImpl = function* (ctx, node) {
  * yield their items, strings their characters, Sets their values, and Maps
  * their `[key, value]` entries; the value is the last body value.
  */
+/**
+ * The items a `for` loop (or a filter/map pipe) iterates over, or null if the
+ * value is not iterable: a Map yields its `[key, value]` entries, a string its
+ * characters, a list or Set its elements, and anything else with a JS iterator
+ * itself.
+ */
+const isIterable = (x: unknown): x is Iterable<any> =>
+    typeof (x as any)?.[Symbol.iterator] === "function";
+
 export const forImpl: FormImpl = function* (ctx, node) {
     const { 0: header, 1: body } = node.children!;
     const { 0: pattern, 1: iterableNode } = header!.children!;
     const iterable = yield* ctx.task.eval(iterableNode!, ctx, []);
-    let items: Iterable<any>;
-    if (iterable instanceof Map) items = iterable.entries();
-    else if (
-        typeof iterable === "string" ||
-        isArray(iterable) ||
-        iterable instanceof Set
-    )
-        items = iterable;
-    else if (typeof iterable?.[Symbol.iterator] === "function")
-        items = iterable;
-    else
+    if (!isIterable(iterable))
         return yield* handleError(
             ctx,
             new BTypeError("backolon.call.splat.not_iterable", [iterable]),
@@ -956,7 +975,7 @@ export const forImpl: FormImpl = function* (ctx, node) {
     const bodyCtx = ctx.setEnv(loopEnv(ctx, tag));
     let result: any = null;
     try {
-        for (const item of items) {
+        for (const item of iterable) {
             yield* destructure(bodyCtx, pattern!, item, true);
             try {
                 result = yield* ctx.task.eval(body!, bodyCtx, []);
@@ -970,6 +989,94 @@ export const forImpl: FormImpl = function* (ctx, node) {
         throw e;
     }
     return result;
+};
+
+/** Evaluate a pipe's right-hand form with `it` bound to the piped value. */
+const evalWithIt = function* (
+    ctx: Context,
+    form: CSTNode<any>,
+    value: any,
+): TaskGen<any> {
+    const env = new Env([ctx.env], new Map<Identifier, any>([["it", value]]));
+    return yield* ctx.task.eval(form, ctx.setEnv(env), []);
+};
+
+/**
+ * `value |> form`: evaluate the form with `it` bound to the value. The form is
+ * usually an expression that mentions `it`, which is how the value flows into
+ * it.
+ */
+export const normalPipeImpl: FormImpl = function* (ctx, node) {
+    const { 0: lhs, 1: form } = node.children!;
+    const value = yield* ctx.task.eval(lhs!, ctx, []);
+    return yield* evalWithIt(ctx, form!, value);
+};
+
+/**
+ * `values |?> form`: keep the items the form, evaluated with `it` bound to each
+ * item in turn, is truthy for. The result is the same kind of collection as the
+ * input.
+ */
+export const filterPipeImpl: FormImpl = function* (ctx, node) {
+    const { 0: lhs, 1: form } = node.children!;
+    const iterable = yield* ctx.task.eval(lhs!, ctx, []);
+    if (!isIterable(iterable))
+        return yield* handleError(
+            ctx,
+            new BTypeError("backolon.call.splat.not_iterable", [iterable]),
+        );
+    function* keep(item: any): TaskGen<boolean> {
+        return yield* bool(ctx, yield* evalWithIt(ctx, form!, item));
+    }
+    if (iterable instanceof Map) {
+        const out = new Map();
+        for (const entry of iterable)
+            if (yield* keep(entry)) out.set(entry[0], entry[1]);
+        return out;
+    }
+    if (typeof iterable === "string") {
+        let out = "";
+        for (const ch of iterable) if (yield* keep(ch)) out += ch;
+        return out;
+    }
+    if (iterable instanceof Set) {
+        const out = new Set();
+        for (const item of iterable) if (yield* keep(item)) out.add(item);
+        return out;
+    }
+    const out: any[] = [];
+    for (const item of iterable) if (yield* keep(item)) out.push(item);
+    return out;
+};
+
+/**
+ * `values |*> form`: replace each item with the form's value, evaluated with
+ * `it` bound to the item. A Map keeps its keys and maps its entries' values; a
+ * string maps to a list of the results, since they need not be characters.
+ */
+export const mapPipeImpl: FormImpl = function* (ctx, node) {
+    const { 0: lhs, 1: form } = node.children!;
+    const iterable = yield* ctx.task.eval(lhs!, ctx, []);
+    if (!isIterable(iterable))
+        return yield* handleError(
+            ctx,
+            new BTypeError("backolon.call.splat.not_iterable", [iterable]),
+        );
+    if (iterable instanceof Map) {
+        const out = new Map();
+        for (const { 0: key, 1: value } of iterable)
+            out.set(key, yield* evalWithIt(ctx, form!, value));
+        return out;
+    }
+    if (iterable instanceof Set) {
+        const out = new Set();
+        for (const item of iterable)
+            out.add(yield* evalWithIt(ctx, form!, item));
+        return out;
+    }
+    const out: any[] = [];
+    for (const item of iterable) out.push(yield* evalWithIt(ctx, form!, item));
+    return out;
 };
 
 /** Thrown by a `with` handler when `__exit__` suppresses an error. */
