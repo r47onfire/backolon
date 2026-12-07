@@ -936,14 +936,14 @@ describe.skipIf(Boolean(process.env.NO_RECURSION_STRESS))(
     () => {
         const MEMOIZE =
             "let memoize = fn(f) let cache = [:]; fn(x) x in cache ? cache.(x) : (cache.(x) = f(x)) end end";
-        const MEMOIZE_F = (f: (a: number) => number) => {
-            const cache: Record<string, number> = {};
-            return (a: number) => (cache["" + a] ??= f(a));
+        const MEMOIZE_F = (f: (a: bigint) => bigint) => {
+            const cache: Record<string, bigint> = {};
+            return (a: bigint) => (cache["" + a] ??= f(a));
         };
         testTest(test, "A000142 (factorial)", (vm) => {
-            const x = 100;
-            const factorial = (a: number): number =>
-                a > 1 ? a * factorial(a - 1) : 1;
+            const x = 100n;
+            const factorial = (a: bigint): bigint =>
+                a > 1 ? a * factorial(a - 1n) : 1n;
             expectEval(
                 vm,
                 `let factorial = fn(a) a > 1 ? a * factorial(a - 1) : 1 end; factorial ${x}`,
@@ -952,9 +952,9 @@ describe.skipIf(Boolean(process.env.NO_RECURSION_STRESS))(
             );
         });
         testTest(test, "A000045 (Fibonacci sequence)", (vm) => {
-            const x = 100;
+            const x = 100n;
             const fibonacci = MEMOIZE_F((a) =>
-                a < 2 ? a : fibonacci(a - 1) + fibonacci(a - 2),
+                a < 2 ? a : fibonacci(a - 1n) + fibonacci(a - 2n),
             );
             expectEval(
                 vm,
@@ -964,9 +964,9 @@ describe.skipIf(Boolean(process.env.NO_RECURSION_STRESS))(
             );
         });
         testTest(test, "A005185 (Hofstadter 'Q' sequence)", (vm) => {
-            const x = 80;
+            const x = 80n;
             const q = MEMOIZE_F((a) =>
-                a < 3 ? 1 : q(a - q(a - 1)) + q(a - q(a - 2)),
+                a < 3 ? 1n : q(a - q(a - 1n)) + q(a - q(a - 2n)),
             );
             expectEval(
                 vm,
