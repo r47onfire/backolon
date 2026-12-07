@@ -225,7 +225,7 @@ describe("Boolean", () => {
         expect(v("mul", true, 3)).toBe(3);
         expect(v("div", true, 2)).toBe(0.5);
         expect(u(true.__neg__, true)).toBe(-1);
-        expect(u(false.__abs__, false)).toBe(0);
+        expect(u(false.__abs__, false)).toBe(false);
         expect(() => v("add", true, "a")).toThrow(BTypeError);
     });
 

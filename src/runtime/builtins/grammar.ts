@@ -71,11 +71,16 @@ import {
     nameValue,
     needleInHaystackImpl,
     negateImpl,
+    quasiquoteImpl,
+    quoteImpl,
     normalPredicateImpl,
     notImpl,
     numberValue,
     posImpl,
     refImpl,
+    unquoteImpl,
+    unquoteSplicingImpl,
+    valueImpl,
     richCollectionImpl,
     simpleLetImpl,
     stringValue,
@@ -661,7 +666,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
                     rule("member_prefix"),
                 ),
                 donate(rule("kw_arg_op")),
-                rule("assign_rev"),
+                rule("expr"),
             ),
         ),
     },
@@ -1177,9 +1182,15 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
     abs: { def: op("operator", "+"), run: makeFormFunc(posImpl) },
     not: { def: op("operator", "!"), run: makeFormFunc(notImpl) },
     bit_not: { def: op("operator", "~"), run: makeFormFunc(bitNotImpl) },
-    quote: { def: op("operator", "`") },
-    unquote: { def: op("operator", "$") },
-    unquote_splicing: { def: op("operator", "$.") },
+    quote: { def: op("operator", "`"), run: makeFormFunc(quoteImpl) },
+    unquote: { def: op("operator", "$"), run: makeFormFunc(unquoteImpl) },
+    unquote_splicing: {
+        def: op("operator", "$."),
+        run: makeFormFunc(unquoteSplicingImpl),
+    },
+    // never produced by parsing: the synthetic form an unquote's value is
+    // embedded as, built by the template rewrite
+    value: { def: nothing(), run: makeFormFunc(valueImpl) },
     special: { def: op("operator", "@") },
     lazy: { def: op("operator", "^") },
     ref: { def: op("operator", "&"), run: makeFormFunc(refImpl) },
@@ -1210,6 +1221,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
     number: {
         def: tag("number", alt(rule("hex"), rule("bin"), rule("dec"))),
         run: makeFormFunc(numberValue),
+        literal: true,
     },
     hex: {
         def: seq(ignored(lit("0x")), cut(), regex(/[a-f0-9]+/i)),
@@ -1241,6 +1253,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             ignored(tag("string", lit("'"))),
         ),
         run: makeFormFunc(stringValue),
+        literal: true,
     },
     r_part: { def: alt(rule("r_escape"), rule("r_body")) },
     r_escape: {
@@ -1279,6 +1292,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             ignored(tag("string", lit('"'))),
         ),
         run: makeFormFunc(stringValue),
+        literal: true,
     },
     i_escape: {
         def: alt(
@@ -1367,6 +1381,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
         run: makeFormFunc(function* (ctx, node) {
             return node.children![0]!.type === "boolean_true";
         }),
+        literal: true,
     },
     boolean_true: { def: kw("boolean", "true", "True", "TRUE") },
     boolean_false: { def: kw("boolean", "false", "False", "FALSE") },
@@ -1425,6 +1440,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
                 op("punctuation", "}"),
             ),
         ),
+        run: makeFormFunc(quasiquoteImpl),
     },
     par_exp: {
         def: ssep(

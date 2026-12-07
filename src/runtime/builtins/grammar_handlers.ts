@@ -1,5 +1,5 @@
 import { issubclass } from "@r47onfire/game-math";
-import { CSTNode } from "@r47onfire/nebula";
+import { CSTNode, traverseCST } from "@r47onfire/nebula";
 import { isArray, last } from "lib0/array";
 import { abs } from "lib0/math";
 import { StackEntryKind } from "../../errors";
@@ -33,7 +33,7 @@ import {
     type ComparisonOp,
 } from "../../obj/protocol";
 import { objectEntries, type Identifier } from "../../utils";
-import { Block, BLOCK_SIG } from "../block";
+import { Block, BLOCK_SIG, formValue, makeValueForm } from "../block";
 import { callValue } from "../call";
 import type { Context } from "../context";
 import { Env, gensym } from "../env";
@@ -601,6 +601,140 @@ export const bitNotImpl = simpleUnaryHelper("invert");
 
 /** `+x`: the operand's `__abs__`. */
 export const posImpl = simpleUnaryHelper("abs");
+
+/**
+ * `` `form ``: quote. A name quotes to its own text; anything else quotes to a
+ * block holding the form, which evaluates it in the environment the quote was
+ * written in when called.
+ */
+export const quoteImpl: FormImpl = function* (ctx, node) {
+    const form = node.children![0]!;
+    if (form.type === "name") return leafText(form);
+    if (ctx.task.grammar[form.type]?.literal)
+        return yield* ctx.task.eval(form, ctx, []);
+    return new Block([form], ctx.env);
+};
+
+/** A synthetic `value` form: evaluates to the value an unquote embedded. */
+export const valueImpl: FormImpl = function* (ctx, node) {
+    return formValue(node);
+};
+
+/** An unquote that reaches evaluation was never inside a template. */
+export const unquoteImpl: FormImpl = function* (ctx, node) {
+    return yield* handleError(
+        ctx,
+        new BTypeError("backolon.eval.quasiquote.too_many_unquotes", [node]),
+    );
+};
+
+/** An unquote-splicing that reaches evaluation has nothing to splice into. */
+export const unquoteSplicingImpl: FormImpl = function* (ctx, node) {
+    return yield* handleError(
+        ctx,
+        new BTypeError("backolon.eval.quasiquote.bad_splice", [node]),
+    );
+};
+
+/** Node types whose children are a sequence of forms a `$.` can splice into. */
+const SPLICEABLE_PARENTS: ReadonlySet<string> = new Set(["exprs", "args"]);
+
+/**
+ * `{...}`: a template. The unquotes that belong to this template (depth 1) are
+ * evaluated and embedded in the form; the result is a block holding the
+ * rewritten forms, in the environment the template was written in. Deeper
+ * unquotes belong to nested templates and are left for them.
+ *
+ * The rewrite goes through the CST rewriter in three passes: gather the depth-1
+ * unquotes and unquote-splicing, compute what each one is replaced with
+ * (evaluating it -- the rewriter itself is synchronous, so this cannot happen
+ * inside a visitor), then walk again to apply the replacements.
+ */
+export const quasiquoteImpl: FormImpl = function* (ctx, node) {
+    const exprs = node.children![0]!;
+    // Pass 1: gather. Visits are pre-order, so a node's depth -- the
+    // quasiquote depth of the region it sits in -- is computed from its
+    // parent's: entering a template deepens it, entering an unquote's
+    // operand shallows it.
+    const depths = new WeakMap<CSTNode<any>, number>();
+    const gathered: [node: CSTNode<any>, parent: CSTNode<any> | null][] = [];
+    traverseCST(exprs, (path) => {
+        const { node: current, parent } = path;
+        const depth =
+            parent === null
+                ? 1
+                : (depths.get(parent) ?? 1) +
+                  (parent.type === "quasiquote"
+                      ? 1
+                      : parent.type === "unquote" ||
+                          parent.type === "unquote_splicing"
+                        ? -1
+                        : 0);
+        depths.set(current, depth);
+        if (
+            depth === 1 &&
+            (current.type === "unquote" || current.type === "unquote_splicing")
+        ) {
+            gathered.push([current, parent] as const);
+            path.skip();
+        }
+    });
+    // Pass 2: compute the replacements.
+    const replacements = new Map<CSTNode<any>, CSTNode<any>[]>();
+    for (let i = 0; i < gathered.length; i++) {
+        const { 0: unquote, 1: parent } = gathered[i]!;
+        if (
+            unquote.type === "unquote_splicing" &&
+            (parent === null || !SPLICEABLE_PARENTS.has(parent.type ?? ""))
+        )
+            return yield* handleError(
+                ctx.addTraceback(
+                    undefined,
+                    unquote.span,
+                    StackEntryKind.SYNTAX,
+                ),
+                new BTypeError("backolon.eval.quasiquote.bad_splice", [
+                    unquote,
+                ]),
+            );
+        const value = yield* ctx.task.eval(unquote.children![0]!, ctx, []);
+        if (unquote.type === "unquote") {
+            replacements.set(unquote, [makeValueForm(unquote.span, value)]);
+        } else if (
+            parent !== null &&
+            SPLICEABLE_PARENTS.has(parent.type ?? "")
+        ) {
+            if (value instanceof Block) replacements.set(unquote, value.forms);
+            else if (isArray(value))
+                replacements.set(
+                    unquote,
+                    value.map((element) =>
+                        makeValueForm(unquote.span, element),
+                    ),
+                );
+            else
+                return yield* handleError(
+                    ctx.addTraceback(
+                        undefined,
+                        unquote.span,
+                        StackEntryKind.SYNTAX,
+                    ),
+                    new BTypeError("backolon.eval.quasiquote.bad_splice", [
+                        value,
+                    ]),
+                );
+        }
+    }
+    // Pass 3: apply them.
+    const processed = traverseCST(exprs, (path) => {
+        const replacement = replacements.get(path.node);
+        if (replacement !== undefined) {
+            path.replaceWith(...replacement);
+            path.skip();
+        }
+    });
+    return new Block([...processed.children], ctx.env);
+};
 
 /** `!x`: the boolean negation of the operand's truthiness. */
 export const notImpl: FormImpl = function* (ctx, node) {

@@ -40,6 +40,8 @@ export type BackolonErrorArgs = {
     "backolon.eval.bad_length": [obj: any, bad: any];
     "backolon.eval.not_a_boolean": [obj: any, bad: any];
     "backolon.eval.mixed_list_and_map": [];
+    "backolon.eval.quasiquote.too_many_unquotes": [node: CSTNode<any>];
+    "backolon.eval.quasiquote.bad_splice": [obj: any];
     "backolon.eval.panic": [e: any];
     "backolon.string.unknown_escape": [esc: any];
     "backolon.import.main_cycle": [];
@@ -112,6 +114,10 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
     "backolon.eval.not_a_boolean":
         "{1|type} returned by {0|type}.__bool__ can't be interpreted as a boolean",
     "backolon.eval.mixed_list_and_map": "mixed list and map items",
+    "backolon.eval.quasiquote.too_many_unquotes":
+        "too many unquotes for the enclosing quasiquotes",
+    "backolon.eval.quasiquote.bad_splice":
+        "unquote splicing needs a block or list to splice, got {0|type}",
     "backolon.eval.panic": "Javascript error: {0}",
     "backolon.string.unknown_escape": "unknown escape {0}",
     "backolon.import.main_cycle": "main module imported itself",

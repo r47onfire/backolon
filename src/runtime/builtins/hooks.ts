@@ -12,6 +12,11 @@ export interface BackolonGrammarHooks {
      */
     pure?: boolean;
     /**
+     * Flag to note to `quote` that this form is a literal and is safe to ignore
+     * quoting.
+     */
+    literal?: boolean;
+    /**
      * Handler to handle when this node is the target of an assignment or a
      * declaration and the value being distributed is composite: the form knows
      * how the value's parts correspond to its subpatterns.

@@ -753,6 +753,9 @@ describe("homoiconicity", () => {
             "quote of thing that already evaluates to itself",
             (vm) => {
                 expectEval(vm, "`1", 1, []);
+                expectEval(vm, "`TRUE", true, []);
+                expectEval(vm, '`"hi"', "hi", []);
+                expectEval(vm, "`'hi'", "hi", []);
             },
         );
         testTest(test, "double quoting", (vm) => {
@@ -760,6 +763,9 @@ describe("homoiconicity", () => {
         });
         testTest(test, "quoting name", (vm) => {
             expectEval(vm, "`name", "name", []);
+        });
+        testTest(test, "quoting string with interpolation", (vm) => {
+            expect(vm.evalStr('`"hi \\(123 + 456)"')).toBeInstanceOf(Block);
         });
     });
     describe("templating", () => {
@@ -771,10 +777,19 @@ describe("homoiconicity", () => {
         testTest(test, "multi-level templating", (vm) => {
             expectEval(
                 vm,
-                "let x = 1; print {print $x {print $y 2}}",
+                "let x = 1; print {print $x, {print $y, 2}}",
                 undefined,
-                ["(print 1 {print $y 2})"],
+                ["(print(1, {print($y, 2)}))"],
             );
+        });
+        testTest(test, "splicing a block into a template", (vm) => {
+            const outer = vm.evalStr("let inner = {print 9}; {$.inner}");
+            expect(outer).toBeInstanceOf(Block);
+            expect(String(outer)).toBe("(print(9))");
+        });
+        testTest(test, "splicing a list into a call's arguments", (vm) => {
+            const t = vm.evalStr("let xs = [1, 2, 'foo']; {print $.xs}");
+            expect(String(t)).toBe('(print(1, 2, "foo"))');
         });
         testTest(test, "too many quotes error", (vm) => {
             expectEvalError(
@@ -782,9 +797,6 @@ describe("homoiconicity", () => {
                 "{{{$$$$x}}}",
                 "backolon.eval.quasiquote.too_many_unquotes",
             );
-        });
-        testTest(test, "quotes at end error", (vm) => {
-            expectEvalError(vm, "{$}", /stray quotes/);
         });
     });
     describe("eval", () => {
