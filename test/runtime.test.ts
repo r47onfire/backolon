@@ -391,6 +391,55 @@ describe("lambdas", () => {
             );
         },
     );
+    testTest(test, "macro splat", (vm) => {
+        const rest = vm.evalStr("let f = fn(...`rest) rest end; f(1, x + 2)");
+        expect(rest.map((n: any) => n.type)).toEqual(["number", "add"]);
+    });
+    testTest(test, "block splat", (vm) => {
+        expectEval(
+            vm,
+            "let f = fn(...^bs) let m = [`a: 2, `b: 4] in bs.(0)(m) + bs.(1)(m) end end; f(1 + a, 3 + b)",
+            10,
+            [],
+        );
+    });
+    testTest(test, "macro splat lazy computed error", (vm) => {
+        expectEvalError(
+            vm,
+            "let f = fn(...`rest) rest end; f(...[1, 2])",
+            "backolon.call.lazy_computed",
+        );
+    });
+    testTest(test, "macro keyword splat", (vm) => {
+        const kw = vm.evalStr("let f = fn(...:`kw) kw end; f(a: 1)");
+        expect(kw.a.type).toBe("number");
+    });
+    testTest(test, "@key", (vm) => {
+        const f = vm.evalStr("fn() @name end");
+        expect(vm.call(f, { name: "foo" }, [], f.closureEnv)).toBe("foo");
+    });
+    testTest(test, "@.(key)", (vm) => {
+        const f = vm.evalStr("let k = 'name'; fn() @.(k) end");
+        expect(vm.call(f, { name: "foo" }, [], f.closureEnv)).toBe("foo");
+    });
+    testTest(test, "@name write", (vm) => {
+        const f = vm.evalStr("fn() @count += 1 end");
+        const obj = { count: 41 };
+        vm.call(f, obj, [], f.closureEnv);
+        expect(obj.count).toBe(42);
+    });
+    testTest(test, "@name with no this", (vm) => {
+        expectEvalError(vm, "(fn() @name end)()", "backolon.eval.no_this");
+    });
+    testTest(test, ".options", (vm) => {
+        const f = vm.evalStr("fn(mode: [`fast: 40 + a, `slow: 7]) mode");
+        expect(vm.evalStr("f(.slow)", { f })).toBe(7);
+        expect(vm.evalStr("let a = 2; f(.fast)", { f })).toBe(42);
+        expect(vm.evalStr("f(1)", { f })).toBe(1);
+        expect(() => vm.evalStr("f(.nope)", { f })).toThrow(
+            "backolon.call.no_such_option",
+        );
+    });
 });
 describe("lambdas callable from Javascript", () => {
     testTest(test, "instanceof", (vm) => {

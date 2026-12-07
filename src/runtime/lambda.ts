@@ -14,6 +14,12 @@ import { Env, gensym } from "./env";
 import { Signal } from "./signal";
 import type { BackolonVM, TaskGen } from "./vm";
 
+/**
+ * The environment key a lambda's `this` is bound under for the duration of an
+ * invocation, so `@` forms in the body can reach it.
+ */
+export const THIS_KEY = Symbol("@this");
+
 /** Thrown by a lambda's `return` function. */
 class Return extends Signal {
     constructor(
@@ -46,9 +52,10 @@ export class Lambda extends NativelyCallable<Signature, any> {
         super(signature);
     }
 
-    *run(ctx: Context, _: any, realArgs: any[]): TaskGen<any> {
+    *run(ctx: Context, thisArg: any, realArgs: any[]): TaskGen<any> {
         const { head, tail, posRest, kwRest } = this[SIGNATURE];
         const bindings = new Map<Identifier, any>();
+        bindings.set(THIS_KEY, thisArg);
         let i = 0;
         let j;
         for (j = 0; j < head.length; j++) bindings.set(head[j]!, realArgs[i++]);

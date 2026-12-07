@@ -25,6 +25,7 @@ export type BackolonErrorArgs = {
     "backolon.call.missing_argument": [name: Identifier];
     "backolon.call.too_many_arguments": [];
     "backolon.call.unknown_keyword": [name: Identifier];
+    "backolon.call.no_such_option": [name: Identifier, options: Identifier[]];
     "backolon.call.splat.not_iterable": [obj: any];
     "backolon.call.kw_splat.not_a_mapping": [obj: any];
     "backolon.call.kw_splat.lazy_computed": [obj: any];
@@ -36,6 +37,7 @@ export type BackolonErrorArgs = {
     "backolon.eval.cst_type_not_runnable": [node: CSTNode<any>];
     "backolon.eval.not_a_cst_node": [obj: any];
     "backolon.eval.async": [];
+    "backolon.eval.no_this": [];
     "backolon.eval.no_length": [obj: any];
     "backolon.eval.bad_length": [obj: any, bad: any];
     "backolon.eval.not_a_boolean": [obj: any, bad: any];
@@ -89,6 +91,8 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
     "backolon.call.missing_argument": "missing value for required argument {0}",
     "backolon.call.too_many_arguments": "too many arguments",
     "backolon.call.unknown_keyword": "unknown keyword argument {0}",
+    "backolon.call.no_such_option":
+        "{1.length|switch{0}{option not valid here}{no such option {0} (available options are: {1|join(, )}}}",
     "backolon.call.splat.not_iterable":
         "{0|type} cannot be unpacked because it is not iterable",
     "backolon.call.kw_splat.not_a_mapping":
@@ -108,6 +112,7 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
     "backolon.eval.not_a_cst_node": "cannot run {0|type} as a CST node",
     "backolon.eval.async":
         "attempted an asynchronous operation in a synchronous context",
+    "backolon.eval.no_this": "no this in scope for @",
     "backolon.eval.bad_length":
         "{1|type} returned by {0|type}.__len__ can't be interpreted as a length",
     "backolon.eval.no_length": "{0|type} object has no length",

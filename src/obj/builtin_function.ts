@@ -123,6 +123,12 @@ export interface SignatureParam {
      * meaningful when {@link SignatureParam.opt} is true.
      */
     defaultForm?: CSTNode<any>;
+    /**
+     * Named enum options: a mapping from an option's name to the expression for
+     * it. An argument written as an option (`.name`) for this parameter is
+     * filled by evaluating the mapped expression instead.
+     */
+    options?: Record<Identifier, CSTNode<any>>;
 }
 
 /**

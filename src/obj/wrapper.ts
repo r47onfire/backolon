@@ -73,7 +73,6 @@ export class MacroWrapper extends Wrapper {
         super();
     }
     protected *unwrap(ctx: Context): TaskGen<any> {
-        console.log("macro unwrap");
         return yield* ctx.task.eval(
             this.form,
             ctx.addTraceback(

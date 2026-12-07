@@ -36,8 +36,9 @@ import { objectEntries, type Identifier } from "../../utils";
 import { Block, BLOCK_SIG, formValue, makeValueForm } from "../block";
 import { callValue } from "../call";
 import type { Context } from "../context";
+import { OPTIONS_KEY } from "../doargs";
 import { Env, gensym } from "../env";
-import { Lambda } from "../lambda";
+import { Lambda, THIS_KEY } from "../lambda";
 import { Signal } from "../signal";
 import {
     Handled,
@@ -640,6 +641,56 @@ export const valueImpl: FormImpl = function* (ctx, node) {
     return formValue(node);
 };
 
+/**
+ * An option (`.name`): selects one of the enum options of the parameter whose
+ * argument is being processed -- doargs exposes the parameter's options mapping
+ * under {@link OPTIONS_KEY} while it processes the argument -- and evaluates
+ * the expression mapped to the name.
+ */
+export const optionImpl: FormImpl = function* (ctx, node) {
+    const member = node.children![0]!;
+    const name =
+        member.type === "name"
+            ? leafText(member)
+            : yield* ctx.task.eval(member, ctx, []);
+    const { 0: options } = ctx.env.get(OPTIONS_KEY);
+    if (options === undefined || !Reflect.has(options, name))
+        return yield* handleError(
+            ctx,
+            new BTypeError("backolon.call.no_such_option", [
+                name,
+                options ? Reflect.ownKeys(options) : [],
+            ]),
+        );
+    return yield* ctx.task.eval(options[name], ctx, []);
+};
+
+/**
+ * A special form (`@name`, `@.(key)`): a reference to a member of the current
+ * `this`, which the enclosing lambda's invocation binds under {@link THIS_KEY}.
+ * Like an indexing, it evaluates to the member's reference, so it can be read
+ * or assigned through.
+ */
+export const specialImpl: FormImpl = function* (ctx, node) {
+    const { 0: thisValue, 1: found } = ctx.env.get(THIS_KEY);
+    if (!found || thisValue === undefined || thisValue === null)
+        return yield* handleError(
+            ctx,
+            new BTypeError("backolon.eval.no_this", []),
+        );
+    const operand = node.children![0]!;
+    let key: any;
+    if (operand.type === "name") key = leafText(operand);
+    else if (operand.type === "option") {
+        const member = operand.children![0]!;
+        key =
+            member.type === "name"
+                ? leafText(member)
+                : yield* ctx.task.eval(member, ctx, []);
+    } else key = yield* ctx.task.eval(operand, ctx, []);
+    return new RefWrapper(new IndexRef(thisValue, key));
+};
+
 /** An unquote that reaches evaluation was never inside a template. */
 export const unquoteImpl: FormImpl = function* (ctx, node) {
     return yield* handleError(
@@ -1229,6 +1280,20 @@ export const alwaysImpl: FormImpl = function* (ctx, node) {
     return result;
 };
 
+/**
+ * A rest parameter's name and kind: the splat's operand is the parameter's
+ * name, possibly under a macro (quote) or block prefix that gives the rest
+ * parameter that kind.
+ */
+const splatParam = (
+    operand: CSTNode<any>,
+): [name: Identifier, kind: SignatureParam["kind"]] =>
+    operand.type === "quote"
+        ? [leafText(operand.children![0]!), "macro"]
+        : operand.type === "block"
+          ? [leafText(operand.children![0]!), "block"]
+          : [leafText(operand), "normal"];
+
 function* signatureFromParams(
     ctx: Context,
     argsNode: CSTNode<any>,
@@ -1263,32 +1328,39 @@ function* signatureFromParams(
             case "block":
                 positional(leafText(first!), { kind: "block" });
                 break;
-            case "splat":
+            case "splat": {
+                const { 0: name, 1: kind } = splatParam(first!);
                 if (posRest)
                     return yield* handleError(
-                        ctx,
+                        ctx.addTraceback(name, first!.span, StackEntryKind.PARAMETER),
                         new BSyntaxError("backolon.call.duplicate_argument", [
                             first,
                         ]),
                     );
-                posRest = leafText(first!);
-                byName[posRest] = { kind: "normal" };
+                // The splat's operand may itself carry a kind prefix:
+                // ...`rest collects the argument forms, ...^rest a block
+                // per argument.
+                posRest = name;
+                byName[posRest] = { kind };
                 seenSplat = true;
                 break;
-            case "splat_kw":
+            }
+            case "splat_kw": {
+                const { 0: name, 1: kind } = splatParam(first!);
                 if (kwRest)
                     return yield* handleError(
-                        ctx,
+                        ctx.addTraceback(name, first!.span, StackEntryKind.PARAMETER),
                         new BSyntaxError("backolon.call.duplicate_argument", [
                             first,
                         ]),
                     );
-                kwRest = leafText(first!);
-                byName[kwRest] = { kind: "normal" };
+                kwRest = name;
+                byName[kwRest] = { kind };
                 break;
+            }
             default:
                 return yield* handleError(
-                    ctx,
+                    ctx.addTraceback(undefined, paramNode.span, StackEntryKind.PARAMETER),
                     new BSyntaxError("backolon.eval.cst_type_not_runnable", [
                         paramNode,
                     ]),

@@ -80,7 +80,9 @@ import {
     numberValue,
     posImpl,
     quasiquoteImpl,
+    optionImpl,
     quoteImpl,
+    specialImpl,
     reducePipeImpl,
     refImpl,
     richCollectionImpl,
@@ -1203,7 +1205,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
     // never produced by parsing: the synthetic form an unquote's value is
     // embedded as, built by the template rewrite
     value: { def: nothing(), run: makeFormFunc(valueImpl) },
-    special: { def: op("operator", "@") },
+    special: { def: op("operator", "@"), run: makeFormFunc(specialImpl) },
     block: { def: op("operator", "^") },
     ref: { def: op("operator", "&"), run: makeFormFunc(refImpl) },
     deref: { def: op("operator", "*"), run: makeFormFunc(derefImpl) },
@@ -1214,6 +1216,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
     unique_sym: { def: op("operator", "::") },
     option: {
         def: seq(op("operator", "."), lookahead(false, rule("number"))), // check to fix ".5" from parsing as an option
+        run: makeFormFunc(optionImpl),
     },
 
     // atoms: number, string, regex, boolean, null, collection literal, quasiquote, parenthesized expression, name

@@ -1,4 +1,5 @@
 import { CSTNode, Span } from "@r47onfire/nebula";
+import { id } from "lib0/function";
 import { BTypeError } from "../errors/classes";
 import { StackEntryKind } from "../errors/compress";
 import type { Signature, SignatureParam } from "../obj";
@@ -8,6 +9,13 @@ import type { Context } from "./context";
 import { Env } from "./env";
 import { handleError } from "./trycatch";
 import type { TaskGen } from "./vm";
+
+/**
+ * The environment key a parameter's enum options are exposed under while its
+ * argument is being processed, so an option form (`.name`) can find the mapping
+ * it selects from.
+ */
+export const OPTIONS_KEY = Symbol(".options");
 
 /**
  * Bind a call's given arguments against the callee's signature and return the
@@ -190,6 +198,11 @@ export function* doargs<P extends Signature>(
     // way its parameter's kind demands.
     const bound = new Map<Identifier, any>();
     const pool: any[] = [];
+    // Parallel to the pool: true for items that arrived as computed values
+    // (a splat's items, a computed call's arguments) rather than as forms
+    // processed for the rest parameter, which a macro or block rest
+    // parameter cannot accept.
+    const poolFromValue: boolean[] = [];
     const HOLE = Symbol("hole");
     const kwRecord: Record<Identifier, any> = {};
 
@@ -199,8 +212,17 @@ export function* doargs<P extends Signature>(
         inEnv: Env,
     ): TaskGen<any> {
         if (param.kind === "macro") return form;
-        if (param.kind === "block") return new Block([form], inEnv);
-        return yield* ctx.task.eval(form, ctx.setEnv(inEnv), []);
+        // A parameter with enum options exposes them under OPTIONS_KEY
+        // while its argument is processed, so an option form can find them.
+        const env =
+            param.options !== undefined
+                ? new Env(
+                      [inEnv],
+                      new Map<Identifier, any>([[OPTIONS_KEY, param.options]]),
+                  )
+                : inEnv;
+        if (param.kind === "block") return new Block([form], env);
+        return yield* ctx.task.eval(form, ctx.setEnv(env), []);
     }
 
     for (let i = 0; i < given.length; i++) {
@@ -229,6 +251,7 @@ export function* doargs<P extends Signature>(
                             ? yield* supply(byName[posRest]!, g.form, ctx.env)
                             : yield* ctx.task.eval(g.form, ctx, []),
                 );
+                poolFromValue.push(computed === true);
             } else if (g.hole) {
                 // the parameter is claimed, but nothing is bound for it:
                 // it falls to its default below
@@ -248,7 +271,10 @@ export function* doargs<P extends Signature>(
                     tbParam(undefined, g.form.span),
                     new BTypeError("backolon.call.splat.not_iterable", value),
                 );
-            for (const item of value) pool.push(item);
+            for (const item of value) {
+                pool.push(item);
+                poolFromValue.push(true);
+            }
         } else {
             // kwSplat: the entries claim parameters dynamically, so a lazy
             // or block parameter can only be filled this way by mistake.
@@ -285,8 +311,17 @@ export function* doargs<P extends Signature>(
                         );
                     claimed.add(key);
                     bound.set(key, v);
-                } else if (kwRest !== undefined) kwRecord[key] = v;
-                else
+                } else if (kwRest !== undefined) {
+                    if (byName[kwRest]!.kind !== "normal")
+                        return yield* handleError(
+                            tbParam(key, g.form.span),
+                            new BTypeError(
+                                "backolon.call.kw_splat.lazy_computed",
+                                [key],
+                            ),
+                        );
+                    kwRecord[key] = v;
+                } else
                     return yield* handleError(
                         tbParam(key, g.form.span),
                         new BTypeError("backolon.call.unknown_keyword", [key]),
@@ -307,6 +342,7 @@ export function* doargs<P extends Signature>(
         claimed.add(name);
         if (poolFront >= pool.length) return; // nothing left: default
         const value = fromBack ? pool.pop() : pool[poolFront++];
+        if (fromBack) poolFromValue.pop();
         if (value === HOLE) return; // an empty slot: default
         if (byName[name]!.kind !== "normal")
             return yield* handleError(
@@ -323,8 +359,18 @@ export function* doargs<P extends Signature>(
     // A hole no parameter claimed is an explicitly missing rest argument, so just use undefined.
     for (let i = poolFront; i < pool.length; i++)
         restValues.push(pool[i] === HOLE ? undefined : pool[i]);
+    if (
+        posRest !== undefined &&
+        byName[posRest]!.kind !== "normal" &&
+        poolFromValue.slice(poolFront).some(id)
+    )
+        return yield* handleError(
+            ctx,
+            new BTypeError("backolon.call.lazy_computed", [posRest]),
+        );
     if (restValues.length > 0 && posRest === undefined)
         return yield* handleError(
+            // TODO: point to first extra argument if given.
             ctx,
             new BTypeError("backolon.call.too_many_arguments"),
         );

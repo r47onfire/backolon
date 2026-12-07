@@ -2,8 +2,6 @@ import { isArray, last } from "lib0/array";
 import { isString } from "lib0/function";
 import { stringify } from "lib0/json";
 
-// TODO: rewrite this to use a Nebula grammar
-
 /**
  * Documentation tree markup node
  *
@@ -100,27 +98,6 @@ export const firstLineRegex = (
 };
 
 /**
- * Wraps the parser to print a warning (`console.warn()`) that the tag name is
- * not recommended or deprecated. The behavior is the same as the given parser
- * (the parameters are just passed directly).
- *
- * @param newName The preferred name that should be used instead
- * @param parser The implementation of the parser
- * @returns The wrapped parser
- */
-export const deprecateTag = (
-    newName: string,
-    parser: DocMetadataParser,
-): DocMetadataParser => {
-    return (lines, tag) => {
-        console.warn(
-            `${stringify(tag)} is deprecated, use ${stringify(newName)} instead`,
-        );
-        return parser(lines, tag);
-    };
-};
-
-/**
  * Parser for a param tag (pretty common) with the form `{type} name -
  * description` or `{type} [name=default] - description`
  */
@@ -176,49 +153,6 @@ export const ThrowsTag: DocMetadataParser = firstLineRegex(
     },
 );
 
-/**
- * Splits a parameter list fragment into documentation nodes: bare words become
- * inline code, while parenthesised groups become italics.
- */
-const parameterChunks = (s: string): DocNode[] => [
-    ...s
-        .matchAll(/\w+|(\(.+?\))/g)
-        .map((part) => ["i", part[1] ? part[0] : ["c", part[0]]] as DocNode),
-];
-
-/** Metadata parsers used for the JEB stack machine opcode docstrings */
-export const OpcodeParsers: Record<string, DocMetadataParser> = {
-    // Immediate arguments documentation names
-    imm: firstLineRegex(/^.*$/, (match) => {
-        return { name: ["p", ...parameterChunks(match[0]! ?? "")] };
-    }),
-    // Param of immediate (should be level 2)
-    param: ParamTag,
-    // Property (for object types)
-    prop: ParamTag,
-    // Stack-effect diagram
-    sed(lines, tag) {
-        if (lines.length !== 1)
-            throw new Error("expected 1 line to sed tag for opcode");
-        const line = lines[0]!;
-        const parts = line.split("--");
-        if (parts.length !== 2)
-            throw new Error(
-                "expected -- to separate 2 halves in sed tag for opcode",
-            );
-        return {
-            tag,
-            description: [
-                ...parameterChunks(parts[0]!),
-                "--",
-                ...parameterChunks(parts[1]!),
-            ],
-        };
-    },
-    // errors thrown
-    throws: ThrowsTag,
-};
-
 /** Metadata parser for the func or macro tags */
 export const FuncOrMacroTag: DocMetadataParser = (lines, tag) => {
     return {
@@ -233,18 +167,16 @@ export const FuncOrMacroTag: DocMetadataParser = (lines, tag) => {
     };
 };
 
-const deprecatedFunction = /* @__PURE__ */ deprecateTag("func", FuncOrMacroTag);
-const deprecatedReturn = /* @__PURE__ */ deprecateTag("returns", ReturnsTag);
-
-/** Metadata parsers used for the high(er)-level JEB function or macro docstrings */
+/** Metadata parsers used for the high(er)-level function or macro docstrings */
 export const FunctionOrMacroParsers: Record<string, DocMetadataParser> = {
     func: FuncOrMacroTag,
     macro: FuncOrMacroTag,
-    function: deprecatedFunction,
     // code block gets a special var injected
     injected: ParamTag,
     // Param of function or macro
     param: ParamTag,
+    // .option on a parameter
+    option: ParamTag,
     // param that is a variable name gets assigned this value
     receives: ReturnsTag,
     // Property (for object types)
@@ -252,7 +184,6 @@ export const FunctionOrMacroParsers: Record<string, DocMetadataParser> = {
     // errors thrown
     throws: ThrowsTag,
     // Returns value
-    return: deprecatedReturn,
     returns: ReturnsTag,
     // present if the function is marked as pure
     pure: EmptyTag,
