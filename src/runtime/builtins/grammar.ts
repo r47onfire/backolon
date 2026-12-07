@@ -1213,7 +1213,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
     sym: { def: op("operator", ":") },
     unique_sym: { def: op("operator", "::") },
     option: {
-        def: seq(op("operator", "."), lookahead(false, rule("number"))), // check to fix ".5" from parsing as an option
+        def: seq(op("operator", "."), lookahead(true, rule("name"))), // .options can only be a name
     },
 
     // atoms: number, string, regex, boolean, null, collection literal, quasiquote, parenthesized expression, name
