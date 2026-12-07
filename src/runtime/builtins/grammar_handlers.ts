@@ -19,19 +19,16 @@ import {
 import {
     bool,
     compare,
-    IndexRef,
     length,
-    NameRef,
     nodeToRef,
     None,
     NoneWrapper,
     NotImplemented,
-    Ref,
-    RefWrapper,
     runBinaryMethod,
     type ComparisonOp,
 } from "../../obj/protocol";
-import { TailCall } from "../../obj/wrapper";
+import { IndexRef, NameRef, Ref } from "../../obj/ref";
+import { RefWrapper, TailCall } from "../../obj/wrapper";
 import { objectEntries, type Identifier } from "../../utils";
 import { Block, BLOCK_SIG, formValue, makeValueForm } from "../block";
 import { callValue } from "../call";

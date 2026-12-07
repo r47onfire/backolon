@@ -13,20 +13,23 @@ import {
     BTypeError,
     Builtin,
     english,
+    Finder,
     Importer,
+    IndexRef,
     IndexResolver,
     Lambda,
     MacroWrapper,
     Module,
     NativelyCallable,
     NO_ARGS_SIG,
+    None,
+    NotImplemented,
     NotImplementedError,
     ONE_ARG_SIG,
+    Ref,
     type Signature,
     type TaskGen,
 } from "../src";
-import { IndexRef, None, NotImplemented, Ref } from "../src/obj/protocol";
-import { Finder } from "../src/runtime/modules/finder";
 
 type VFS = Record<string, string>;
 

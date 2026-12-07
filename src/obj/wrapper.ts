@@ -1,7 +1,8 @@
 import type { CSTNode } from "@r47onfire/nebula";
 import { StackEntryKind } from "../errors";
-import type { Context, TaskGen, Env } from "../runtime";
+import { type Context, type Env, type TaskGen, callValue } from "../runtime";
 import { Builtin, NO_ARGS_SIG } from "./builtin_function";
+import { Ref } from "./ref";
 
 /**
  * A value that wraps another value: produces the wrapped value from
@@ -82,5 +83,20 @@ export class MacroWrapper extends Wrapper {
             ),
             [],
         );
+    }
+}
+
+/**
+ * The wrapper a location-producing form evaluates to: evaluation reads it (its
+ * unwrap is the reference's `__get__`), while a caller that whitelists wrappers
+ * -- the assignment machinery -- receives it whole and resolves it back to the
+ * reference inside.
+ */
+export class RefWrapper extends Wrapper {
+    constructor(readonly ref: Ref) {
+        super();
+    }
+    protected *unwrap(ctx: Context): TaskGen<any> {
+        return yield* callValue(ctx, this.ref.__get__, this.ref, []);
     }
 }
