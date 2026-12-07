@@ -1,8 +1,8 @@
 import type { CSTNode } from "@r47onfire/nebula";
 import { BNameError, BTypeError } from "../errors/classes";
 import { StackEntryKind } from "../errors/compress";
-import { callValue } from "../runtime/call";
 import type { Context, Env, TaskGen } from "../runtime";
+import { callValue } from "../runtime/call";
 import { handleError } from "../runtime/trycatch";
 import type { Task } from "../runtime/vm";
 import {
@@ -126,6 +126,12 @@ export interface NoncommutativeMathable {
     __div__: Callable<typeof ONE_ARG_SIG, any>;
     __matmul__?: Callable<typeof ONE_ARG_SIG, any>;
     __pow__?: Callable<typeof ONE_ARG_SIG, any>;
+    __mod__?: Callable<typeof ONE_ARG_SIG, any>;
+    __and__?: Callable<typeof ONE_ARG_SIG, any>;
+    __or__?: Callable<typeof ONE_ARG_SIG, any>;
+    __xor__?: Callable<typeof ONE_ARG_SIG, any>;
+    __shl__?: Callable<typeof ONE_ARG_SIG, any>;
+    __shr__?: Callable<typeof ONE_ARG_SIG, any>;
 }
 export interface Negateable {
     __neg__: Callable<typeof NO_ARGS_SIG, any>;
@@ -158,6 +164,16 @@ export interface Mathable extends NoncommutativeMathable {
     __rdiv__: Callable<typeof ONE_ARG_SIG, any>;
     __rmatmul__?: Callable<typeof ONE_ARG_SIG, any>;
     __rpow__?: Callable<typeof ONE_ARG_SIG, any>;
+    __rmod__?: Callable<typeof ONE_ARG_SIG, any>;
+    __rand__?: Callable<typeof ONE_ARG_SIG, any>;
+    __ror__?: Callable<typeof ONE_ARG_SIG, any>;
+    __rxor__?: Callable<typeof ONE_ARG_SIG, any>;
+    __rshl__?: Callable<typeof ONE_ARG_SIG, any>;
+    __rshr__?: Callable<typeof ONE_ARG_SIG, any>;
+}
+
+export interface Invertable {
+    __invert__: Callable<typeof NO_ARGS_SIG, any>;
 }
 
 export interface Comparable {

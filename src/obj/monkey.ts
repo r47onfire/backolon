@@ -1,5 +1,5 @@
 import { isArray } from "lib0/array";
-import { abs, max } from "lib0/math";
+import { add, max } from "lib0/math";
 import { BValueError, DivideByZeroError } from "../errors/classes";
 import { callValue } from "../runtime/call";
 import type { Context } from "../runtime/context";
@@ -17,6 +17,7 @@ import {
     Comparable,
     ComparisonOp,
     Container,
+    Invertable,
     Mathable,
     Negateable,
     NotImplemented,
@@ -25,7 +26,8 @@ import {
 } from "./protocol";
 
 declare global {
-    interface Number extends Mathable, Negateable, Absable, Comparable {}
+    interface Number
+        extends Mathable, Negateable, Absable, Comparable, Invertable {}
     interface BigInt extends Number {}
     /** Bool is treated as an int subclass */
     interface Boolean extends Number {}
@@ -53,182 +55,101 @@ declare global {
     interface Function extends CallableObject<typeof ARGUMENTS_SIG, unknown> {}
 }
 
-Number.prototype.__add__ = new Builtin(function* (this: number, ctx, other) {
-    if (typeof other === "boolean") other = Number(other);
-    if (typeof other === "bigint") {
-        if (Number.isInteger(Number(this))) {
-            return BigInt(this) + other;
+const numberBinaryOp = (
+    op: (a: any, b: any) => any,
+    reflect = false,
+    zeroCheck = false,
+) =>
+    new Builtin(function* (this: number, ctx, other) {
+        if (typeof other === "boolean") other = Number(other);
+        if (typeof other === "bigint") {
+            if (Number.isInteger(Number(this))) {
+                if (zeroCheck && (reflect ? this === 0 : other === 0n)) {
+                    return yield* handleError(
+                        ctx,
+                        new DivideByZeroError(
+                            "backolon.operator.divide_by_zero",
+                            [this],
+                        ),
+                    );
+                }
+                const bigThis = BigInt(this);
+                return reflect ? op(other, bigThis) : op(bigThis, other);
+            }
+            const numberOther = Number(other);
+            return reflect ? op(numberOther, this) : op(this, numberOther);
         }
-        return this + Number(other);
-    }
-    if (typeof other === "number") {
-        return this + other;
-    }
-    return NotImplemented;
-}, ONE_ARG_SIG);
+        if (typeof other === "number") {
+            return reflect ? op(other, this) : op(this, other);
+        }
+        return NotImplemented;
+    }, ONE_ARG_SIG);
 
+const numberUnaryOp = (op: (x: number | bigint) => number | bigint) =>
+    new Builtin(function* (this: number) {
+        return op(this);
+    }, NO_ARGS_SIG);
+
+Number.prototype.__add__ = numberBinaryOp(add);
 // addition is commutative, conversions included
 Number.prototype.__radd__ = Number.prototype.__add__;
-
-Number.prototype.__sub__ = new Builtin(function* (this: number, ctx, other) {
-    if (typeof other === "boolean") other = Number(other);
-    if (typeof other === "bigint") {
-        if (Number.isInteger(Number(this))) {
-            return BigInt(this) - other;
-        }
-        return this - Number(other);
-    }
-    if (typeof other === "number") {
-        return this - other;
-    }
-    return NotImplemented;
-}, ONE_ARG_SIG);
-
-Number.prototype.__rsub__ = new Builtin(function* (this: number, ctx, other) {
-    if (typeof other === "boolean") other = Number(other);
-    if (typeof other === "bigint") {
-        if (Number.isInteger(Number(this))) {
-            return other - BigInt(this);
-        }
-        return Number(other) - this;
-    }
-    if (typeof other === "number") {
-        return other - this;
-    }
-    return NotImplemented;
-}, ONE_ARG_SIG);
-
-Number.prototype.__mul__ = new Builtin(function* (this: number, ctx, other) {
-    if (typeof other === "boolean") other = Number(other);
-    if (typeof other === "bigint") {
-        if (Number.isInteger(Number(this))) {
-            return BigInt(this) * other;
-        }
-        return this * Number(other);
-    }
-    if (typeof other === "number") {
-        return this * other;
-    }
-    return NotImplemented;
-}, ONE_ARG_SIG);
-
+Number.prototype.__sub__ = numberBinaryOp((a, b) => a - b);
+Number.prototype.__rsub__ = numberBinaryOp((a, b) => a - b, true);
+Number.prototype.__mul__ = numberBinaryOp((a, b) => a * b);
 // multiplication is commutative, conversions included
 Number.prototype.__rmul__ = Number.prototype.__mul__;
+Number.prototype.__div__ = numberBinaryOp((a, b) => a / b, false, true);
+Number.prototype.__rdiv__ = numberBinaryOp((a, b) => a / b, true, true);
+Number.prototype.__mod__ = numberBinaryOp((a, b) => a % b, false, true);
+Number.prototype.__rmod__ = numberBinaryOp((a, b) => a % b, true, true);
+Number.prototype.__pow__ = numberBinaryOp((a, b) => a ** b);
+Number.prototype.__rpow__ = numberBinaryOp((a, b) => a ** b, true);
+Number.prototype.__and__ = numberBinaryOp((a, b) => a & b);
+// bitwise and is commutative, conversions included
+Number.prototype.__rand__ = Number.prototype.__and__;
+Number.prototype.__or__ = numberBinaryOp((a, b) => a | b);
+// bitwise or is commutative, conversions included
+Number.prototype.__ror__ = Number.prototype.__or__;
+Number.prototype.__xor__ = numberBinaryOp((a, b) => a ^ b);
+// bitwise xor is commutative, conversions included
+Number.prototype.__rxor__ = Number.prototype.__xor__;
+Number.prototype.__shl__ = numberBinaryOp((a, b) => a << b);
+Number.prototype.__rshl__ = numberBinaryOp((a, b) => a << b, true);
+Number.prototype.__shr__ = numberBinaryOp((a, b) => a >> b);
+Number.prototype.__rshr__ = numberBinaryOp((a, b) => a >> b, true);
 
-Number.prototype.__div__ = new Builtin(function* (this: number, ctx, other) {
-    if (typeof other === "boolean") other = Number(other);
-    if (typeof other === "bigint") {
-        if (Number.isInteger(Number(this))) {
-            if (other === 0n) {
-                return yield* handleError(
-                    ctx,
-                    new DivideByZeroError("backolon.operator.divide_by_zero", [
-                        this,
-                    ]),
-                );
-            }
-            return BigInt(this) / other;
+Number.prototype.__neg__ = BigInt.prototype.__neg__ = numberUnaryOp((x) => -x);
+Number.prototype.__abs__ = BigInt.prototype.__abs__ = numberUnaryOp((x) =>
+    x >= 0 ? x : -x,
+);
+Number.prototype.__invert__ = BigInt.prototype.__invert__ = numberUnaryOp(
+    (x) => ~x,
+);
+
+const numberCompareOp = (
+    f: (left: number | bigint, right: number | bigint) => boolean,
+) =>
+    new Builtin(function* (this: number, ctx, other) {
+        // booleans compare as 0/1: bool is an int subclass
+        if (typeof other === "boolean") other = Number(other);
+        if (typeof other === "number" || typeof other === "bigint") {
+            return f(this, other);
         }
-        return this / Number(other);
-    }
-    if (typeof other === "number") {
-        return this / other;
-    }
-    return NotImplemented;
-}, ONE_ARG_SIG);
+        return NotImplemented;
+    }, ONE_ARG_SIG);
 
-Number.prototype.__rdiv__ = new Builtin(function* (this: number, ctx, other) {
-    if (typeof other === "boolean") other = Number(other);
-    if (typeof other === "bigint") {
-        if (Number.isInteger(Number(this))) {
-            if (this === 0) {
-                return yield* handleError(
-                    ctx,
-                    new DivideByZeroError("backolon.operator.divide_by_zero", [
-                        this,
-                    ]),
-                );
-            }
-            return other / BigInt(this);
-        }
-        return Number(other) / this;
-    }
-    if (typeof other === "number") {
-        return other / this;
-    }
-    return NotImplemented;
-}, ONE_ARG_SIG);
-
-Number.prototype.__pow__ = new Builtin(function* (this: number, ctx, other) {
-    if (typeof other === "boolean") other = Number(other);
-    if (typeof other === "bigint") {
-        if (Number.isInteger(Number(this))) {
-            return BigInt(this) ** other;
-        }
-        return this ** Number(other);
-    }
-    if (typeof other === "number") {
-        return this ** other;
-    }
-    return NotImplemented;
-}, ONE_ARG_SIG);
-
-Number.prototype.__rpow__ = new Builtin(function* (this: number, ctx, other) {
-    if (typeof other === "boolean") other = Number(other);
-    if (typeof other === "bigint") {
-        if (Number.isInteger(Number(this))) {
-            return other ** BigInt(this);
-        }
-        return Number(other) ** this;
-    }
-    if (typeof other === "number") {
-        return other ** this;
-    }
-    return NotImplemented;
-}, ONE_ARG_SIG);
-
-Number.prototype.__neg__ = new Builtin(function* (this: number) {
-    return -this;
-}, NO_ARGS_SIG);
-
-Number.prototype.__abs__ = new Builtin(function* (this: number) {
-    return abs(this);
-}, NO_ARGS_SIG);
-
-// Ah, if only Javascript had preprocessor macros.
-
-Number.prototype.__lt__ = new Builtin(function* (this: number, ctx, other) {
-    // booleans compare as 0/1: bool is an int subclass
-    if (typeof other === "boolean") other = Number(other);
-    if (typeof other === "number" || typeof other === "bigint") {
-        return this < other;
-    }
-    return NotImplemented;
-}, ONE_ARG_SIG);
-
-Number.prototype.__gt__ = new Builtin(function* (this: number, ctx, other) {
-    if (typeof other === "boolean") other = Number(other);
-    if (typeof other === "number" || typeof other === "bigint") {
-        return this > other;
-    }
-    return NotImplemented;
-}, ONE_ARG_SIG);
-
-Number.prototype.__le__ = new Builtin(function* (this: number, ctx, other) {
-    if (typeof other === "boolean") other = Number(other);
-    if (typeof other === "number" || typeof other === "bigint") {
-        return this <= other;
-    }
-    return NotImplemented;
-}, ONE_ARG_SIG);
-
-Number.prototype.__ge__ = new Builtin(function* (this: number, ctx, other) {
-    if (typeof other === "boolean") other = Number(other);
-    if (typeof other === "number" || typeof other === "bigint") {
-        return this >= other;
-    }
-    return NotImplemented;
-}, ONE_ARG_SIG);
+Number.prototype.__lt__ = BigInt.prototype.__lt__ = numberCompareOp(
+    (a, b) => a < b,
+);
+Number.prototype.__gt__ = BigInt.prototype.__gt__ = numberCompareOp(
+    (a, b) => a > b,
+);
+Number.prototype.__le__ = BigInt.prototype.__le__ = numberCompareOp(
+    (a, b) => a <= b,
+);
+Number.prototype.__ge__ = BigInt.prototype.__ge__ = numberCompareOp(
+    (a, b) => a >= b,
+);
 
 Number.prototype.__eq__ = new Builtin(function* (this: number, ctx, other) {
     if (typeof other === "boolean") other = Number(other);
@@ -241,190 +162,69 @@ Number.prototype.__eq__ = new Builtin(function* (this: number, ctx, other) {
     return false;
 }, ONE_ARG_SIG);
 
-BigInt.prototype.__add__ = new Builtin(function* (this: bigint, ctx, other) {
-    if (typeof other === "boolean") other = Number(other);
-    if (typeof other === "bigint") {
-        return this + other;
-    }
-    if (typeof other === "number") {
-        if (Number.isInteger(other)) {
-            return this + BigInt(other);
-        }
-        return Number(this) + other;
-    }
-    return NotImplemented;
-}, ONE_ARG_SIG);
-
-// addition is commutative, conversions included
-BigInt.prototype.__radd__ = BigInt.prototype.__add__;
-
-BigInt.prototype.__sub__ = new Builtin(function* (this: bigint, ctx, other) {
-    if (typeof other === "boolean") other = Number(other);
-    if (typeof other === "bigint") {
-        return this - other;
-    }
-    if (typeof other === "number") {
-        if (Number.isInteger(other)) {
-            return this - BigInt(other);
-        }
-        return Number(this) - other;
-    }
-    return NotImplemented;
-}, ONE_ARG_SIG);
-
-BigInt.prototype.__rsub__ = new Builtin(function* (this: bigint, ctx, other) {
-    if (typeof other === "boolean") other = Number(other);
-    if (typeof other === "bigint") {
-        return other - this;
-    }
-    if (typeof other === "number") {
-        if (Number.isInteger(other)) {
-            return BigInt(other) - this;
-        }
-        return other - Number(this);
-    }
-    return NotImplemented;
-}, ONE_ARG_SIG);
-
-BigInt.prototype.__mul__ = new Builtin(function* (this: bigint, ctx, other) {
-    if (typeof other === "boolean") other = Number(other);
-    if (typeof other === "bigint") {
-        return this * other;
-    }
-    if (typeof other === "number") {
-        if (Number.isInteger(other)) {
-            return this * BigInt(other);
-        }
-        return Number(this) * other;
-    }
-    return NotImplemented;
-}, ONE_ARG_SIG);
-
-// multiplication is commutative, conversions included
-BigInt.prototype.__rmul__ = BigInt.prototype.__mul__;
-
-BigInt.prototype.__div__ = new Builtin(function* (this: bigint, ctx, other) {
-    if (typeof other === "boolean") other = Number(other);
-    if (typeof other === "bigint") {
-        if (other === 0n) {
-            return yield* handleError(
-                ctx,
-                new BValueError("backolon.operator.divide_by_zero", [this]),
-            );
-        }
-        return this / other;
-    }
-    if (typeof other === "number") {
-        if (Number.isInteger(other)) {
-            if (other === 0) {
-                return yield* handleError(
-                    ctx,
-                    new BValueError("backolon.operator.divide_by_zero", [this]),
-                );
-            }
-            return this / BigInt(other);
-        }
-        return Number(this) / other;
-    }
-    return NotImplemented;
-}, ONE_ARG_SIG);
-
-BigInt.prototype.__rdiv__ = new Builtin(function* (this: bigint, ctx, other) {
-    if (typeof other === "boolean") other = Number(other);
-    if (typeof other === "bigint") {
-        if (this === 0n) {
-            return yield* handleError(
-                ctx,
-                new BValueError("backolon.operator.divide_by_zero", [other]),
-            );
-        }
-        return other / this;
-    }
-    if (typeof other === "number") {
-        if (Number.isInteger(other)) {
-            if (this === 0n) {
+const bigIntBinaryOp = (
+    op: (a: any, b: any) => any,
+    reflect = false,
+    zeroCheck = false,
+) =>
+    new Builtin(function* (this: bigint, ctx, other) {
+        if (typeof other === "boolean") other = Number(other);
+        if (typeof other === "bigint") {
+            if (zeroCheck && (reflect ? this === 0n : other === 0n)) {
                 return yield* handleError(
                     ctx,
                     new BValueError("backolon.operator.divide_by_zero", [
-                        other,
+                        reflect ? other : this,
                     ]),
                 );
             }
-            return BigInt(other) / this;
+            return reflect ? op(other, this) : op(this, other);
         }
-        return other / Number(this);
-    }
-    return NotImplemented;
-}, ONE_ARG_SIG);
-
-BigInt.prototype.__pow__ = new Builtin(function* (this: bigint, ctx, other) {
-    if (typeof other === "boolean") other = Number(other);
-    if (typeof other === "bigint") {
-        return this ** other;
-    }
-    if (typeof other === "number") {
-        if (Number.isInteger(other)) {
-            return this ** BigInt(other);
+        if (typeof other === "number") {
+            if (Number.isInteger(other)) {
+                if (zeroCheck && (reflect ? this === 0n : other === 0)) {
+                    return yield* handleError(
+                        ctx,
+                        new BValueError("backolon.operator.divide_by_zero", [
+                            reflect ? other : this,
+                        ]),
+                    );
+                }
+                const bigOther = BigInt(other);
+                return reflect ? op(bigOther, this) : op(this, bigOther);
+            }
+            return reflect ? op(other, Number(this)) : op(Number(this), other);
         }
-        return Number(this) ** other;
-    }
-    return NotImplemented;
-}, ONE_ARG_SIG);
+        return NotImplemented;
+    }, ONE_ARG_SIG);
 
-BigInt.prototype.__rpow__ = new Builtin(function* (this: bigint, ctx, other) {
-    if (typeof other === "boolean") other = Number(other);
-    if (typeof other === "bigint") {
-        return other ** this;
-    }
-    if (typeof other === "number") {
-        if (Number.isInteger(other)) {
-            return BigInt(other) ** this;
-        }
-        return other ** Number(this);
-    }
-    return NotImplemented;
-}, ONE_ARG_SIG);
-
-BigInt.prototype.__neg__ = new Builtin(function* (this: bigint) {
-    return -this;
-}, NO_ARGS_SIG);
-
-BigInt.prototype.__abs__ = new Builtin(function* (this: bigint) {
-    return this < 0n ? -this : this;
-}, NO_ARGS_SIG);
-
-BigInt.prototype.__lt__ = new Builtin(function* (this: bigint, ctx, other) {
-    // booleans compare as 0/1: bool is an int subclass
-    if (typeof other === "boolean") other = Number(other);
-    if (typeof other === "number" || typeof other === "bigint") {
-        return this < other;
-    }
-    return NotImplemented;
-}, ONE_ARG_SIG);
-
-BigInt.prototype.__gt__ = new Builtin(function* (this: bigint, ctx, other) {
-    if (typeof other === "boolean") other = Number(other);
-    if (typeof other === "number" || typeof other === "bigint") {
-        return this > other;
-    }
-    return NotImplemented;
-}, ONE_ARG_SIG);
-
-BigInt.prototype.__le__ = new Builtin(function* (this: bigint, ctx, other) {
-    if (typeof other === "boolean") other = Number(other);
-    if (typeof other === "number" || typeof other === "bigint") {
-        return this <= other;
-    }
-    return NotImplemented;
-}, ONE_ARG_SIG);
-
-BigInt.prototype.__ge__ = new Builtin(function* (this: bigint, ctx, other) {
-    if (typeof other === "boolean") other = Number(other);
-    if (typeof other === "number" || typeof other === "bigint") {
-        return this >= other;
-    }
-    return NotImplemented;
-}, ONE_ARG_SIG);
+BigInt.prototype.__add__ = bigIntBinaryOp((a, b) => a + b);
+// addition is commutative, conversions included
+BigInt.prototype.__radd__ = BigInt.prototype.__add__;
+BigInt.prototype.__sub__ = bigIntBinaryOp((a, b) => a - b);
+BigInt.prototype.__rsub__ = bigIntBinaryOp((a, b) => a - b, true);
+BigInt.prototype.__mul__ = bigIntBinaryOp((a, b) => a * b);
+// multiplication is commutative, conversions included
+BigInt.prototype.__rmul__ = BigInt.prototype.__mul__;
+BigInt.prototype.__div__ = bigIntBinaryOp((a, b) => a / b, false, true);
+BigInt.prototype.__rdiv__ = bigIntBinaryOp((a, b) => a / b, true, true);
+BigInt.prototype.__mod__ = bigIntBinaryOp((a, b) => a % b, false, true);
+BigInt.prototype.__rmod__ = bigIntBinaryOp((a, b) => a % b, true, true);
+BigInt.prototype.__pow__ = bigIntBinaryOp((a, b) => a ** b);
+BigInt.prototype.__rpow__ = bigIntBinaryOp((a, b) => a ** b, true);
+BigInt.prototype.__and__ = bigIntBinaryOp((a, b) => a & b);
+// bitwise and is commutative, conversions included
+BigInt.prototype.__rand__ = BigInt.prototype.__and__;
+BigInt.prototype.__or__ = bigIntBinaryOp((a, b) => a | b);
+// bitwise or is commutative, conversions included
+BigInt.prototype.__ror__ = BigInt.prototype.__or__;
+BigInt.prototype.__xor__ = bigIntBinaryOp((a, b) => a ^ b);
+// bitwise xor is commutative, conversions included
+BigInt.prototype.__rxor__ = BigInt.prototype.__xor__;
+BigInt.prototype.__shl__ = bigIntBinaryOp((a, b) => a << b);
+BigInt.prototype.__rshl__ = bigIntBinaryOp((a, b) => a << b, true);
+BigInt.prototype.__shr__ = bigIntBinaryOp((a, b) => a >> b);
+BigInt.prototype.__rshr__ = bigIntBinaryOp((a, b) => a >> b, true);
 
 BigInt.prototype.__eq__ = new Builtin(function* (this: bigint, ctx, other) {
     if (typeof other === "boolean") return this === BigInt(other);

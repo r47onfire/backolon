@@ -864,7 +864,7 @@ describe("recursion stress tests with memoization", () => {
         const x = 8;
         expectEval(
             vm,
-            `let f = fn(a, n) n > 0 ? f(a, n - 1) + f(a, n - 1) : [a] end; f 1 ${x}`,
+            `let f = fn(a, n) n > 0 ? f(a, n - 1) + f(a, n - 1) : [a] end; f 1, ${x}`,
             new Array(2 ** x).fill(1),
             [],
         );

@@ -100,7 +100,7 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
         "{0|type} is not an error that can be resumed",
     "backolon.always.not_a_name":
         "always can only watch variable names, not {0|type}",
-    "backolon.eval.unknown_cst_type": "unknown CST node type {0}",
+    "backolon.eval.unknown_cst_type": "unknown CST node type {0.type}",
     "backolon.eval.cst_type_not_runnable":
         "CST type {0.type} has no implementation",
     "backolon.eval.not_a_cst_node": "cannot run {0|type} as a CST node",

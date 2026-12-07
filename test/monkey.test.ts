@@ -83,9 +83,55 @@ describe("Number", () => {
         expect(() => v("div", 10n, 0)).toThrow(BValueError);
     });
 
+    test("pow and rpow", () => {
+        expect(v("pow", 2, 10)).toBe(1024);
+        expect(v("pow", 2, 10n)).toBe(1024n);
+        expect(v("pow", 9, 0.5)).toBe(3);
+        expect(v("pow", 10n, 2)).toBe(100n);
+        expect(v("pow", 2n, 10)).toBe(1024n);
+    });
+
+    test("mod: JS remainder for numbers, bigint remainder for bigints", () => {
+        expect(v("mod", 7, 3)).toBe(1);
+        expect(v("mod", 7.5, 2)).toBe(1.5);
+        expect(v("mod", 7, 3n)).toBe(1n);
+        expect(v("mod", 7n, 3)).toBe(1n);
+        expect(() => v("mod", 7, 0n)).toThrow(
+            new BValueError("backolon.operator.divide_by_zero"),
+        );
+        expect(() => v("mod", 7n, 0)).toThrow(
+            new BValueError("backolon.operator.divide_by_zero"),
+        );
+    });
+
+    test("bitwise and, or, xor use JS semantics for numbers", () => {
+        expect(v("and", 6, 3)).toBe(2);
+        expect(v("or", 6, 3)).toBe(7);
+        expect(v("xor", 6, 3)).toBe(5);
+        expect(v("or", 256, 0)).toBe(256);
+        expect(v("and", 6, 3n)).toBe(2n);
+        expect(v("or", 3n, 6)).toBe(7n);
+        expect(() => v("or", 6, "a")).toThrow(
+            "backolon.operator.binary.incompatible_types",
+        );
+    });
+
+    test("shifts: the shift count is the right operand", () => {
+        expect(v("shl", 1, 4)).toBe(16);
+        expect(v("shr", 256, 4)).toBe(16);
+        expect(v("shl", 1, 4n)).toBe(16n);
+        expect(v("shr", 256n, 4)).toBe(16n);
+        expect(v("shl", 2n, 3)).toBe(16n);
+    });
+
     test("neg and abs", () => {
         expect(u((5).__neg__, 5)).toBe(-5);
         expect(u((-5).__abs__, -5)).toBe(5);
+    });
+
+    test("invert is JS bitwise not", () => {
+        expect(u((5).__invert__, 5)).toBe(-6);
+        expect(u((0).__invert__, 0)).toBe(-1);
     });
 
     test("comparisons across the numeric tower", () => {
@@ -139,6 +185,20 @@ describe("BigInt", () => {
         expect(() => v("div", 5n, "a")).toThrow(
             new BTypeError("backolon.operator.binary.incompatible_types"),
         );
+    });
+
+    test("pow, mod, bitwise, shifts, invert", () => {
+        expect(v("pow", 2n, 10n)).toBe(1024n);
+        expect(v("pow", 2n, 10)).toBe(1024n);
+        expect(v("mod", 7n, 3n)).toBe(1n);
+        expect(v("mod", 7n, 3)).toBe(1n);
+        expect(() => v("mod", 7n, 0n)).toThrow(BValueError);
+        expect(v("and", 6n, 3n)).toBe(2n);
+        expect(v("or", 6n, 3)).toBe(7n);
+        expect(v("xor", 6, 3n)).toBe(5n);
+        expect(v("shl", 1n, 4)).toBe(16n);
+        expect(v("shr", 256, 4n)).toBe(16n);
+        expect(u(5n.__invert__, 5n)).toBe(-6n);
     });
 
     test("neg, abs, comparisons, eq", () => {
