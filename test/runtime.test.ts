@@ -57,9 +57,7 @@ const main = (vm: BackolonVM, file: string) => vfs(vm, { [MAIN.href]: file });
 
 /** Parse source text the way the module loader does. */
 const parseSource = (src: string) =>
-    condenseCST(
-        parseToCST(src, MAIN, 0, "toplevel_exprs", backolonGrammar, "exprs"),
-    );
+    condenseCST(parseToCST(src, MAIN, 0, "exprs", backolonGrammar, "exprs"));
 
 /** How the test print renders a value, line by line. */
 const showValue = (value: any): string =>
@@ -264,8 +262,10 @@ testTest(test, "associativity", (vm) => {
         "512",
     ]);
 });
-testTest(test.todo, "empty result", (vm) => {
+testTest(test, "empty result", (vm) => {
     expectEval(vm, "", null, []);
+    expectEval(vm, "## nothing but a comment", null, []);
+    expectEval(vm, "1 ## trailing comment", 1, []);
 });
 testTest(test, "trivial return value", (vm) => {
     expectEval(vm, "123", 123, []);

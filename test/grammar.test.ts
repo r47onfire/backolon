@@ -14,7 +14,7 @@ const toAST = (cst: CSTNode<any>): ASTNode => {
 };
 
 const parse = (text: string): CSTNode<any> => {
-    const cst = parseToCST(text, new URL("test:"), 0, "toplevel_exprs", backolonGrammar, "exprs");
+    const cst = parseToCST(text, new URL("test:"), 0, "exprs", backolonGrammar, "exprs");
     // console.log(text + "\n" + JSON.stringify(toAST(cst)));
     return cst;
 };
@@ -428,7 +428,7 @@ describe("blank wrappers", () => {
         };
         const withIgnored = condenseCST(parse(src));
         expect(findAll(withIgnored, "comment")).toEqual([]);
-        const withoutIgnored = condenseCST(parseToCST(src, new URL("test:"), 0, "toplevel_exprs", annotated, "exprs"));
+        const withoutIgnored = condenseCST(parseToCST(src, new URL("test:"), 0, "exprs", annotated, "exprs"));
         const comments = findAll(withoutIgnored, "comment");
         expect(comments.length).toBe(1);
         expect(leaves(comments[0]!).join("")).toBe("## c\n");

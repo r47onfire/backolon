@@ -181,13 +181,6 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
                 : null;
         }),
     },
-    toplevel_exprs: { def: nonempty(rule("exprs")) },
-    toplevel_expr: {
-        def: rep(
-            true,
-            seq(opt(rule("expr_sep")), opt(rule("blank")), rule("expr")),
-        ),
-    },
     expr: {
         def: altFirst(rule("block_expr"), rule("simple_expr")),
     },

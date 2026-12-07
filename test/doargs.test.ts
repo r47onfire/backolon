@@ -28,14 +28,7 @@ const drive = (gen: TaskGen<any>): any => {
 
 const parseProgram = (src: string): CSTNode<any> =>
     condenseCST(
-        parseToCST(
-            src,
-            new URL("test:"),
-            0,
-            "toplevel_exprs",
-            backolonGrammar,
-            "exprs",
-        ),
+        parseToCST(src, new URL("test:"), 0, "exprs", backolonGrammar, "exprs"),
     );
 
 /** The argument forms of a call written as source, e.g. "f(1, b: 2)" */

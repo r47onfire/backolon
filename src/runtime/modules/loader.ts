@@ -74,7 +74,7 @@ export function* loadModuleText(
     text: string,
 ): TaskGen<void> {
     const forms = condenseCST(
-        parseToCST(text, url, 0, "toplevel_exprs", ctx.task.grammar, "exprs"),
+        parseToCST(text, url, 0, "exprs", ctx.task.grammar, "exprs"),
     );
     yield* ctx.task.eval(forms, ctx.setEnv(module), []);
 }
