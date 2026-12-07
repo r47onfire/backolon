@@ -61,7 +61,14 @@ const FORM_SIG: Signature<["node"], never, [], never> = {
  */
 const makeGrammar = (order: string[]) =>
     ({
-        number: {
+        int: {
+            def: nothing(),
+            run: new Builtin(
+                ((_ctx: any, n: CSTNode<any>) => Number(leafText(n))) as any,
+                FORM_SIG,
+            ),
+        },
+        float: {
             def: nothing(),
             run: new Builtin(
                 ((_ctx: any, n: CSTNode<any>) => Number(leafText(n))) as any,
