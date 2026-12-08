@@ -758,12 +758,12 @@ export const optionImpl: FormImpl = function* (ctx, node) {
 };
 
 /**
- * A special form (`@name`, `@.(key)`): a reference to a member of the current
+ * A this form (`@name`, `@.(key)`): a reference to a member of the current
  * `this`, which the enclosing lambda's invocation binds under {@link THIS_KEY}.
  * Like an indexing, it evaluates to the member's reference, so it can be read
  * or assigned through.
  */
-export const specialImpl: FormImpl = function* (ctx, node) {
+export const thisImpl: FormImpl = function* (ctx, node) {
     const { 0: thisValue, 1: found } = ctx.env.get(THIS_KEY);
     if (!found || thisValue === undefined || thisValue === null)
         return yield* handleError(

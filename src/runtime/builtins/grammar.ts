@@ -88,7 +88,7 @@ import {
     refImpl,
     richCollectionImpl,
     simpleLetImpl,
-    specialImpl,
+    thisImpl,
     stringValue,
     ternaryImpl,
     trycatchImpl,
@@ -1245,7 +1245,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             rule("quote"),
             rule("unquote"),
             rule("unquote_splicing"),
-            rule("special"),
+            rule("this"),
             rule("block"),
             rule("ref"),
             rule("deref"),
@@ -1269,7 +1269,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
     // never produced by parsing: the synthetic form an unquote's value is
     // embedded as, built by the template rewrite
     value: { def: nothing(), run: makeFormFunc(valueImpl) },
-    special: { def: op("operator", "@"), run: makeFormFunc(specialImpl) },
+    this: { def: op("operator", "@"), run: makeFormFunc(thisImpl) },
     block: { def: op("operator", "^") },
     ref: { def: op("operator", "&"), run: makeFormFunc(refImpl) },
     deref: { def: op("operator", "*"), run: makeFormFunc(derefImpl) },
