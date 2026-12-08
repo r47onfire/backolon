@@ -52,6 +52,11 @@ export type BackolonErrorArgs = {
     "backolon.import.circular": [culprits: Module[]];
     "backolon.import.unresolvable": [url: URL];
     "backolon.import.not_found": [url: URL];
+    "backolon.grammar.rule_exists": [name: string];
+    "backolon.grammar.no_such_rule": [name: string];
+    "backolon.grammar.no_alternative": [rule: string, selector: string];
+    "backolon.grammar.ambiguous_alternative": [rule: string, selector: string];
+    "backolon.grammar.last_alternative": [rule: string];
 };
 
 export type BackolonErrorMessageKey = keyof BackolonErrorArgs;
@@ -135,4 +140,11 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
         "circular import from {0|map{.href}|join{ <- }}",
     "backolon.import.unresolvable": "could not resolve {0.href}",
     "backolon.import.not_found": "module {0.href} not found",
+    "backolon.grammar.rule_exists": "grammar rule {0} is already defined",
+    "backolon.grammar.no_such_rule": "no grammar rule named {0}",
+    "backolon.grammar.no_alternative": "no alternative in {0} matches {1}",
+    "backolon.grammar.ambiguous_alternative":
+        "more than one alternative in {0} matches {1}",
+    "backolon.grammar.last_alternative":
+        "cannot remove the only alternative of {0}",
 });

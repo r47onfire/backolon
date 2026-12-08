@@ -12,6 +12,7 @@ import { Env } from "./env";
 import { Importer } from "./modules/importer";
 import { loadModuleText } from "./modules/loader";
 import { Module } from "./modules/module";
+import { applyGrammarPatches } from "./modules/patch";
 import { TaskEvents } from "./taskEvents";
 import { handleError, upgradeError } from "./trycatch";
 
@@ -193,6 +194,15 @@ const enum ResumeStatus {
 export class Task extends EventDispatcher<TaskEvents> {
     grammar = backolonGrammar;
     memo: Memo<any> = {};
+    /**
+     * Apply a module's recorded grammar patches to this task. Other tasks keep
+     * their own grammars.
+     */
+    useModule(module: Module): void {
+        if (module.patches.length === 0) return;
+        this.grammar = applyGrammarPatches(this.grammar, module.patches);
+        this.memo = {};
+    }
     gen!: TaskGen<any>;
     constructor(
         readonly vm: BackolonVM,
