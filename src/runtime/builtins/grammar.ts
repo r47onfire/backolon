@@ -1035,7 +1035,13 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
         ),
     },
     term_op: {
-        def: alt(rule("mul"), rule("div"), rule("mod"), rule("format")),
+        def: alt(
+            rule("mul"),
+            rule("div"),
+            rule("mod"),
+            rule("format"),
+            rule("matmul"),
+        ),
     },
     mul: { def: op("operator", "*"), run: makeBinaryMethod("mul") },
     div: { def: op("operator", "/"), run: makeBinaryMethod("div") },
@@ -1044,6 +1050,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
         run: makeBinaryMethod("mod"),
     },
     format: { def: op("operator", "%%"), run: makeBinaryMethod("format") },
+    matmul: { def: op("operator", "@"), run: makeBinaryMethod("matmul") },
 
     // right associative
     factor: {
