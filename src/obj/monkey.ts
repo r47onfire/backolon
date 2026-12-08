@@ -469,6 +469,7 @@ objectMethod(
 objectMethod(
     "__getattribute__",
     new Builtin(function* (this: any, ctx, name: any) {
+        ctx.task.vm.emit("object_get_prop", [name, this]);
         if (Reflect.has(this, name)) return Reflect.get(this, name);
         return yield* callValue(ctx, this.__getattr__, this, [name], true);
     }, ONE_ARG_SIG),
@@ -486,21 +487,24 @@ objectMethod(
 
 objectMethod(
     "__setattr__",
-    new Builtin(function* (this: any, _ctx, name: any, value: any) {
+    new Builtin(function* (this: any, ctx, name: any, value: any) {
+        ctx.task.vm.emit("object_set_prop", [name, this, value]);
         Reflect.set(this, name, value);
     }, TWO_ARGS_SIG),
 );
 
 objectMethod(
     "__getitem__",
-    new Builtin(function* (this: any, _ctx, key: any) {
+    new Builtin(function* (this: any, ctx, key: any) {
+        ctx.task.vm.emit("object_get_prop", [key, this]);
         return Reflect.get(this, key);
     }, ONE_ARG_SIG),
 );
 
 objectMethod(
     "__setitem__",
-    new Builtin(function* (this: any, _ctx, key: any, value: any) {
+    new Builtin(function* (this: any, ctx, key: any, value: any) {
+        ctx.task.vm.emit("object_set_prop", [key, this, value]);
         Reflect.set(this, key, value);
     }, TWO_ARGS_SIG),
 );

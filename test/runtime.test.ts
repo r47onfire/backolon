@@ -1404,3 +1404,53 @@ describe("destructuring", () => {
         });
     });
 });
+
+describe("audit events", () => {
+    testTest(test, "host property reads and writes are audited", (vm) => {
+        const host: Record<string, any> = { x: 42 };
+        const gets: any[] = [];
+        const sets: any[] = [];
+        vm.on("object_get_prop", (p) => gets.push(p));
+        vm.on("object_set_prop", (p) => sets.push(p));
+        expect(vm.evalStr("o.x", { o: host })).toBe(42);
+        expect(gets).toEqual([["x", host]]);
+        expect(vm.evalStr('o.("x")', { o: host })).toBe(42);
+        expect(gets).toEqual([
+            ["x", host],
+            ["x", host],
+        ]);
+        vm.evalStr("o.y = 7", { o: host });
+        vm.evalStr('o.("z") = 8', { o: host });
+        expect(sets).toEqual([
+            ["y", host, 7],
+            ["z", host, 8],
+        ]);
+        expect(host).toEqual({ x: 42, y: 7, z: 8 });
+    });
+    testTest(test, "calling a JS function is audited", (vm) => {
+        const f = (a: number, b: number) => a + b;
+        const calls: any[] = [];
+        vm.on("call_js_function", (p) => calls.push(p));
+        expect(vm.evalStr("f(1, 2)", { f })).toBe(3);
+        expect(calls).toEqual([[f, [1, 2]]]);
+    });
+    testTest(test, "loops report each iteration", (vm) => {
+        const checks: any[] = [];
+        vm.on("loop_check", (n) => checks.push(n));
+        vm.evalStr("let i = 0; while i < 3 do i += 1 end");
+        expect(checks).toEqual([1, 2, 3]);
+        checks.length = 0;
+        vm.evalStr("for x = [10, 20] do x end");
+        expect(checks).toEqual([1, 2]);
+    });
+    testTest(test, "audit handler can stop infinite loop", (vm) => {
+        vm.on("loop_check", (n) => {
+            if (n > 10000) throw new Error("Too many loops");
+        });
+        expectEvalError(
+            vm,
+            "let i = 1; while i > 0 do i += 1 end",
+            "backolon.eval.panic",
+        );
+    });
+});

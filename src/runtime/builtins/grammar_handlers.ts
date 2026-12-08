@@ -1066,8 +1066,10 @@ export const whileImpl: FormImpl = function* (ctx, node) {
     const tag = gensym("while");
     const bodyCtx = ctx.setEnv(loopEnv(ctx, tag));
     let result: any = null;
+    let iterations = 0;
     try {
         while (yield* bool(ctx, yield* ctx.task.eval(condNode!, ctx, []))) {
+            ctx.task.vm.emit("loop_check", ++iterations);
             try {
                 result = yield* ctx.task.eval(body!, bodyCtx, []);
             } catch (e) {
@@ -1110,8 +1112,10 @@ export const forImpl: FormImpl = function* (ctx, node) {
     const tag = gensym("for");
     const bodyCtx = ctx.setEnv(loopEnv(ctx, tag));
     let result: any = null;
+    let iterations = 0;
     try {
         for (const item of iterable) {
+            ctx.task.vm.emit("loop_check", ++iterations);
             yield* destructure(bodyCtx, pattern!, item, true);
             try {
                 result = yield* ctx.task.eval(body!, bodyCtx, []);
