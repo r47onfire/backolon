@@ -13,7 +13,7 @@ import { Importer } from "./modules/importer";
 import { loadModuleText } from "./modules/loader";
 import { Module } from "./modules/module";
 import { TaskEvents } from "./taskEvents";
-import { handleError } from "./trycatch";
+import { handleError, upgradeError } from "./trycatch";
 
 export type TaskGen<T> = Generator<PromiseLike<any>, T, any>;
 
@@ -300,53 +300,66 @@ export class Task extends EventDispatcher<TaskEvents> {
         ctx: Context,
         wrappers: WrapperClass[],
     ): TaskGen<any> {
-        let currentForm = form;
-        let currentCtx = ctx;
-        for (;;) {
-            const rule = this.grammar[currentForm.type];
-            if (!rule) {
-                currentForm = yield* handleError(
-                    currentCtx.addTraceback(
-                        currentForm.type ?? undefined,
-                        currentForm.span,
-                        StackEntryKind.CONTROL_FLOW,
-                    ),
-                    new BTypeError("backolon.eval.unknown_cst_type", [
-                        currentForm,
-                    ]),
-                );
-                continue;
-            }
-            if (!rule.run) {
-                currentForm = yield* handleError(
-                    currentCtx.addTraceback(
-                        currentForm.type ?? undefined,
-                        currentForm.span,
-                        StackEntryKind.CONTROL_FLOW,
-                    ),
-                    new BTypeError("backolon.eval.cst_type_not_runnable", [
-                        currentForm,
-                    ]),
-                );
-                continue;
-            }
-            let x = yield* callValue(
-                currentCtx,
-                rule.run,
-                rule,
-                [currentForm],
-                true,
-            );
+        try {
+            let currentForm = form;
+            let currentCtx = ctx;
             for (;;) {
-                if (x instanceof TailCall) {
-                    currentForm = x.form;
-                    currentCtx = currentCtx.setEnv(x.env);
-                    break;
+                const rule = this.grammar[currentForm.type];
+                if (!rule) {
+                    currentForm = yield* handleError(
+                        currentCtx.addTraceback(
+                            currentForm.type ?? undefined,
+                            currentForm.span,
+                            StackEntryKind.CONTROL_FLOW,
+                        ),
+                        new BTypeError("backolon.eval.unknown_cst_type", [
+                            currentForm,
+                        ]),
+                    );
+                    continue;
                 }
-                if (isWrapper(x) && !wrappers.some((cls) => x instanceof cls))
-                    x = yield* callValue(currentCtx, x.__unwrap__, x, [], true);
-                else return x;
+                if (!rule.run) {
+                    currentForm = yield* handleError(
+                        currentCtx.addTraceback(
+                            currentForm.type ?? undefined,
+                            currentForm.span,
+                            StackEntryKind.CONTROL_FLOW,
+                        ),
+                        new BTypeError("backolon.eval.cst_type_not_runnable", [
+                            currentForm,
+                        ]),
+                    );
+                    continue;
+                }
+                let x = yield* callValue(
+                    currentCtx,
+                    rule.run,
+                    rule,
+                    [currentForm],
+                    true,
+                );
+                for (;;) {
+                    if (x instanceof TailCall) {
+                        currentForm = x.form;
+                        currentCtx = currentCtx.setEnv(x.env);
+                        break;
+                    }
+                    if (
+                        isWrapper(x) &&
+                        !wrappers.some((cls) => x instanceof cls)
+                    )
+                        x = yield* callValue(
+                            currentCtx,
+                            x.__unwrap__,
+                            x,
+                            [],
+                            true,
+                        );
+                    else return x;
+                }
             }
+        } catch (e) {
+            throw upgradeError(e);
         }
     }
 }

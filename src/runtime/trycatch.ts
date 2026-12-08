@@ -1,4 +1,4 @@
-import { BTypeError, type BaseBackolonError } from "../errors/classes";
+import { BaseBackolonError, BTypeError, RuntimeError } from "../errors/classes";
 import { ARGUMENTS_SIG, Builtin } from "../obj/builtin_function";
 import type { Callable } from "../obj/protocol";
 import type { Identifier } from "../utils";
@@ -65,6 +65,19 @@ function* runHandlerBlock(
     if (entry.name !== undefined) scope.set(entry.name, error);
     return yield* callValue(ctx, entry.handler, undefined, [scope], true);
 }
+
+/**
+ * Upgrade a foreign throw -- a raw Javascript error out of a host function, a
+ * builtin, or an audit hook -- to a `backolon.eval.panic` error. Backolon
+ * errors pass through unchanged, and so do the internal control-flow
+ * {@link Signal}s, which are not actually errors.
+ */
+export const upgradeError = (e: unknown): BaseBackolonError | Signal =>
+    e instanceof BaseBackolonError || e instanceof Signal
+        ? e
+        : new RuntimeError("backolon.eval.panic", [e], undefined, [], {
+              cause: e,
+          });
 
 /**
  * Throws an error into Backolon code, without unwinding the call stack, so that

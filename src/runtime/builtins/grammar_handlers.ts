@@ -7,7 +7,6 @@ import {
     BaseBackolonError,
     BSyntaxError,
     BTypeError,
-    RuntimeError,
 } from "../../errors/classes";
 import {
     ARGUMENTS_SIG,
@@ -1361,8 +1360,8 @@ export const alwaysImpl: FormImpl = function* (ctx, node) {
         names.push(leafText(form));
     }
     const result = yield* ctx.task.eval(body!, ctx, []);
-    const watcher = new Builtin(function* (wctx) {
-        yield* wctx.task.eval(body!, wctx.setEnv(ctx.env), []);
+    const watcher = new Builtin(function* (ctx2) {
+        yield* ctx2.task.eval(body!, ctx2.setEnv(ctx.env), []);
     }, NO_ARGS_SIG);
     // TODO: should return the cancel handle?
     for (const name of names) ctx.env.watch(name, watcher);
@@ -1604,8 +1603,6 @@ export const trycatchImpl: FormImpl = function* (ctx, node) {
             if (e instanceof Handled && e.tag === tag) {
                 result = e.value;
             } else if (!(e instanceof Signal)) {
-                if (!(e instanceof BaseBackolonError))
-                    e = new RuntimeError("backolon.eval.panic", [e]);
                 const match = handlers.find((h) => e instanceof h.cls);
                 if (!match) throw e;
                 result = yield* runThrownHandler(
