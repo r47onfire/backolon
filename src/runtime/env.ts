@@ -1,6 +1,11 @@
 import { RemovableSet } from "@r47onfire/game-math";
 import { BNameError, BTypeError } from "../errors/classes";
-import { type Callable, type NO_ARGS_SIG } from "../obj";
+import {
+    Container,
+    Subscriptable,
+    type Callable,
+    type NO_ARGS_SIG,
+} from "../obj";
 import { Builtin, ONE_ARG_SIG, TWO_ARGS_SIG } from "../obj/builtin_function";
 import type { Identifier } from "../utils";
 import { callValue } from "./call";
@@ -11,7 +16,7 @@ import { handleError } from "./trycatch";
  * Key-value store for managing an environment, with inheritance from parent
  * environments.
  */
-export class Env {
+export class Env implements Subscriptable, Container {
     /**
      * Names defined as constants in this scope; {@link set} refuses to change
      * them
@@ -32,27 +37,33 @@ export class Env {
         RemovableSet<Callable<typeof NO_ARGS_SIG, void>>
     >();
     /**
-     * Member access on an environment (a module's members, above all) goes
-     * through its own bindings: attributes and items alike, since an
-     * environment's items are its bindings. Real properties of the Env
-     * object itself are found first, by the default `__getattribute__`.
+     * Member access on an environment looks up the bindings, following
+     * inheritance.
      */
     readonly __getattr__ = new Builtin(function* (this: Env, ctx, name: any) {
-        if (this.bindings.has(name)) return this.bindings.get(name);
+        const { 0: value, 1: exists } = this.get(name);
+        if (exists) return value;
         return yield* handleError(
             ctx,
             new BNameError("backolon.eval.no_attribute", [name]),
         );
     }, ONE_ARG_SIG);
-    readonly __setattr__ = new Builtin(function* (this: Env, ctx, name: any, value: any) {
-        yield* this.setMember(name, value, ctx);
+    readonly __setattr__ = new Builtin(function* (
+        this: Env,
+        ctx,
+        name: any,
+        value: any,
+    ) {
+        yield* this.add(name, value, ctx);
+        return value;
     }, TWO_ARGS_SIG);
-    readonly __getitem__ = new Builtin(function* (this: Env, _ctx, key: any) {
-        return this.bindings.get(key);
+    readonly __getitem__ = this.__getattr__;
+    readonly __setitem__ = this.__setattr__;
+
+    readonly __contains__ = new Builtin(function* (this: Env, _ctx, name: any) {
+        return this.get(name)[1];
     }, ONE_ARG_SIG);
-    readonly __setitem__ = new Builtin(function* (this: Env, ctx, key: any, value: any) {
-        yield* this.setMember(key, value, ctx);
-    }, TWO_ARGS_SIG);
+
     constructor(
         /** Parent environments searched after this one, in order */
         readonly parents: readonly Env[] = [],
@@ -100,6 +111,7 @@ export class Env {
                 new BTypeError("backolon.variable.unshadowable", [name]),
             );
         this.addFast(name, value);
+        yield* this.#runWatchers(ctx, name);
     }
     /** Like {@link add}, but doesn't do any error checking at all. */
     addFast(name: Identifier, value: any) {
@@ -152,25 +164,9 @@ export class Env {
                 new BTypeError("backolon.variable.readonly", [name]),
             );
         res.bindings.set(name, value);
-        const w = this.watchers.get(name);
-        if (w) {
-            for (let watcher of w) {
-                yield* callValue(ctx.setEnv(this), watcher, undefined, []);
-            }
-        }
+        yield* this.#runWatchers(ctx, name);
     }
-    /**
-     * Defines a member in this environment itself (the write half of member
-     * access): like {@link set}, but the definition always lands here rather
-     * than in whichever scope already defines the name.
-     */
-    *setMember(name: Identifier, value: any, ctx: Context) {
-        if (this.constants.has(name))
-            return yield* handleError(
-                ctx.setEnv(this),
-                new BTypeError("backolon.variable.readonly", [name]),
-            );
-        this.bindings.set(name, value);
+    *#runWatchers(ctx: Context, name: Identifier) {
         const w = this.watchers.get(name);
         if (w) {
             for (let watcher of w) {

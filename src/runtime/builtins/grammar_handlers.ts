@@ -274,10 +274,10 @@ export const nameDestructure: DestructureImpl = function* (
 
 /**
  * An indexing evaluates to a reference to the member: the base is evaluated,
- * then each (operator, member) link builds a member reference over the
- * previous link's value -- an {@link AttrRef} for a written name, an
- * {@link ItemRef} for a computed or numeric key. Only the last link stays a
- * reference; the evaluation of the whole form reads it, as with a name.
+ * then each (operator, member) link builds a member reference over the previous
+ * link's value -- an {@link AttrRef} for a written name, an {@link ItemRef} for a
+ * computed or numeric key. Only the last link stays a reference; the evaluation
+ * of the whole form reads it, as with a name.
  */
 export const indexingValue: FormImpl = function* (ctx, node) {
     const children = node.children!;

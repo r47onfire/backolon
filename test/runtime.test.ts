@@ -1120,26 +1120,34 @@ describe("references", () => {
 });
 
 describe("member access", () => {
-    testTest(test, "attributes and items coincide on plain objects", (vm) => {
-        expectEval(vm, "let o = [x: 5]; o.x", 5, []);
-        expectEval(vm, 'let o = [x: 5]; o.("x")', 5, []);
-        expectEval(vm, 'let o = []; o.y = 6; o.("y")', 6, []);
-        expectEval(vm, 'let o = []; o.("z") = 7; o.z', 7, []);
-    });
-    testTest(test, "numeric members are items and chain", (vm) => {
+    testTest(
+        test,
+        "attributes and items are the same for plain objects",
+        (vm) => {
+            expectEval(vm, "let o = [x: 5]; o.x", 5, []);
+            expectEval(vm, 'let o = [x: 5]; o.("x")', 5, []);
+            expectEval(vm, 'let o = []; o.y = 6; o.("y")', 6, []);
+            expectEval(vm, 'let o = []; o.("z") = 7; o.z', 7, []);
+        },
+    );
+    testTest(test, "numeric members are items", (vm) => {
         expectEval(vm, "let a = [10, 20, 30]; a.0", 10, []);
         expectEval(vm, "let a = [10, 20, 30]; a.0 + a.(1)", 30, []);
         expectEval(vm, "let a = [[1, 2], [3, 4]]; a.1.0", 3, []);
         expectEval(vm, "let a = [10, 20, 30]; a.0 = 99; a.0", 99, []);
         expectEval(vm, "let a = [1, 2]; a.0 += 10; a.0", 11, []);
     });
-    testTest(test, "map items are entries, attributes are its own", (vm) => {
-        expectEval(vm, 'let m = %[get: 42]; m.("get")', 42, []);
-        expectEval(vm, "let m = %[get: 42]; m.size", 1, []);
-        expectEval(vm, 'let m = %[get: 42]; m.("size")', undefined, []);
-        expectEval(vm, 'let m = %[]; m.("k") = 7; m.("k")', 7, []);
-    });
-    testTest(test, "__getattr__ is the fallback for a missing attribute", (vm) => {
+    testTest(
+        test,
+        "map items are entries, attributes are not entries",
+        (vm) => {
+            expectEval(vm, 'let m = %[get: 42]; m.("get")', 42, []);
+            expectEval(vm, "let m = %[get: 42]; m.size", 1, []);
+            expectEval(vm, 'let m = %[get: 42]; m.("size")', undefined, []);
+            expectEval(vm, 'let m = %[]; m.("k") = 7; m.("k")', 7, []);
+        },
+    );
+    testTest(test, "__getattr__ fallback", (vm) => {
         expectEval(
             vm,
             "let o = []; o.__getattr__ = fn(name) name end; o.whatever",
@@ -1152,7 +1160,7 @@ describe("member access", () => {
             "backolon.eval.no_attribute",
         );
     });
-    testTest(test, "an attribute call binds this, an item call does not", (vm) => {
+    testTest(test, "attribute binds this, item doesn't", (vm) => {
         expectEval(vm, "let o = [x: 5, getx: fn() @x]; o.getx()", 5, []);
         expectEvalError(
             vm,
@@ -1175,21 +1183,17 @@ describe("member access", () => {
 });
 
 describe("cascades", () => {
-    testTest(
-        test,
-        "always returns the left side unconditionally",
-        (vm) => {
-            expectEval(vm, "let o = [x: 1]; o..x = 5; o.x", 5, []);
-            expectEval(
-                vm,
-                "let o = [n: 0, inc: fn() @n = @n + 1 end]; o..inc()..inc(); o.n",
-                2,
-                [],
-            );
-            // a bare member section's value is discarded, not returned
-            expectEval(vm, "let o = [x: 1]; o..x", { x: 1 }, []);
-        },
-    );
+    testTest(test, "always returns the left side unconditionally", (vm) => {
+        expectEval(vm, "let o = [x: 1]; o..x = 5; o.x", 5, []);
+        expectEval(
+            vm,
+            "let o = [n: 0, inc: fn() @n = @n + 1 end]; o..inc()..inc(); o.n",
+            2,
+            [],
+        );
+        // a bare member section's value is discarded, not returned
+        expectEval(vm, "let o = [x: 1]; o..x", { x: 1 }, []);
+    });
     testTest(test, "chained, computed and indexed sections", (vm) => {
         expectEval(vm, "let o = [a: [b: 1]]; o..a.b = 7; o.a.b", 7, []);
         expectEval(vm, "let o = [x: 1]; o..('x') = 9; o.x", 9, []);

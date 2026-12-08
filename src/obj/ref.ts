@@ -118,8 +118,8 @@ export class NameRef extends Ref {
 }
 /**
  * A reference to a member of a container. Reads and writes dispatch through the
- * container's member-access dunders -- which ones depends on how the member
- * was addressed (see {@link AttrRef} and {@link ItemRef}).
+ * container's member-access dunders -- which ones depends on how the member was
+ * addressed (see {@link AttrRef} and {@link ItemRef}).
  */
 export abstract class MemberRef extends Ref {
     constructor(
@@ -152,9 +152,7 @@ export abstract class MemberRef extends Ref {
     }
 }
 
-/**
- * A reference to `container.name`. Binds `this` as well.
- */
+/** A reference to `container.name`. Binds `this` as well. */
 export class AttrRef extends MemberRef {
     hasThis = true;
     getDunder = "__getattribute__";
@@ -164,9 +162,7 @@ export class AttrRef extends MemberRef {
     }
 }
 
-/**
- * A reference to `container.(key)`. Does not bind `this`.
- */
+/** A reference to `container.(key)`. Does not bind `this`. */
 export class ItemRef extends MemberRef {
     hasThis = false;
     this_ = undefined;
