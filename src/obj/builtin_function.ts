@@ -3,6 +3,8 @@ import { NotImplementedError } from "../errors/classes";
 import type { Context, Env, TaskGen } from "../runtime";
 import { AnyTuple, Identifier, Tuple } from "../utils";
 import { CallableClass } from "./callable_class";
+import type { WrapperClass } from "./protocol";
+import type { RefWrapper } from "./wrapper";
 
 /**
  * A real function, ready to be wrapped in a {@link Builtin}: it is called with
@@ -127,6 +129,14 @@ export interface SignatureParam {
      * filled by evaluating the mapped expression instead.
      */
     options?: Record<Identifier, CSTNode<any>>;
+    /**
+     * The wrapper classes a normal parameter's argument is evaluated
+     * whitelisting: a wrapper of one of these classes reaches the callee
+     * instead of being unwrapped on the way in. Only meaningful for a normal
+     * parameter -- a macro or block parameter never evaluates its argument at
+     * all.
+     */
+    wrappers?: readonly WrapperClass[];
 }
 
 /**

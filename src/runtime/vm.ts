@@ -308,7 +308,7 @@ export class Task extends EventDispatcher<TaskEvents> {
     *eval(
         form: CSTNode<any>,
         ctx: Context,
-        wrappers: WrapperClass[],
+        wrappers: readonly WrapperClass[],
     ): TaskGen<any> {
         try {
             let currentForm = form;

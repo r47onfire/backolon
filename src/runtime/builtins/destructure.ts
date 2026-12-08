@@ -36,10 +36,7 @@ export function* destructure(
             true,
         );
     }
-    yield* (yield* nodeToRef(ctx, assignmentTarget)).setValue(
-        ctx,
-        assignedValue,
-    );
+    yield* (yield* nodeToRef(ctx, assignmentTarget)).set(ctx, assignedValue);
 }
 
 /**

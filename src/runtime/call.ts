@@ -5,7 +5,11 @@ import {
     SIGNATURE,
     type Signature,
 } from "../obj/builtin_function";
-import type { Callable, CallableObject } from "../obj/protocol";
+import type {
+    Callable,
+    CallableObject,
+    ConstructibleObject,
+} from "../obj/protocol";
 import { MacroWrapper } from "../obj/wrapper";
 import type { Context } from "./context";
 import { doargs } from "./doargs";
@@ -16,21 +20,21 @@ export function callValue<P extends Signature, R>(
     ctx: Context,
     f: Callable<P, R> | undefined,
     thisArg: any,
-    args: CSTNode<any>[],
+    args: readonly CSTNode<any>[],
     computed?: false,
 ): TaskGen<R>;
 export function callValue<P extends Signature, R>(
     ctx: Context,
     f: Callable<P, R> | undefined,
     thisArg: any,
-    args: any[],
+    args: readonly any[],
     computed: true,
 ): TaskGen<R>;
 export function* callValue<P extends Signature, R>(
     ctx: Context,
     f: Callable<P, R> | undefined,
     thisArg: any,
-    args: any[],
+    args: readonly any[],
     computed?: boolean,
 ): TaskGen<R> {
     const {
@@ -53,6 +57,49 @@ export function* callValue<P extends Signature, R>(
     // that is merely passing through keeps the name it already has.
     if (result instanceof MacroWrapper) result.name ??= callable.name;
     return result;
+}
+
+/**
+ * Construct an instance of a value: the construction counterpart of
+ * {@link callValue}. Construction is a call to the value's `__new__` with the
+ * value itself as `this` (see {@link ConstructibleObject}); the arguments bind
+ * against `__new__`'s signature, not the value's own, so a constructible need
+ * not be callable at all.
+ */
+export function constructValue<P extends Signature, R>(
+    ctx: Context,
+    f: Callable<P, R> | ConstructibleObject<P, R> | undefined,
+    args: readonly CSTNode<any>[],
+    computed?: false,
+): TaskGen<R>;
+export function constructValue<P extends Signature, R>(
+    ctx: Context,
+    f: Callable<P, R> | ConstructibleObject<P, R> | undefined,
+    args: readonly any[],
+    computed: true,
+): TaskGen<R>;
+export function* constructValue<P extends Signature, R>(
+    ctx: Context,
+    f: Callable<P, R> | ConstructibleObject<P, R> | undefined,
+    args: readonly any[],
+    computed?: boolean,
+): TaskGen<R> {
+    // Python-style: construction is a call to the value's `__new__`,
+    // with the value itself as `this`, and whatever it returns is the
+    // instance. The implementation of `__new__` handles finding the prototype
+    // or constructing the Proxy to fake multiple inheritance or whatever else
+    // is needed.
+    const newMethod = (f as ConstructibleObject<P, R> | null)?.__new__;
+    if (
+        newMethod === null ||
+        newMethod === undefined ||
+        (typeof newMethod !== "object" && typeof newMethod !== "function")
+    )
+        return yield* handleError(
+            ctx,
+            new BTypeError("backolon.call.not_constructible", [f]),
+        );
+    return yield* callValue(ctx, newMethod, f, args, computed as any);
 }
 
 /**
@@ -85,7 +132,9 @@ export function* toNativeCallable<P extends Signature>(
         if (current instanceof NativelyCallable)
             return [current, parent, current[SIGNATURE]];
         parent = current;
-        current = (current as CallableObject<any, any>).__call__;
+        // (a null or undefined callee has no `__call__` to read; the
+        // check below turns it into the not-callable error)
+        current = (current as CallableObject<any, any> | null)?.__call__;
         if (
             current === null ||
             (typeof current !== "object" && typeof current !== "function")

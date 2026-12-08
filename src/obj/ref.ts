@@ -11,7 +11,6 @@ import {
     NO_ARGS_SIG,
     Signature,
 } from "./builtin_function";
-import { NotImplemented } from "./not_implemented";
 
 /**
  * The signature of a reference's `__set__` (one lazy parameter which gets the
@@ -25,25 +24,34 @@ export const SET_SIG: Signature<["value"], never, [], never> = {
 };
 /**
  * A reference to an assignable slot, with a `__get__` and a `__set__` to read
- * and write it.
+ * and write it, and a `__del__` to delete it.
  *
  * Per-location semantics live in subclasses. `__get__` and `__set__` are
- * {@link Callable}s over {@link getValue} and {@link assign}; a subclass that
- * only stores values overrides {@link getValue} and {@link setValue}; a
- * subclass that wants control over the right-hand side's evaluation overrides
- * {@link assign} instead.
+ * {@link Callable}s over {@link get} and {@link assign}; a subclass that only
+ * stores values overrides {@link get} and {@link set}; a subclass that wants
+ * control over the right-hand side's evaluation overrides {@link assign}
+ * instead.
  */
 
 export abstract class Ref {
-    /** Default: dispatch directly to {@link getValue}. */
+    /** Default: dispatch directly to {@link get}. */
     readonly __get__ = new Builtin(
-        (ctx: Context) => this.getValue(ctx),
+        (ctx: Context) => this.get(ctx),
         NO_ARGS_SIG,
     );
-    /** Default: dispatch directly to {@link assign}. */
+    /**
+     * Default: dispatch directly to {@link assign}. (Does not dispatch to
+     * {@link set} since that expects the value to be evaluated first; the
+     * default {@link assign} does that and then passes it to {@link set}.)
+     */
     readonly __set__ = new Builtin(
         (ctx: Context, form: unknown) => this.assign(ctx, form as CSTNode<any>),
         SET_SIG,
+    );
+    /** Default: dispatch directly to {@link del}. */
+    readonly __del__ = new Builtin(
+        (ctx: Context) => this.del(ctx),
+        NO_ARGS_SIG,
     );
     /**
      * Default: evaluate the form, store the value, and return it (assignment is
@@ -52,13 +60,24 @@ export abstract class Ref {
      */
     *assign(ctx: Context, form: CSTNode<any>): TaskGen<any> {
         const value = yield* ctx.task.eval(form, ctx, []);
-        yield* this.setValue(ctx, value);
+        yield* this.set(ctx, value);
         return value;
     }
     /** Read this location's current value. */
-    abstract getValue(ctx: Context): TaskGen<any>;
+    abstract get(ctx: Context): TaskGen<any>;
     /** Store an already-computed value in this location. */
-    abstract setValue(ctx: Context, value: any): TaskGen<void>;
+    abstract set(ctx: Context, value: any): TaskGen<void>;
+    /**
+     * Delete the location this reference denotes. The default fails
+     * unconditionally (a subclass whose locations can be deleted overrides
+     * this).
+     */
+    *del(ctx: Context): TaskGen<void> {
+        return yield* handleError(
+            ctx,
+            new BTypeError("backolon.eval.not_deletable", [this]),
+        );
+    }
 
     /** True if this reference can supply a "this" context. */
     abstract readonly hasThis: boolean;
@@ -84,8 +103,8 @@ export abstract class Ref {
 /** A reference to a variable: reads and writes go through the Env. */
 
 export class NameRef extends Ref {
-    hasThis = false;
-    this_ = undefined;
+    override hasThis = false;
+    override this_ = undefined;
     constructor(
         /**
          * The environment the name was looked up in (Env finds the scope that
@@ -96,7 +115,7 @@ export class NameRef extends Ref {
     ) {
         super();
     }
-    *getValue(ctx: Context): TaskGen<any> {
+    override *get(ctx: Context): TaskGen<any> {
         const { 0: value, 1: exists } = this.env.get(this.name);
         if (!exists) {
             return yield* handleError(
@@ -106,11 +125,17 @@ export class NameRef extends Ref {
         }
         return value;
     }
-    *setValue(ctx: Context, value: any): TaskGen<void> {
+    override *del(ctx: Context): TaskGen<void> {
+        yield* this.env.delete(this.name, ctx);
+    }
+    override *set(ctx: Context, value: any): TaskGen<void> {
         yield* this.env.set(this.name, value, ctx);
         if (value?.__set_name__) {
             yield* callValue(ctx, value.__set_name__, value, [this.name], true);
         }
+        // Can't have NativelyCallable have a __set_name__, since it would itself be a
+        // NativelyCallable and cause infinite constructor recursion upon constructing
+        // a NativelyCallable
         if (value instanceof NativelyCallable) {
             value.name ??= this.name;
         }
@@ -129,10 +154,12 @@ export abstract class MemberRef extends Ref {
         super();
     }
     /** The dunder a read of this reference dispatches through. */
-    abstract readonly getDunder: string;
+    protected abstract readonly getDunder: string;
     /** The dunder a write of this reference dispatches through. */
-    abstract readonly setDunder: string;
-    *getValue(ctx: Context): TaskGen<any> {
+    protected abstract readonly setDunder: string;
+    /** The dunder a deletion of this reference dispatches through. */
+    protected abstract readonly delDunder: string;
+    override *get(ctx: Context): TaskGen<any> {
         return yield* callValue(
             ctx,
             this.container[this.getDunder],
@@ -141,7 +168,7 @@ export abstract class MemberRef extends Ref {
             true,
         );
     }
-    *setValue(ctx: Context, value: any): TaskGen<void> {
+    override *set(ctx: Context, value: any): TaskGen<void> {
         return yield* callValue(
             ctx,
             this.container[this.setDunder],
@@ -150,22 +177,33 @@ export abstract class MemberRef extends Ref {
             true,
         );
     }
+    override *del(ctx: Context): TaskGen<void> {
+        yield* callValue(
+            ctx,
+            this.container[this.delDunder],
+            this.container,
+            [this.key],
+            true,
+        );
+    }
 }
 
 /** A reference to `container.name`. Binds `this` as well. */
 export class AttrRef extends MemberRef {
-    hasThis = true;
-    getDunder = "__getattribute__";
-    setDunder = "__setattr__";
-    get this_() {
+    override hasThis = true;
+    protected getDunder = "__getattribute__";
+    protected setDunder = "__setattr__";
+    protected delDunder = "__delattr__";
+    override get this_() {
         return this.container;
     }
 }
 
 /** A reference to `container.(key)`. Does not bind `this`. */
 export class ItemRef extends MemberRef {
-    hasThis = false;
-    this_ = undefined;
-    getDunder = "__getitem__";
-    setDunder = "__setitem__";
+    override hasThis = false;
+    override this_ = undefined;
+    protected getDunder = "__getitem__";
+    protected setDunder = "__setitem__";
+    protected delDunder = "__delitem__";
 }

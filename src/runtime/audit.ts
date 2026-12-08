@@ -10,6 +10,7 @@ export interface BackolonAuditEvents {
     [x: string]: unknown;
     // potentially unsafe things
     add_audit_hook: void;
+    construct_js_function: [f: NewableFunction, args: any[]];
     call_js_function: [f: Function, args: any[]];
     object_get_prop: [key: PropertyKey, o: any];
     object_set_prop: [key: PropertyKey, o: any, value: any];

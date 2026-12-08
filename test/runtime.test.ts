@@ -421,8 +421,8 @@ describe("lambdas", () => {
         const f = vm.evalStr("fn() @name end");
         expect(vm.call(f, { name: "foo" }, [], f.closureEnv)).toBe("foo");
     });
-    testTest(test, "@.(key)", (vm) => {
-        const f = vm.evalStr("let k = 'name'; fn() @.(k) end");
+    testTest(test, "@(key)", (vm) => {
+        const f = vm.evalStr("let k = 'name'; fn() @(k) end");
         expect(vm.call(f, { name: "foo" }, [], f.closureEnv)).toBe("foo");
     });
     testTest(test, "@name write", (vm) => {
@@ -507,10 +507,6 @@ describe("lambdas callable from Javascript", () => {
         }
         expect(caught).toBeInstanceOf(BNameError);
         expect(caught.message).toBe("backolon.variable.nonexistent");
-    });
-    testTest(test, "not a constructor", (vm) => {
-        const f = vm.evalStr("fn() 1 end");
-        expect(() => new f()).toThrow(NotImplementedError);
     });
     testTest(test, "builtins cannot be called from JS", (vm) => {
         expect(() => (vm.print as any)(1)).toThrow(NotImplementedError);
@@ -1096,10 +1092,10 @@ describe("references", () => {
             this_ = undefined;
             form: any = null;
             stored: any = null;
-            *getValue(_ctx: any): TaskGen<any> {
+            *get(_ctx: any): TaskGen<any> {
                 return this.stored;
             }
-            *setValue(_ctx: any, value: any): TaskGen<void> {
+            *set(_ctx: any, value: any): TaskGen<void> {
                 this.stored = value;
             }
             override *assign(_ctx: any, form: any): TaskGen<any> {

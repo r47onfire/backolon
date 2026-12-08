@@ -30,6 +30,18 @@ export interface CallableObject<P extends Signature, R = unknown> {
 }
 
 /**
+ * A duck-typed constructible: its `__new__` is another Callable, which makes
+ * and returns an instance of it, Python-style. Construction is a call to
+ * `__new__` with the constructible itself as `this` (see constructValue).
+ * Importing Backolon monkey-patches a default `__new__` into
+ * `Function.prototype`, so every function is constructible; a class-like
+ * callable shadows it with its own `__new__` and need not be callable at all.
+ */
+export interface ConstructibleObject<P extends Signature, R = unknown> {
+    __new__: Callable<P, R>;
+}
+
+/**
  * Anything that can be called through callValue: either a duck-typed object
  * whose `__call__` is another Callable, or a {@link NativelyCallable} wrapping
  * a real function. A raw Javascript function is not Callable by itself, but
@@ -297,8 +309,8 @@ const LAZY_ARGUMENTS_SIG: Signature<[], "arguments", [], "kwargs"> = {
 /**
  * A dead reference used as an intermediary in a `?.` chain to denote once a
  * link's base was null or undefined. The chain is dead, and everything done
- * through it -- reads, writes, calls -- must quietly do nothing instead of
- * crashing.
+ * through it -- reads, writes, calls, deletions -- must quietly do nothing
+ * instead of crashing.
  *
  * A None is a {@link Ref} like any other, so it can be captured with `&`,
  * stored, and returned without evaporating. Reading it via `__get__` gives the
@@ -328,14 +340,16 @@ export class None
     static override [Symbol.hasInstance] = undefined as any as (
         x: unknown,
     ) => x is None;
-    *getValue(): TaskGen<any> {
+    *get(): TaskGen<any> {
         return this.value;
     }
     /** A computed write (compound assignment, destructuring) is discarded. */
-    *setValue(): TaskGen<void> {}
+    *set(): TaskGen<void> {}
     override *assign(): TaskGen<any> {
         return this;
     }
+    /** Deletion is discarded too. */
+    override *del(): TaskGen<void> {}
     /** Calls are discarded as well: everything lazy, returns the None. */
     readonly __call__ = new Builtin(() => this, LAZY_ARGUMENTS_SIG);
 }
@@ -386,4 +400,16 @@ export function* directAssign(
 ): TaskGen<any> {
     const ref = yield* nodeToRef(ctx, targetNode);
     return yield* callValue(ctx, ref.__set__, ref, [valueNode], false);
+}
+
+/**
+ * Delete the location a target form denotes: evaluate the target, convert it to
+ * a {@link Ref}, and delete through the reference's `__del__`.
+ */
+export function* deleteRef(
+    ctx: Context,
+    targetNode: CSTNode<any>,
+): TaskGen<void> {
+    const ref = yield* nodeToRef(ctx, targetNode);
+    yield* callValue(ctx, ref.__del__, ref, [], true);
 }

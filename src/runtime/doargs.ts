@@ -3,6 +3,7 @@ import { id } from "lib0/function";
 import { BTypeError } from "../errors/classes";
 import { StackEntryKind } from "../errors/compress";
 import type { Signature, SignatureParam } from "../obj";
+import { RefWrapper } from "../obj/wrapper";
 import { type Identifier, objectEntries } from "../utils";
 import { Block } from "./block";
 import type { Context } from "./context";
@@ -27,19 +28,19 @@ export const OPTIONS_KEY = Symbol(".options");
 export function doargs<P extends Signature>(
     ctx: Context,
     sig: P,
-    args: CSTNode<any>[],
+    args: readonly CSTNode<any>[],
     computed?: false,
 ): TaskGen<any[]>;
 export function doargs<P extends Signature>(
     ctx: Context,
     sig: P,
-    args: any[],
+    args: readonly any[],
     computed: true,
 ): TaskGen<any[]>;
 export function* doargs<P extends Signature>(
     ctx: Context,
     { head, tail, byName, posRest, kwRest, closureEnv }: P,
-    args: any[],
+    args: readonly any[],
     computed?: boolean,
 ): TaskGen<any[]> {
     const nHead = head.length,
@@ -222,7 +223,13 @@ export function* doargs<P extends Signature>(
                   )
                 : inEnv;
         if (param.kind === "block") return new Block([form], env);
-        return yield* ctx.task.eval(form, ctx.setEnv(env), []);
+        const value = yield* ctx.task.eval(
+            form,
+            ctx.setEnv(env),
+            param.wrappers ?? [],
+        );
+        // TODO: stop special-casing the RefWrapper here
+        return value instanceof RefWrapper ? value.ref : value;
     }
 
     for (let i = 0; i < given.length; i++) {

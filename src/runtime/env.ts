@@ -59,6 +59,10 @@ export class Env implements Subscriptable, Container {
     }, TWO_ARGS_SIG);
     readonly __getitem__ = this.__getattr__;
     readonly __setitem__ = this.__setattr__;
+    readonly __delattr__ = new Builtin(function* (this: Env, ctx, name: any) {
+        yield* this.delete(name, ctx);
+    }, ONE_ARG_SIG);
+    readonly __delitem__ = this.__delattr__;
 
     readonly __contains__ = new Builtin(function* (this: Env, _ctx, name: any) {
         return this.get(name)[1];
@@ -164,6 +168,25 @@ export class Env implements Subscriptable, Container {
                 new BTypeError("backolon.variable.readonly", [name]),
             );
         res.bindings.set(name, value);
+        yield* this.#runWatchers(ctx, name);
+    }
+    /**
+     * Removes the named binding from the scope that defines it. Constants
+     * (including unshadowables) cannot be removed.
+     */
+    *delete(name: Identifier, ctx: Context) {
+        const res = this.find(name);
+        if (!res)
+            return yield* handleError(
+                ctx.setEnv(this),
+                new BNameError("backolon.variable.nonexistent", [name]),
+            );
+        if (res.constants.has(name))
+            return yield* handleError(
+                ctx.setEnv(this),
+                new BTypeError("backolon.variable.readonly", [name]),
+            );
+        res.bindings.delete(name);
         yield* this.#runWatchers(ctx, name);
     }
     *#runWatchers(ctx: Context, name: Identifier) {

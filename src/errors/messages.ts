@@ -19,6 +19,7 @@ export type BackolonErrorArgs = {
     "backolon.operator.compare.wrong_type": [op: string, left: any, right: any];
     "backolon.operator.compare.unorderable": [left: any, right: any];
     "backolon.call.not_callable": [obj: any];
+    "backolon.call.not_constructible": [obj: any];
     "backolon.call.implemented_by_self": [obj: any, parents: any[]];
     "backolon.call.duplicate_argument": [name: Identifier];
     "backolon.call.lazy_computed": [name: Identifier];
@@ -47,6 +48,7 @@ export type BackolonErrorArgs = {
     "backolon.eval.quasiquote.bad_splice": [obj: any];
     "backolon.eval.panic": [e: any];
     "backolon.eval.not_implemented_truthiness": [];
+    "backolon.eval.not_deletable": [obj: any];
     "backolon.string.unknown_escape": [esc: any];
     "backolon.import.main_cycle": [];
     "backolon.import.circular": [culprits: Module[]];
@@ -90,6 +92,7 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
     "backolon.operator.compare.unorderable":
         "{0|type} and {1|type} can't be ordered",
     "backolon.call.not_callable": "{0|type} is not callable",
+    "backolon.call.not_constructible": "{0|type} is not a constructor",
     "backolon.call.implemented_by_self":
         "{0} cannot be its own call implementation",
     "backolon.call.duplicate_argument": "duplicate keyword argument {0}",
@@ -134,6 +137,7 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
     "backolon.eval.panic": "Javascript error: {0}",
     "backolon.eval.not_implemented_truthiness":
         "invalid interpretation of NotImplemented in a boolean context",
+    "backolon.eval.not_deletable": "a {0|type} reference cannot be deleted",
     "backolon.string.unknown_escape": "unknown escape {0}",
     "backolon.import.main_cycle": "main module imported itself",
     "backolon.import.circular":

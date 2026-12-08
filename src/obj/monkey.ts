@@ -7,6 +7,7 @@ import { handleError } from "../runtime/trycatch";
 import {
     ARGUMENTS_SIG,
     Builtin,
+    NativelyCallable,
     NO_ARGS_SIG,
     ONE_ARG_SIG,
     TWO_ARGS_SIG,
@@ -17,6 +18,7 @@ import {
     Callable,
     CallableObject,
     Comparable,
+    ConstructibleObject,
     ComparisonOp,
     Container,
     Invertable,
@@ -45,7 +47,9 @@ declare global {
         __eq__: Callable<typeof ONE_ARG_SIG, boolean | typeof NotImplemented>;
         __ne__: Callable<typeof ONE_ARG_SIG, boolean | typeof NotImplemented>;
     }
-    interface Map<K, V> extends Sized, Container, Subscriptable {}
+    interface Map<K, V> extends Sized, Container, Subscriptable {
+        __delitem__: Callable<typeof ONE_ARG_SIG, void>;
+    }
     interface Set<T> extends Sized, Container {}
 
     // object implements only the default identity __eq__/__ne__
@@ -55,9 +59,14 @@ declare global {
         __getattribute__: Callable<typeof ONE_ARG_SIG, any>;
         __getattr__: Callable<typeof ONE_ARG_SIG, any>;
         __setattr__: Callable<typeof TWO_ARGS_SIG, void>;
+        __delattr__: Callable<typeof ONE_ARG_SIG, void>;
+        __delitem__: Callable<typeof ONE_ARG_SIG, void>;
     }
 
-    interface Function extends CallableObject<typeof ARGUMENTS_SIG, unknown> {}
+    interface Function
+        extends
+            CallableObject<typeof ARGUMENTS_SIG, unknown>,
+            ConstructibleObject<typeof ARGUMENTS_SIG, unknown> {}
 }
 
 const numberBinaryOp = (
@@ -417,6 +426,14 @@ Map.prototype.__setitem__ = new Builtin(function* (
     this.set(key, value);
 }, TWO_ARGS_SIG);
 
+Map.prototype.__delitem__ = new Builtin(function* (
+    this: Map<unknown, unknown>,
+    _ctx,
+    key,
+) {
+    this.delete(key);
+}, ONE_ARG_SIG);
+
 /**
  * Non-enumerable so it doesn't leak into every single for-in loop everywhere
  * and break everything
@@ -464,8 +481,8 @@ objectMethod(
 
 // The default attribute access: an existing property (own or inherited) is
 // the attribute; anything else is up to __getattr__, which by default does
-// not exist. Item access and both writes go straight through Reflect, so on
-// a plain object attributes and items coincide.
+// not exist. Item access, both writes, and both deletions go straight
+// through Reflect, so on a plain object attributes and items coincide.
 objectMethod(
     "__getattribute__",
     new Builtin(function* (this: any, ctx, name: any) {
@@ -507,6 +524,22 @@ objectMethod(
         ctx.task.vm.emit("object_set_prop", [key, this, value]);
         Reflect.set(this, key, value);
     }, TWO_ARGS_SIG),
+);
+
+objectMethod(
+    "__delattr__",
+    new Builtin(function* (this: any, ctx, name: any) {
+        ctx.task.vm.emit("object_del_prop", [name, this]);
+        Reflect.deleteProperty(this, name);
+    }, ONE_ARG_SIG),
+);
+
+objectMethod(
+    "__delitem__",
+    new Builtin(function* (this: any, ctx, key: any) {
+        ctx.task.vm.emit("object_del_prop", [key, this]);
+        Reflect.deleteProperty(this, key);
+    }, ONE_ARG_SIG),
 );
 
 /**
@@ -621,4 +654,9 @@ Function.prototype.__call__ = new Builtin(function* (
 ) {
     ctx.task.vm.emit("call_js_function", [this, args]);
     return this(...args);
+}, ARGUMENTS_SIG);
+
+Function.prototype.__new__ = new Builtin(function* (this: Function, ctx, args) {
+    ctx.task.vm.emit("construct_js_function", [this, args]);
+    return Reflect.construct(this as any, args);
 }, ARGUMENTS_SIG);

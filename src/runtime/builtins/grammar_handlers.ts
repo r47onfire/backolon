@@ -13,6 +13,7 @@ import {
     Builtin,
     NO_ARGS_SIG,
     Signature,
+    type ParamKind,
     type SignatureParam,
 } from "../../obj/builtin_function";
 import { NotImplemented } from "../../obj/not_implemented";
@@ -25,12 +26,13 @@ import {
     NoneWrapper,
     runBinaryMethod,
     type ComparisonOp,
+    type WrapperClass,
 } from "../../obj/protocol";
 import { AttrRef, ItemRef, NameRef, Ref } from "../../obj/ref";
 import { RefWrapper, TailCall } from "../../obj/wrapper";
 import { objectEntries, type Identifier } from "../../utils";
 import { Block, BLOCK_SIG, formValue, makeValueForm } from "../block";
-import { callValue } from "../call";
+import { callValue, constructValue } from "../call";
 import type { Context } from "../context";
 import { OPTIONS_KEY } from "../doargs";
 import { Env, gensym } from "../env";
@@ -267,7 +269,7 @@ export const nameDestructure: DestructureImpl = function* (
     if (create) {
         yield* ctx.env.add(name, value, ctx);
     } else {
-        yield* new NameRef(ctx.env, name).setValue(ctx, value);
+        yield* new NameRef(ctx.env, name).set(ctx, value);
     }
 };
 
@@ -377,15 +379,16 @@ export const cascadeImpl: FormImpl = function* (ctx, node) {
 
 /**
  * A call: evaluate the callee, then call it with the argument forms, which the
- * call machinery binds against its signature. If the callee returns a reference
- * it is returned as-is; the caller of the whole form decides whether it is read
- * (the usual case) or assigned through.
+ * call machinery binds against its signature.
  */
 export const callImpl: FormImpl = function* (ctx, node) {
-    const { 0: calleeNode, 1: argsNode } = node.children!;
+    // A maybe-call node carries its null dot between the callee and the
+    // args; a plain call node is just the two of them.
+    const calleeNode = node.children[0]!;
+    const argsNode = last(node.children);
     // Whitelist NoneWrapper so we can chain its value calls, and RefWrapper
     // so a method call can see its receiver before the reference is read.
-    const callee = yield* ctx.task.eval(calleeNode!, ctx, [
+    const callee = yield* ctx.task.eval(calleeNode, ctx, [
         NoneWrapper,
         RefWrapper,
     ]);
@@ -397,12 +400,22 @@ export const callImpl: FormImpl = function* (ctx, node) {
         thisArg = ref.hasThis ? ref.this_ : undefined;
         callable = yield* callValue(ctx, ref.__get__, ref, []);
     }
-    return yield* callValue(
-        ctx,
-        callable,
-        thisArg,
-        argsNode!.children!.slice(),
-    );
+    // A maybe-call (`callee?.(args)`) whose callee came out null or
+    // undefined does not happen at all: no argument is evaluated, and the
+    // null is the call's value. (A callee on a dead `?.` chain is a None, whose own lazy `__call__` above handles it.)
+    if (
+        node.type === "maybe_call" &&
+        (callable === null || callable === undefined)
+    )
+        return callable;
+    return yield* callValue(ctx, callable, thisArg, argsNode!.children!);
+};
+
+/** `callee::(args)`: construct an instance of the callee. */
+export const constructImpl: FormImpl = function* (ctx, node) {
+    const { 0: calleeNode, 1: argsNode } = node.children!;
+    const callable = yield* ctx.task.eval(calleeNode!, ctx, []);
+    return yield* constructValue(ctx, callable, argsNode!.children!, false);
 };
 
 /**
@@ -558,7 +571,7 @@ const assignmentFactory = (op: string): FormImpl =>
             const truthy = yield* bool(ctx, current);
             if ((op === "&&") !== truthy) return current;
             const value = yield* ctx.task.eval(valueNode!, ctx, []);
-            yield* target.setValue(ctx, value);
+            yield* target.set(ctx, value);
             return value;
         }
         // An in-place method, when one exists, is expected to implement the whole thing.
@@ -568,12 +581,12 @@ const assignmentFactory = (op: string): FormImpl =>
             const result = yield* callValue(ctx, inPlaceMethod, current, [
                 valueNode!,
             ]);
-            yield* target.setValue(ctx, result);
+            yield* target.set(ctx, result);
             return result;
         }
         const rhs = yield* ctx.task.eval(valueNode!, ctx, []);
         const result = yield* runBinaryMethod(ctx, op, current, rhs);
-        yield* target.setValue(ctx, result);
+        yield* target.set(ctx, result);
         return result;
     };
 
@@ -1369,18 +1382,31 @@ export const alwaysImpl: FormImpl = function* (ctx, node) {
 };
 
 /**
- * A rest parameter's name and kind: the splat's operand is the parameter's
- * name, possibly under a macro (quote) or block prefix that gives the rest
- * parameter that kind.
+ * A parameter's name, kind, and wrapper whitelist, from the chain of prefix
+ * markers on it: a backtick makes it a macro parameter, a caret a block
+ * parameter, and an ampersand whitelists the argument's reference wrapper (see
+ * {@link SignatureParam.wrappers}), so the callee receives the reference the
+ * argument denotes instead of its value. The chain ends at the parameter's
+ * name.
  */
-const splatParam = (
-    operand: CSTNode<any>,
-): [name: Identifier, kind: SignatureParam["kind"]] =>
-    operand.type === "quote"
-        ? [leafText(operand.children![0]!), "macro"]
-        : operand.type === "block"
-          ? [leafText(operand.children![0]!), "block"]
-          : [leafText(operand), "normal"];
+const paramPrefix = (
+    node: CSTNode<any>,
+): {
+    name: Identifier;
+    kind: ParamKind;
+    wrappers?: WrapperClass[];
+} => {
+    let kind: ParamKind = "normal";
+    let wrappers: WrapperClass[] | undefined;
+    let n = node;
+    while (n.type === "quote" || n.type === "block" || n.type === "ref") {
+        if (n.type === "quote") kind = "macro";
+        else if (n.type === "block") kind = "block";
+        else (wrappers ??= []).push(RefWrapper);
+        n = n.children![0]!;
+    }
+    return { name: leafText(n), kind, wrappers };
+};
 
 function* signatureFromParams(
     ctx: Context,
@@ -1401,23 +1427,25 @@ function* signatureFromParams(
         const { 0: first, 1: second } = paramNode.children ?? [];
         switch (paramNode.type) {
             case "name":
-                positional(leafText(paramNode), { kind: "normal" });
+            case "quote":
+            case "block":
+            case "ref": {
+                const { name, kind, wrappers } = paramPrefix(paramNode);
+                positional(name, { kind, wrappers });
                 break;
-            case "normal_assign":
-                positional(leafText(first!), {
-                    kind: "normal",
+            }
+            case "normal_assign": {
+                const { name, kind, wrappers } = paramPrefix(first!);
+                positional(name, {
+                    kind,
+                    wrappers,
                     opt: true,
                     defaultForm: second!,
                 });
                 break;
-            case "quote":
-                positional(leafText(first!), { kind: "macro" });
-                break;
-            case "block":
-                positional(leafText(first!), { kind: "block" });
-                break;
+            }
             case "splat": {
-                const { 0: name, 1: kind } = splatParam(first!);
+                const { name, kind, wrappers } = paramPrefix(first!);
                 if (posRest)
                     return yield* handleError(
                         ctx.addTraceback(
@@ -1433,12 +1461,12 @@ function* signatureFromParams(
                 // ...`rest collects the argument forms, ...^rest a block
                 // per argument.
                 posRest = name;
-                byName[posRest] = { kind };
+                byName[posRest] = { kind, wrappers };
                 seenSplat = true;
                 break;
             }
             case "splat_kw": {
-                const { 0: name, 1: kind } = splatParam(first!);
+                const { name, kind, wrappers } = paramPrefix(first!);
                 if (kwRest)
                     return yield* handleError(
                         ctx.addTraceback(
@@ -1451,12 +1479,12 @@ function* signatureFromParams(
                         ]),
                     );
                 kwRest = name;
-                byName[kwRest] = { kind };
+                byName[kwRest] = { kind, wrappers };
                 break;
             }
             case "kw": {
                 // `name: [options]` or `name: [options] = default`
-                const { 0: name, 1: kind } = splatParam(first!);
+                const { name, kind, wrappers } = paramPrefix(first!);
                 let mapping = second!;
                 let defaultForm: CSTNode<any> | undefined;
                 if (mapping.type === "normal_assign") {
@@ -1493,6 +1521,7 @@ function* signatureFromParams(
                 }
                 positional(name, {
                     kind,
+                    wrappers,
                     opt: defaultForm !== undefined,
                     defaultForm,
                     options,

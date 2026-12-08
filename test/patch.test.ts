@@ -85,7 +85,9 @@ describe("rule ops", () => {
             },
         ]);
         expect(evalWith(patched, "yes")).toBe(true);
-        expect(typesIn(parseWith(backolonGrammar, "yes"))).not.toContain("boolean");
+        expect(typesIn(parseWith(backolonGrammar, "yes"))).not.toContain(
+            "boolean",
+        );
     });
     test("overrideRule", () => {
         const patched = applyGrammarPatches(backolonGrammar, [
@@ -102,16 +104,14 @@ describe("rule ops", () => {
             },
         ]);
         expect(evalWith(patched, "yes")).toBe(true);
-        expect(typesIn(parseWith(patched, "true"))).not.toContain("boolean")
+        expect(typesIn(parseWith(patched, "true"))).not.toContain("boolean");
     });
     test("removeRule", () => {
         const patched = applyGrammarPatches(backolonGrammar, [
             { op: "removeAlt", rule: "atom", target: { rule: "regex" } },
             { op: "removeRule", name: "regex" },
         ]);
-        expect(
-            typesIn(parseWith(backolonGrammar, "/abc/")),
-        ).toContain("regex");
+        expect(typesIn(parseWith(backolonGrammar, "/abc/"))).toContain("regex");
         // nothing parses at all anymore
         expect(parseWith(patched, "/abc/").children).toHaveLength(0);
     });

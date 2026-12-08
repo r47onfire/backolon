@@ -48,6 +48,7 @@ import {
     cascadeImpl,
     collectionDestructure,
     collectionValue,
+    constructImpl,
     comparisonImpl,
     decimalValue,
     derefImpl,
@@ -588,13 +589,27 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
         run: makeFormFunc(reducePipeImpl),
     },
 
-    // the shared node types for both call forms -
     // implicit_call/implicit_args and explicit_call/explicit_args
     // delegate here so their CST nodes just say "call" and "args"
     call: {
         params: ["form"],
         def: param("form"),
         run: makeFormFunc(callImpl),
+    },
+    // the maybe-call form (`callee?.(args)`) shares the call
+    // implementation; its node type is how the implementation knows the
+    // callee may be null and the call then does not happen
+    maybe_call: {
+        params: ["form"],
+        def: param("form"),
+        run: makeFormFunc(callImpl),
+    },
+    // the construct-call form (`callee::(args)`): like a call, but it
+    // constructs an instance of the callee instead of invoking it
+    construct: {
+        params: ["form"],
+        def: param("form"),
+        run: makeFormFunc(constructImpl),
     },
     args: {
         params: ["form"],
@@ -1049,13 +1064,31 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
 
     // postfix: a call binds to a whole indexing chain, so calls and
     // indexing are one left-associative level entered through here
-    postfix: { def: altFirst(rule("explicit_call"), rule("indexing")) },
+    postfix: {
+        def: altFirst(
+            rule("explicit_call"),
+            rule("null_call"),
+            rule("construct_call"),
+            rule("indexing"),
+        ),
+    },
     explicit_call: {
-        def: rule(
-            "call",
+        def: rule("call_ish", rule("call", nothing())),
+    },
+    null_call: {
+        // (seq to keep null_dot from causing the output node from being called null_dot instead of maybe_call)
+        def: rule("call_ish", rule("maybe_call", seq(rule("null_dot")))),
+    },
+    construct_call: {
+        def: rule("call_ish", rule("construct", op("punctuation", "::"))),
+    },
+    call_ish: {
+        params: ["sep"],
+        def: adopt(
             ssep(
                 rule("blank"),
                 rule("postfix"),
+                donate(param("sep")),
                 op("punctuation", "("),
                 cut(),
                 rule("explicit_args"),
@@ -1100,21 +1133,46 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
         def: alt(
             seq(
                 rule("postfix"),
-                seq(
-                    opt(rule("blank")),
-                    rule("indexing_op"),
-                    opt(rule("blank")),
-                    cut(),
-                    rule("member"),
-                ),
-                rep(
-                    false,
+                // one `.member` / `?.member` step of the chain. A
+                // computed key (a parenthesized form) may only follow
+                // a plain dot: after a null dot, a parenthesized form
+                // is a maybe-call's argument list instead (`a?.(args)`
+                // calls a), so the chain stops there and the postfix
+                // rules get to claim it.
+                // TODO: dedupe this.
+                alt(
                     seq(
                         opt(rule("blank")),
-                        rule("indexing_op"),
+                        rule("dot"),
                         opt(rule("blank")),
                         cut(),
                         rule("member"),
+                    ),
+                    seq(
+                        opt(rule("blank")),
+                        rule("null_dot"),
+                        opt(rule("blank")),
+                        cut(),
+                        rule("static_member"),
+                    ),
+                ),
+                rep(
+                    false,
+                    alt(
+                        seq(
+                            opt(rule("blank")),
+                            rule("dot"),
+                            opt(rule("blank")),
+                            cut(),
+                            rule("member"),
+                        ),
+                        seq(
+                            opt(rule("blank")),
+                            rule("null_dot"),
+                            opt(rule("blank")),
+                            cut(),
+                            rule("static_member"),
+                        ),
                     ),
                 ),
             ),
@@ -1122,7 +1180,6 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
         ),
         run: makeFormFunc(indexingValue),
     },
-    indexing_op: { def: alt(rule("dot"), rule("null_dot")) },
     dot: { def: op("operator", ".") },
     null_dot: {
         def: op("operator", "?."),
@@ -1130,7 +1187,12 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
 
     // what may follow a dot: a static key, an index, or a computed key
     member: {
-        def: alt(rule("name"), rule("int"), rule("par_exp")),
+        def: alt(rule("static_member"), rule("par_exp")),
+    },
+
+    // what may follow a null dot: a static key or an index only
+    static_member: {
+        def: alt(rule("name"), rule("int")),
     },
 
     // primary: unary operators or atom
@@ -1204,6 +1266,7 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
     block: { def: op("operator", "^") },
     ref: { def: op("operator", "&"), run: makeFormFunc(refImpl) },
     deref: { def: op("operator", "*"), run: makeFormFunc(derefImpl) },
+
     member_prefix_op: {
         def: alt(rule("sym"), rule("unique_sym"), rule("option")),
     },
