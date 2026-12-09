@@ -35,6 +35,7 @@ export const moduleHelper = (
 ) => {
     const mod = vm.createAndCacheModule(new URL(modName), null);
     for (const [key, value] of objectEntries(bindings)) mod.reserve(key, value);
+    mod.reserve("__main__", false);
     return mod;
 };
 
@@ -139,7 +140,6 @@ export const raiseAuditEventBuiltin = new Builtin(
 
 export const createBuiltinsModule = (vm: BackolonVM) => {
     const builtins = moduleHelper(vm, "core:builtins", {
-        __main__: false,
         import: importBuiltin,
         use: useBuiltin,
         print: printBuiltin,
@@ -170,7 +170,6 @@ export const createBuiltinsModule = (vm: BackolonVM) => {
 // TODO: add more sys information, such as platform and stuff
 export const createSysModule = (vm: BackolonVM) =>
     moduleHelper(vm, "core:sys", {
-        __main__: false,
         modules: vm.modules,
         add_audit_hook: addAuditHookBuiltin,
         audit: raiseAuditEventBuiltin,
