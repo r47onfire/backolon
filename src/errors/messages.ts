@@ -56,6 +56,7 @@ export type BackolonErrorArgs = {
     "backolon.import.not_found": [url: URL];
     "backolon.import.specifier_type": [spec: any];
     "backolon.import.use_type": [obj: any];
+    "backolon.import.frozen": [];
     "backolon.grammar.rule_exists": [name: string];
     "backolon.grammar.no_such_rule": [name: string];
     "backolon.grammar.no_alternative": [rule: string, selector: string];
@@ -149,6 +150,8 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
     "backolon.import.specifier_type":
         "an import specifier must be a string or a URL, not a {0|type}",
     "backolon.import.use_type": "use() expects a module, not a {0|type}",
+    "backolon.import.frozen":
+        "cannot call use() in a frozen (precompiled) module",
     "backolon.grammar.rule_exists": "grammar rule {0} is already defined",
     "backolon.grammar.no_such_rule": "no grammar rule named {0}",
     "backolon.grammar.no_alternative": "no alternative in {0} matches {1}",

@@ -4,6 +4,7 @@ import type { Context } from "../context";
 import type { BackolonVM, TaskGen } from "../vm";
 import type { Importer } from "./importer";
 import type { Module } from "./module";
+import { backolonGrammar } from "../builtins/grammar";
 
 /**
  * Object whose job it is to download or open the file and then load its
@@ -42,30 +43,24 @@ export class JavascriptModuleLoader extends Loader {
     }
 }
 
-// /**
-//  * Loader that handles loading compiled / pre-parsed JSON modules
-//  */
-// export class JSONModuleLoader extends Loader {
-//     match(url: URL): Loader | undefined {
-//         if (url.pathname.endsWith(".bk.json")) return this;
-//     }
-//     *load(
-//         ctx, Context,
-//         module: Module,
-//         url: URL,
-//         importer: Importer,
-//     ) {
-//         const code = yield* importer.getJSON(ctx, url);
-//         return yield* ctx.task.eval(code, ctx.setEnv(module), []);
-//     }
-// }
+/** Loader that handles loading compiled / pre-parsed JSON modules */
+export class JSONModuleLoader extends Loader {
+    match(url: URL): Loader | undefined {
+        if (url.pathname.endsWith(".bk.json")) return this;
+    }
+    *load(ctx: Context, module: Module, url: URL, importer: Importer) {
+        module.frozen = true;
+        return yield* ctx.task.eval(
+            yield* importer.getJSON(ctx, url),
+            ctx.setEnv(module),
+            [],
+        );
+    }
+}
 
 /**
  * Parse `text` as the body of `module` and evaluate it in the module's own
- * environment. This is the one place source text becomes a running module:
- * {@link BackolonSourceModuleLoader} calls it with text a finder fetched, and
- * {@link BackolonVM.startThread} calls it with text supplied directly (a REPL
- * entry, a /command's code).
+ * environment.
  */
 export function* loadModuleText(
     ctx: Context,
@@ -73,10 +68,21 @@ export function* loadModuleText(
     url: URL,
     text: string,
 ): TaskGen<void> {
+    // TODO: one expression at a time to allow parser mod loop
+    const modCtx = ctx.setEnv(module);
     const forms = condenseCST(
-        parseToCST(text, url, 0, "exprs", ctx.task.grammar, "exprs"),
+        parseToCST(
+            text,
+            url,
+            0,
+            "exprs",
+            module.grammar,
+            "exprs",
+            "BAD",
+            module.memo,
+        ),
     );
-    yield* ctx.task.eval(forms, ctx.setEnv(module), []);
+    yield* ctx.task.eval(forms, modCtx, []);
 }
 
 /** Loader that handles loading Backolon source code */

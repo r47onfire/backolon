@@ -1,18 +1,16 @@
 import { EventDispatcher, insertionSort } from "@r47onfire/game-math";
-import { CSTNode, Memo } from "@r47onfire/nebula";
+import { CSTNode } from "@r47onfire/nebula";
 import { BaseBackolonError, BTypeError, RuntimeError } from "../errors/classes";
 import { StackEntryKind } from "../errors/compress";
 import { type Callable, type WrapperClass } from "../obj/protocol";
 import { isWrapper, TailCall } from "../obj/wrapper";
 import { BackolonAuditEvents } from "./audit";
-import { backolonGrammar } from "./builtins/grammar";
 import { callValue } from "./call";
 import { Context } from "./context";
 import { Env } from "./env";
 import { Importer } from "./modules/importer";
 import { loadModuleText } from "./modules/loader";
-import { Module } from "./modules/module";
-import { applyGrammarPatches } from "./modules/patch";
+import { currentModule, Module } from "./modules/module";
 import { createBuiltinsModule, createSysModule } from "./stdlib";
 import { TaskEvents } from "./taskEvents";
 import { handleError, upgradeError } from "./trycatch";
@@ -232,6 +230,32 @@ export abstract class BackolonVM extends EventDispatcher<
         prompt?: unknown,
         stream?: unknown,
     ): TaskGen<string>;
+    /**
+     * What the VM can say about the host it is running on: the Javascript
+     * runtime, the operating system, and the CPU architecture, each a short
+     * lowercase name in the manner of Python's `sys.platform`, or "unknown"
+     * when the host does not say. The `sys` module's platform information is
+     * taken from here, so a script never has to know which host it is on. The
+     * default derives what it can from the Javascript environment (a `process`
+     * global, as under Bun or Node); an embedder on a host with no such global
+     * (a browser, a game engine's Javascript) overrides this to describe its
+     * host.
+     */
+    hostInfo(): { runtime: string; platform: string; arch: string } {
+        const proc = (globalThis as any).process as NodeJS.Process | undefined;
+        return {
+            runtime:
+                "Bun" in globalThis
+                    ? "bun"
+                    : "Deno" in globalThis
+                      ? "deno"
+                      : proc?.versions?.node
+                        ? "node"
+                        : "unknown",
+            platform: proc?.platform ?? "unknown",
+            arch: proc?.arch ?? "unknown",
+        };
+    }
 }
 
 const enum ResumeStatus {
@@ -241,17 +265,6 @@ const enum ResumeStatus {
 }
 
 export class Task extends EventDispatcher<TaskEvents> {
-    grammar = backolonGrammar;
-    memo: Memo<any> = {};
-    /**
-     * Apply a module's recorded grammar patches to this task. Other tasks keep
-     * their own grammars.
-     */
-    useModule(module: Module): void {
-        if (module.patches.length === 0) return;
-        this.grammar = applyGrammarPatches(this.grammar, module.patches);
-        this.memo = {};
-    }
     gen!: TaskGen<any>;
     constructor(
         readonly vm: BackolonVM,
@@ -363,7 +376,8 @@ export class Task extends EventDispatcher<TaskEvents> {
             let currentForm = form;
             let currentCtx = ctx;
             for (;;) {
-                const rule = this.grammar[currentForm.type];
+                const rule =
+                    currentModule(currentCtx)!.grammar[currentForm.type];
                 if (!rule) {
                     currentForm = yield* handleError(
                         currentCtx.addTraceback(

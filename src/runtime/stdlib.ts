@@ -1,3 +1,4 @@
+import packageJSON from "../../package.json" with { type: "json" };
 import {
     BackolonError,
     BaseBackolonError,
@@ -14,17 +15,11 @@ import {
     RuntimeError,
     ValueError,
 } from "../errors/classes";
-import {
-    ARGUMENTS_SIG,
-    Builtin,
-    ONE_ARG_SIG,
-    Signature,
-} from "../obj/builtin_function";
+import { Builtin, ONE_ARG_SIG, Signature } from "../obj/builtin_function";
 import { NotImplemented } from "../obj/not_implemented";
 import { bool, type Callable } from "../obj/protocol";
 import { Identifier, objectEntries } from "../utils";
-import type { Context } from "./context";
-import { Module } from "./modules/module";
+import { Module, currentModule } from "./modules/module";
 import { handleError } from "./trycatch";
 import type { BackolonVM } from "./vm";
 
@@ -35,13 +30,8 @@ export const moduleHelper = (
 ) => {
     const mod = vm.createAndCacheModule(new URL(modName), null);
     for (const [key, value] of objectEntries(bindings)) mod.reserve(key, value);
-    mod.reserve("__main__", false);
     return mod;
 };
-
-/** The module the calling code lexically belongs to, if any. */
-const currentModule = (ctx: Context): Module | undefined =>
-    ctx.env.get("__module__")[0] as Module | undefined;
 
 /**
  * `import(spec)`: load the module at `spec` and return it. A string specifier
@@ -64,8 +54,8 @@ export const importBuiltin = new Builtin(function* (ctx, spec) {
 }, ONE_ARG_SIG);
 
 /**
- * `use(module)`: apply a module's recorded grammar patches to the current task.
- * Returns the module, so `use(import("..."))` chains.
+ * `use(module)`: apply a module's recorded grammar patches to the current
+ * scope. Returns the module, so `use(import("..."))` chains.
  */
 export const useBuiltin = new Builtin(function* (ctx, mod) {
     if (!(mod instanceof Module))
@@ -73,7 +63,12 @@ export const useBuiltin = new Builtin(function* (ctx, mod) {
             ctx,
             new BTypeError("backolon.import.use_type", [mod]),
         );
-    ctx.task.useModule(mod);
+    if (mod.frozen)
+        return yield* handleError(
+            ctx,
+            new RuntimeError("backolon.import.frozen", []),
+        );
+    currentModule(ctx)!.includeSyntax(mod);
     return mod;
 }, ONE_ARG_SIG);
 
@@ -167,10 +162,30 @@ export const createBuiltinsModule = (vm: BackolonVM) => {
     return builtins;
 };
 
-// TODO: add more sys information, such as platform and stuff
-export const createSysModule = (vm: BackolonVM) =>
-    moduleHelper(vm, "core:sys", {
+/** The version of this Backolon implementation. */
+const VERSION = packageJSON.version;
+
+const byteorder =
+    new Uint8Array(new Uint16Array([0x0102]).buffer)[0] === 0x02
+        ? "little"
+        : "big";
+export const createSysModule = (vm: BackolonVM) => {
+    const host = vm.hostInfo();
+    const features = new Set(
+        ["backolon", host.runtime, host.platform, host.arch].filter(
+            (name) => name !== "unknown",
+        ),
+    );
+    return moduleHelper(vm, "core:sys", {
         modules: vm.modules,
         add_audit_hook: addAuditHookBuiltin,
         audit: raiseAuditEventBuiltin,
+        implementation: Object.freeze({
+            name: "backolon",
+            version: VERSION,
+        }),
+        platform: host.platform,
+        byteorder,
+        features,
     });
+};

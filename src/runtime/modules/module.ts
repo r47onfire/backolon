@@ -1,6 +1,13 @@
+import { applyGrammarPatches, Memo } from "@r47onfire/nebula";
+import { backolonGrammar } from "../builtins";
 import { Env } from "../env";
 import type { BackolonVM } from "../vm";
 import type { PatchOp } from "./patch";
+import { Context } from "../context";
+
+/** The module the calling code lexically belongs to, if any. */
+export const currentModule = (ctx: Context): Module | undefined =>
+    ctx.env.get("__module__")[0] as Module | undefined;
 
 /**
  * A Backolon module: one loaded (or still loading) source file, with its own
@@ -29,5 +36,39 @@ export class Module extends Env {
         this.parent = parent;
         this.reserve("__module__", this);
         this.reserve("__name__", id);
+        this.grammar = backolonGrammar;
+        this.memo = {};
+        this.frozen = false;
+    }
+
+    get grammar() {
+        return this.get("__grammar__")[0] as typeof backolonGrammar;
+    }
+
+    set grammar(g: typeof backolonGrammar) {
+        this.reserve("__grammar__", g);
+    }
+
+    get memo() {
+        return this.get("__memo__")[0] as Memo<any>;
+    }
+
+    set memo(g: Memo<any>) {
+        this.reserve("__grammar__", g);
+    }
+
+    get frozen() {
+        return this.get("__frozen__")[0] as boolean;
+    }
+
+    set frozen(g: boolean) {
+        this.reserve("__frozen__", g);
+    }
+
+    /** Apply another module's recorded grammar patches to this one. */
+    includeSyntax(module: Module): void {
+        if (module.patches.length === 0) return;
+        this.grammar = applyGrammarPatches(this.grammar, module.patches);
+        this.memo = {};
     }
 }

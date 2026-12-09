@@ -188,4 +188,57 @@ describe("core:sys", () => {
         evalIn(vm, 'import("core:sys").add_audit_hook(fn(e, a) 0)');
         expect(events).toEqual(["host"]);
     });
+    test("platform information", () => {
+        const vm = makeVM();
+        const sys = vm.getModule(new URL("core:sys"))!;
+        expect(sys.get("platform")[0]).toBe(process.platform);
+        expect(evalIn(vm, 'import("core:sys").platform')).toBe(
+            process.platform,
+        );
+        const order = sys.get("byteorder")[0];
+        expect(["little", "big"]).toContain(order);
+        expect(order).toBe(
+            new Uint8Array(new Uint16Array([0x0102]).buffer)[0] === 0x02
+                ? "little"
+                : "big",
+        );
+        const implementation = sys.get("implementation")[0];
+        expect(implementation.name).toBe("backolon");
+        expect(typeof implementation.version).toBe("string");
+        expect(evalIn(vm, 'import("core:sys").implementation.name')).toBe(
+            "backolon",
+        );
+    });
+    test("features is the Lisp-style trait set", () => {
+        const vm = makeVM();
+        const sys = vm.getModule(new URL("core:sys"))!;
+        const features = sys.get("features")[0];
+        expect(features).toBeInstanceOf(Set);
+        expect(features.has("backolon")).toBe(true);
+        expect(features.has(process.platform)).toBe(true);
+        expect(features.has(`${sys.get("byteorder")[0]}-endian`)).toBe(true);
+        // and a script tests membership the same way
+        expect(evalIn(vm, '"backolon" in import("core:sys").features')).toBe(
+            true,
+        );
+        expect(evalIn(vm, '"win32" in import("core:sys").features')).toBe(
+            process.platform === "win32",
+        );
+    });
+    test("the host information comes from the VM, not the stdlib", () => {
+        class OtherVM extends TestVM {
+            override hostInfo() {
+                return { runtime: "game", platform: "console", arch: "wasm" };
+            }
+        }
+        const vm = new OtherVM(
+            new Importer(new IndexResolver(), [new NullFinder()]),
+        );
+        const sys = vm.getModule(new URL("core:sys"))!;
+        expect(sys.get("platform")[0]).toBe("console");
+        const features = sys.get("features")[0];
+        expect(features.has("console")).toBe(true);
+        expect(features.has("wasm")).toBe(true);
+        expect(features.has("game")).toBe(true);
+    });
 });
