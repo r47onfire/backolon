@@ -49,11 +49,11 @@ const hasError = (node: any): boolean =>
 const evalWith = (grammar: any, src: string): any => {
     const vm = makeVM();
     const task = new Task(vm, "test", 0);
-    task.grammar = grammar;
     const mod = vm.createAndCacheModule(
         new URL(`test:///m${counter++}.bk`),
         null,
     );
+    mod.grammar = grammar;
     return drive(
         task.eval(
             parseWith(grammar, src),
@@ -318,7 +318,7 @@ describe("insertAbove", () => {
     });
 });
 
-describe("Task.useModule", () => {
+describe("Module#includeSyntax", () => {
     test("throws out memo", () => {
         const vm = makeVM();
         const patchModule = new Module([], new URL("test:///p.bk"), null);
@@ -327,30 +327,33 @@ describe("Task.useModule", () => {
             rule: "logical_and",
             target: { payload: "and" },
         });
-        const task = new Task(vm, "test", 0);
-        task.memo = { sentinel: {} } as any;
-        task.useModule(patchModule);
-        expect(task.memo).toEqual({});
-        expect(task.grammar).not.toBe(backolonGrammar);
         const mod = vm.createAndCacheModule(new URL("test:///mm.bk"), null);
+        mod.memo = { sentinel: {} } as any;
+        mod.includeSyntax(patchModule);
+        expect(mod.memo).toEqual({});
+        expect(mod.grammar).not.toBe(backolonGrammar);
+        const task = new Task(vm, "test", 0);
         const value = drive(
             task.eval(
-                parseWith(task.grammar, "true && false"),
+                parseWith(mod.grammar, "true && false"),
                 new Context(task, mod, null, null),
                 [],
             ),
         );
         expect(value).toBe(false);
-        // a fresh task is unaffected
-        const other = new Task(vm, "other", 0);
+        // a fresh module is unaffected
+        const other = vm.createAndCacheModule(
+            new URL("test:///other.bk"),
+            null,
+        );
         expect(other.grammar).toBe(backolonGrammar);
     });
     test("no patch is noop", () => {
         const vm = makeVM();
-        const task = new Task(vm, "test", 0);
-        const memo = task.memo;
-        task.useModule(new Module([], new URL("test:///e.bk"), null));
-        expect(task.grammar).toBe(backolonGrammar);
-        expect(task.memo).toBe(memo);
+        const mod = vm.createAndCacheModule(new URL("test:///e2.bk"), null);
+        const memo = mod.memo;
+        mod.includeSyntax(new Module([], new URL("test:///e.bk"), null));
+        expect(mod.grammar).toBe(backolonGrammar);
+        expect(mod.memo).toBe(memo);
     });
 });

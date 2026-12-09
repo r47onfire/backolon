@@ -29,7 +29,16 @@ const evalIn = (
     for (const [k, v] of Object.entries(seeds)) mod.add(k, v);
     const task = new Task(vm, "test", 0);
     const form = condenseCST(
-        parseToCST(source, url, 0, "exprs", task.grammar, "exprs"),
+        parseToCST(
+            source,
+            url,
+            0,
+            "exprs",
+            mod.grammar,
+            "exprs",
+            "BAD",
+            mod.memo,
+        ),
     );
     const gen: TaskGen<any> = task.eval(
         form,

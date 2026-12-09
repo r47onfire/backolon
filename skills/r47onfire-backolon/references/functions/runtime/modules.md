@@ -4,10 +4,7 @@
 
 ### `loadModuleText`
 Parse `text` as the body of `module` and evaluate it in the module's own
-environment. This is the one place source text becomes a running module:
-BackolonSourceModuleLoader calls it with text a finder fetched, and
-BackolonVM.startThread calls it with text supplied directly (a REPL
-entry, a /command's code).
+environment.
 ```ts
 loadModuleText(ctx: Context, module: Module, url: URL, text: string): TaskGen<void>
 ```
@@ -17,3 +14,33 @@ loadModuleText(ctx: Context, module: Module, url: URL, text: string): TaskGen<vo
 - `url: URL`
 - `text: string`
 **Returns:** `TaskGen<void>`
+
+### `currentModule`
+The module the calling code lexically belongs to, if any.
+```ts
+currentModule(ctx: Context): Module | undefined
+```
+**Parameters:**
+- `ctx: Context`
+**Returns:** `Module | undefined`
+
+### `describeAltSelector`
+A selector in the short form used in error messages.
+```ts
+describeAltSelector(sel: AltSelector): string
+```
+**Parameters:**
+- `sel: AltSelector`
+**Returns:** `string`
+
+### `applyGrammarPatches`
+Apply a list of patch operations to a grammar, producing a new one. The
+engine itself lives in Nebula (applyNebulaPatches); this wrapper only
+translates its GrammarPatchErrors into Backolon errors.
+```ts
+applyGrammarPatches<R>(grammar: Grammar<R, BackolonGrammarHooks>, ops: readonly PatchOp[]): Grammar<R, BackolonGrammarHooks>
+```
+**Parameters:**
+- `grammar: Grammar<R, BackolonGrammarHooks>`
+- `ops: readonly PatchOp[]`
+**Returns:** `Grammar<R, BackolonGrammarHooks>`

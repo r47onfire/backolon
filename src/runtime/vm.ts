@@ -18,8 +18,8 @@ import { handleError, upgradeError } from "./trycatch";
 export type TaskGen<T> = Generator<PromiseLike<any>, T, any>;
 
 /**
- * The Backolon thread dispatcher: on top of the base VM it keeps the module
- * cache, and the current grammar (if any).
+ * The Backolon VM, storing the module cache and handling task scheduling
+ * and audit events.
  */
 export abstract class BackolonVM extends EventDispatcher<
     BackolonAuditEvents,
@@ -72,6 +72,19 @@ export abstract class BackolonVM extends EventDispatcher<
             parent,
         ));
     }
+    #anonymousCount = 0;
+    /**
+     * Creates a fresh module that belongs to no file and is registered nowhere,
+     * used for code run directly, with no module of its own (a form handed to
+     * {@link call}, a REPL line, a /command, etc).
+     */
+    anonymousModule(): Module {
+        return new Module(
+            [this.builtins],
+            new URL(`anon:${this.#anonymousCount++}`),
+            null,
+        );
+    }
     /** List of tasks, sorted by priority. */
     #tasks: Task[] = [];
     addTaskRaw(
@@ -80,13 +93,18 @@ export abstract class BackolonVM extends EventDispatcher<
         form: CSTNode<any>,
         env: Env,
         exclusive = false,
+        module?: Module,
     ): Task {
         if (exclusive) {
             const t2 = this.#tasks.find((t) => t.id === id);
             if (t2) return t2;
         }
         const t = new Task(this, id, priority);
-        t.gen = t.eval(form, new Context(t, env, null, null), []);
+        t.gen = t.eval(
+            form,
+            new Context(t, this.#scopedEnv(env, module), null, null),
+            [],
+        );
         this.#tasks.push(t);
         insertionSort(this.#tasks, (t1, t2) => t2.priority - t1.priority);
         return t;
@@ -136,9 +154,13 @@ export abstract class BackolonVM extends EventDispatcher<
      * synchronously. The evaluation must not yield a promise: if it does, it
      * has gone async, and this throws -- use {@link evalAsync} for evaluations
      * that may await host operations.
+     *
+     * The form runs in `module`'s scope when one is given; without one it runs
+     * in the module `env` already belongs to, or in a fresh anonymous module
+     * when it belongs to none (see {@link anonymousModule}).
      */
-    eval(form: CSTNode<any>, env: Env): any {
-        const task = this.#callTask(form, env);
+    eval(form: CSTNode<any>, env: Env, module?: Module): any {
+        const task = this.#callTask(form, env, module);
         task.step();
         while (!task.done) {
             task.sync();
@@ -147,10 +169,15 @@ export abstract class BackolonVM extends EventDispatcher<
     }
     /**
      * Evaluate a form to completion on an ad-hoc task, awaiting each promise it
-     * yields as it settles, and return a promise for its value.
+     * yields as it settles, and return a promise for its value. The module
+     * scoping is the same as {@link eval}.
      */
-    async evalAsync(form: CSTNode<any>, env: Env): Promise<any> {
-        const task = this.#callTask(form, env);
+    async evalAsync(
+        form: CSTNode<any>,
+        env: Env,
+        module?: Module,
+    ): Promise<any> {
+        const task = this.#callTask(form, env, module);
         while (!task.done) {
             if (task.isRunnable()) task.step();
             else await task.awaiting;
@@ -159,11 +186,18 @@ export abstract class BackolonVM extends EventDispatcher<
     }
     /**
      * Call a callable with already-computed arguments on an ad-hoc task and
-     * return its value, synchronously.
+     * return its value, synchronously. The module scoping is the same as
+     * {@link eval}.
      */
-    call(f: Callable<any, any>, thisArg: any, args: any[], env: Env): any {
+    call(
+        f: Callable<any, any>,
+        thisArg: any,
+        args: any[],
+        env: Env,
+        module?: Module,
+    ): any {
         const task = new Task(this, "__call__", 0);
-        const ctx = new Context(task, env, null, null);
+        const ctx = new Context(task, this.#scopedEnv(env, module), null, null);
         task.gen = (function* () {
             return yield* callValue(ctx, f, thisArg, args, true);
         })();
@@ -172,10 +206,23 @@ export abstract class BackolonVM extends EventDispatcher<
         return task.result;
     }
     /** A throwaway task evaluating one form, for {@link eval}/{@link evalAsync}. */
-    #callTask(form: CSTNode<any>, env: Env): Task {
+    #callTask(form: CSTNode<any>, env: Env, module?: Module): Task {
         const task = new Task(this, "__call__", 0);
-        task.gen = task.eval(form, new Context(task, env, null, null), []);
+        task.gen = task.eval(
+            form,
+            new Context(task, this.#scopedEnv(env, module), null, null),
+            [],
+        );
         return task;
+    }
+    /**
+     * Merges the env and module together, making sure the result bottoms out
+     * with a module.
+     */
+    #scopedEnv(env: Env, module?: Module): Env {
+        const found = env.get("__module__")[0] as Module | undefined;
+        const mod = module ?? found ?? this.anonymousModule();
+        return found === mod ? env : new Env([mod, env]);
     }
     /**
      * Step the highest-priority tasks that are not waiting on a promise. Does

@@ -87,12 +87,12 @@ leafText(node: CSTNode<any>): string
 **Returns:** `string`
 
 ### `allPartsPure`
-Whether every part of `node` is marked pure in the grammar.
+Whether every part (recursively) of `node` is marked pure in the grammar.
 ```ts
-allPartsPure(task: Task, node: CSTNode<any>): boolean
+allPartsPure(ctx: Context, node: CSTNode<any>): boolean
 ```
 **Parameters:**
-- `task: Task`
+- `ctx: Context`
 - `node: CSTNode<any>`
 **Returns:** `boolean`
 

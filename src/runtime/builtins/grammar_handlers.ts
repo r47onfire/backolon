@@ -37,6 +37,7 @@ import type { Context } from "../context";
 import { OPTIONS_KEY } from "../doargs";
 import { Env, gensym } from "../env";
 import { Lambda, THIS_KEY } from "../lambda";
+import { currentModule } from "../modules/module";
 import { Signal } from "../signal";
 import {
     Handled,
@@ -44,7 +45,7 @@ import {
     runThrownHandler,
     type TryCatchHandler,
 } from "../trycatch";
-import type { Task, TaskGen } from "../vm";
+import type { TaskGen } from "../vm";
 import { assignOrDestructure, destructure } from "./destructure";
 import { BackolonGrammarHooks } from "./hooks";
 
@@ -98,9 +99,13 @@ export const leafText = (node: CSTNode<any>): string => {
 
 const pureValueCache = new WeakMap<CSTNode<any>, any>();
 
-/** Whether every part of `node` is marked pure in the grammar. */
-export const allPartsPure = (task: Task, node: CSTNode<any>): boolean =>
-    node.children!.every((part) => task.grammar[part.type]?.pure === true);
+/** Whether every part (recursively) of `node` is marked pure in the grammar. */
+export const allPartsPure = (ctx: Context, node: CSTNode<any>): boolean =>
+    node.children!.every(
+        (part) =>
+            currentModule(ctx)!.grammar[part.type]?.pure === true &&
+            allPartsPure(ctx, part),
+    );
 
 /** Demote a BigInt to a Number when it would be safe to do so. */
 const collapseBigInt = (n: bigint): bigint | number => {
@@ -166,7 +171,7 @@ export function* stringValue(
     let out = "";
     for (const part of node.children!)
         out += yield* ctx.task.eval(part, ctx, []);
-    if (allPartsPure(ctx.task, node)) pureValueCache.set(node, out);
+    if (allPartsPure(ctx, node)) pureValueCache.set(node, out);
     return out;
 }
 
@@ -181,7 +186,7 @@ export function* numberValue(
 ): TaskGen<bigint | number> {
     if (pureValueCache.has(node)) return pureValueCache.get(node);
     const value = yield* ctx.task.eval(node.children![0]!, ctx, []);
-    if (allPartsPure(ctx.task, node)) pureValueCache.set(node, value);
+    if (allPartsPure(ctx, node)) pureValueCache.set(node, value);
     return value;
 }
 
@@ -719,7 +724,7 @@ const isLiteralForm = (ctx: Context, form: CSTNode<any>): boolean => {
     traverseCST(form, (path) => {
         if (
             path.node.type !== null &&
-            !ctx.task.grammar[path.node.type]?.literal
+            !currentModule(ctx)!.grammar[path.node.type]?.literal
         ) {
             literal = false;
             path.stop();
@@ -1672,7 +1677,8 @@ function* declareBindings(ctx: Context, bindings: CSTNode<any>): TaskGen<any> {
             const { 0: pattern, 1: valueNode } = binding.children!;
             if (
                 pattern!.type !== "name" &&
-                ctx.task.grammar[pattern!.type]?.destructure === undefined
+                currentModule(ctx)!.grammar[pattern!.type]?.destructure ===
+                    undefined
             )
                 return yield* handleError(
                     ctx,

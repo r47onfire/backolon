@@ -146,9 +146,10 @@ const probe = (s: Signature) => {
 
 const makeTask = (order: string[]) => {
     const vm = new BackolonVM(new Importer(new IndexResolver(), []));
+    const mod = vm.createAndCacheModule(new URL("test:///doargs.bk"), null);
+    mod.grammar = makeGrammar(order);
     const task = new Task(vm, "test", 0);
-    task.grammar = makeGrammar(order);
-    return task;
+    return { task, mod };
 };
 
 const callForms = (
@@ -156,11 +157,11 @@ const callForms = (
     forms: CSTNode<any>[],
     order: string[] = [],
 ) => {
-    const task = makeTask(order);
+    const { task, mod } = makeTask(order);
     const p = probe(s);
     drive(
         callValue(
-            new Context(task, new Env(), null, null),
+            new Context(task, mod, null, null),
             p.callee as any,
             undefined,
             forms,
@@ -237,11 +238,11 @@ describe("doargs", () => {
 
     test("block parameter binds a callable that evaluates the form", () => {
         const order: string[] = [];
-        const task = makeTask(order);
+        const { task, mod } = makeTask(order);
         const p = probe(sig([["blk", { kind: "block" }]]));
         drive(
             callValue(
-                new Context(task, new Env(), null, null),
+                new Context(task, mod, null, null),
                 p.callee as any,
                 undefined,
                 argsOf("f(5)"),
@@ -252,7 +253,7 @@ describe("doargs", () => {
         expect(block).toBeInstanceOf(Block);
         const value = drive(
             callValue(
-                new Context(task, new Env(), null, null),
+                new Context(task, mod, null, null),
                 block,
                 undefined,
                 [],

@@ -37,7 +37,7 @@
     },
     "homepage": "https://r47onfire.github.io/backolon",
     "devDependencies": {
-        "@gitlab-org/jsfuzz": "^1.2.4",
+        "@gitlab-org/jsfuzz": "gitlab:gitlab-org/security-products/analyzers/fuzzers/jsfuzz",
         "@r47onfire/lyra": "github:r47onfire/lyra",
         "@skillit/typedoc": "^2.0.4",
         "@types/bun": "^1.4.5",
@@ -47,7 +47,7 @@
         "@types/prismjs": "^1.26.6",
         "markdown-it": "^15.0.3",
         "markdown-it-attrs": "^5.0.1",
-        "node-html-parser": "^9.0.16",
+        "node-html-parser": "^9.0.17",
         "nodemon": "^3.1.14",
         "prismjs": "^1.30.0",
         "typedoc": "^0.28.20"

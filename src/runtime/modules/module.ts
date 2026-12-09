@@ -54,7 +54,7 @@ export class Module extends Env {
     }
 
     set memo(g: Memo<any>) {
-        this.reserve("__grammar__", g);
+        this.reserve("__memo__", g);
     }
 
     get frozen() {

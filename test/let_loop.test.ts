@@ -11,7 +11,7 @@ const evalIn = (vm: BackolonVM, src: string) => {
     const mod = vm.createAndCacheModule(url, null);
     const task = new Task(vm, "test", 0);
     const form = condenseCST(
-        parseToCST(src, url, 0, "exprs", task.grammar, "exprs"),
+        parseToCST(src, url, 0, "exprs", mod.grammar, "exprs", "BAD", mod.memo),
     );
     const gen = task.eval(form, new Context(task, mod, null, null), []);
     let step = gen.next();

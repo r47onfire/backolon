@@ -70,6 +70,19 @@ to load this URL.
 - `load(ctx: Context, module: Module, url: URL, importer: Importer): Generator<PromiseLike<any>, void, any>` — Called when this loader has been selected to load the given URL into the
 given Module. Should push opcodes to do so.
 
+### `JSONModuleLoader`
+Loader that handles loading compiled / pre-parsed JSON modules
+*extends `Loader`*
+```ts
+constructor(): JSONModuleLoader
+```
+**Methods:**
+- `match(url: URL): Loader | undefined` — Returns itself or another loader that will load the module via its
+load implementation, or undefined if this loader doesn't know how
+to load this URL.
+- `load(ctx: Context, module: Module, url: URL, importer: Importer): Generator<PromiseLike<any>, any, any>` — Called when this loader has been selected to load the given URL into the
+given Module. Should push opcodes to do so.
+
 ### `BackolonSourceModuleLoader`
 Loader that handles loading Backolon source code
 *extends `Loader`*
@@ -92,39 +105,52 @@ created and cached by BackolonVM.createAndCacheModule.
 constructor(builtins: Env[], id: URL, parent: Module | null): Module
 ```
 **Properties:**
+- `patches: PatchOp[]` — The grammar patches this module declares, in declaration order. Importing
+a module only records them; a task applies them explicitly (see
+Task.useModule), which actually changes the grammar for that task.
 - `parent: Module | null` — This is used to detect and throw a "circular import!" error when
 attempting to do something (access properties, etc) of a module when it's
 not finished loading.
 - `id: URL`
 - `constants: Set<Identifier>` — Names defined as constants in this scope; set refuses to change
 them
-- `unshadowables: Set<Identifier>` — Names defined as unshadowable in this scope; add refuses to shadow
-them
+- `unshadowables: Set<Identifier>` — Names defined as unshadowable in this scope; addG refuses to
+shadow them
 - `watchers: Map<Identifier, RemovableSet<Callable<Signature<[], never, [], never>, void>>>` — Handler blocks registered with watch, by variable name. The
 handlers run (in the environment where the variable lives) whenever the
 variable is assigned.
+- `__getattr__: Builtin<Signature<["arg"], never, [], never>, any>` — Member access on an environment looks up the bindings, following
+inheritance.
+- `__setattr__: Builtin<Signature<["a", "b"], never, [], never>, any>`
+- `__getitem__: Builtin<Signature<["arg"], never, [], never>, any>`
+- `__setitem__: Builtin<Signature<["a", "b"], never, [], never>, any>`
+- `__delattr__: Builtin<Signature<["arg"], never, [], never>, void>`
+- `__delitem__: Builtin<Signature<["arg"], never, [], never>, void>`
+- `__contains__: Builtin<Signature<["arg"], never, [], never>, boolean>`
 - `parents: readonly Env[]` — Parent environments searched after this one, in order
 - `bindings: Map<Identifier, any>` — The bindings defined directly in this scope
 **Methods:**
+- `includeSyntax(module: Module): void` — Apply another module's recorded grammar patches to this one.
 - `find(name: Identifier): Env | undefined` — Returns the Env in which the given variable is defined.
 - `watch(name: Identifier, handler: Callable<Signature<[], never, [], never>, void>): () => void` — Registers a handler block to be run whenever the named variable is
 assigned in this environment (reactive `always`-style watchers). Returns
 a handle that removes the watcher when called.
 - `get(name: Identifier): [value: any, exists: boolean]` — Look up the value, and return its value and whether it exists or not
-- `add(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any>, any, any>` — Defines the value in this scope. Note: bailing on trying to redefine a
+- `addG(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any>, any, any>` — Defines the value in this scope. Note: bailing on trying to redefine a
 constant is not checked here. Only unshadowables is checked
 here.
-- `addFast(name: Identifier, value: any): void` — Like add, but doesn't do any error checking at all.
-- `addConst(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any>, void, any>` — Defines the constant in this scope (always succeeds). Note: bailing on
+- `add(name: Identifier, value: any): void` — Like addG, but doesn't do any error checking at all.
+- `constG(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any>, void, any>` — Defines the constant in this scope (always succeeds). Note: bailing on
 trying to reassign a constant is not checked here.
-- `addConstFast(name: Identifier, value: any): void` — Like addConst, but doesn't do any error checking at all.
-- `addUnshadowableConst(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any>, void, any>` — Defines the constant in this scope that can't be shadowed (always
+- `const(name: Identifier, value: any): void` — Like constG, but doesn't do any error checking at all.
+- `reserveG(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any>, void, any>` — Defines the constant in this scope that can't be shadowed (always
 succeeds). Note: Note: bailing on trying to reassign a constant is not
 checked here.
-- `addUnshadowableFast(name: Identifier, value: any): void` — Like addUnshadowableConst, but doesn't do any error checking at
-all.
+- `reserve(name: Identifier, value: any): void` — Like reserveG, but doesn't do any error checking at all.
 - `set(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any>, any, any>` — Finds the scope in which this value is defined, and sets it there. If
 there are watchers defined for the value, it runs those too.
+- `delete(name: Identifier, ctx: Context): Generator<PromiseLike<any>, any, any>` — Removes the named binding from the scope that defines it. Constants
+(including unshadowables) cannot be removed.
 
 ### `Resolver`
 Strategy for turning an import specifier into candidate file URLs.

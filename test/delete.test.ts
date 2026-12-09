@@ -38,7 +38,16 @@ const evalIn = (
     for (const [k, v] of Object.entries(consts)) mod.const(k, v);
     const task = new Task(vm, "test", 0);
     const form = condenseCST(
-        parseToCST(source, url, 0, "exprs", task.grammar, "exprs"),
+        parseToCST(
+            source,
+            url,
+            0,
+            "exprs",
+            mod.grammar,
+            "exprs",
+            "BAD",
+            mod.memo,
+        ),
     );
     return drive(task.eval(form, new Context(task, mod, null, null), []));
 };
@@ -111,7 +120,16 @@ test("deleteRef directly", () => {
     mod.add("o", o);
     const task = new Task(vm, "test", 0);
     const form = condenseCST(
-        parseToCST("o.a", url, 0, "exprs", task.grammar, "exprs"),
+        parseToCST(
+            "o.a",
+            url,
+            0,
+            "exprs",
+            mod.grammar,
+            "exprs",
+            "BAD",
+            mod.memo,
+        ),
     );
     drive(deleteRef(new Context(task, mod, null, null), form.children![0]!));
     expect(o).toEqual({ b: 2 });

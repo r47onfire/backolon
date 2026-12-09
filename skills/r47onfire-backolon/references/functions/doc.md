@@ -18,18 +18,6 @@ firstLineRegex(regex: RegExp, process: (match: RegExpExecArray) => Omit<DocMetad
   return the partial DocMetadata.
 **Returns:** `DocMetadataParser` — The new parser
 
-### `deprecateTag`
-Wraps the parser to print a warning (`console.warn()`) that the tag name is
-not recommended or deprecated. The behavior is the same as the given parser
-(the parameters are just passed directly).
-```ts
-deprecateTag(newName: string, parser: DocMetadataParser): DocMetadataParser
-```
-**Parameters:**
-- `newName: string` — The preferred name that should be used instead
-- `parser: DocMetadataParser` — The implementation of the parser
-**Returns:** `DocMetadataParser` — The wrapped parser
-
 ### `parseDoc`
 Parse the documentation string into Doc data
 ```ts

@@ -27,12 +27,6 @@ Parser for a throws tag for throwing errors
 const ThrowsTag: DocMetadataParser
 ```
 
-### `OpcodeParsers`
-Metadata parsers used for the JEB stack machine opcode docstrings
-```ts
-const OpcodeParsers: Record<string, DocMetadataParser>
-```
-
 ### `FuncOrMacroTag`
 Metadata parser for the func or macro tags
 ```ts
@@ -40,7 +34,7 @@ const FuncOrMacroTag: DocMetadataParser
 ```
 
 ### `FunctionOrMacroParsers`
-Metadata parsers used for the high(er)-level JEB function or macro docstrings
+Metadata parsers used for the high(er)-level function or macro docstrings
 ```ts
 const FunctionOrMacroParsers: Record<string, DocMetadataParser>
 ```
@@ -62,6 +56,12 @@ Backolon script's perspective, the signature can only be implicitly defined
 by assigning something that implements this symbol.
 ```ts
 const SIGNATURE: typeof SIGNATURE
+```
+
+### `TWO_ARGS_SIG`
+The signature of a callable that takes two positional arguments.
+```ts
+const TWO_ARGS_SIG: Signature<["a", "b"], never, [], never>
 ```
 
 ### `NO_ARGS_SIG`
@@ -86,7 +86,7 @@ const ARGUMENTS_SIG: Signature<[], "arguments", [], never>
 
 ### `NotImplemented`
 ```ts
-const NotImplemented: typeof NotImplemented
+let NotImplemented: NotImplementedType
 ```
 
 ### `SET_SIG`
@@ -101,6 +101,70 @@ const SET_SIG: Signature<["value"], never, [], never>
 ### `BLOCK_SIG`
 ```ts
 const BLOCK_SIG: Signature<[], "injected", [], never>
+```
+
+### `OPTIONS_KEY`
+The environment key a parameter's enum options are exposed under while its
+argument is being processed, so an option form (`.name`) can find the mapping
+it selects from.
+```ts
+const OPTIONS_KEY: typeof OPTIONS_KEY
+```
+
+### `THIS_KEY`
+The environment key a lambda's `this` is bound under for the duration of an
+invocation, so `@` forms in the body can reach it.
+```ts
+const THIS_KEY: typeof THIS_KEY
+```
+
+### `importBuiltin`
+`import(spec)`: load the module at `spec` and return it. A string specifier
+is resolved against the current module's URL first (the URL is constructed
+here, not by the caller); a URL object is used as-is. Importing only loads
+and returns the module -- in particular it never applies the module's grammar
+patches (that is `use`).
+```ts
+const importBuiltin: Builtin<Signature<["arg"], never, [], never>, any>
+```
+
+### `useBuiltin`
+`use(module)`: apply a module's recorded grammar patches to the current
+scope. Returns the module, so `use(import("..."))` chains.
+```ts
+const useBuiltin: Builtin<Signature<["arg"], never, [], never>, any>
+```
+
+### `printBuiltin`
+`print(...)`: the default print, which just calls
+BackolonVM.printhook.
+```ts
+const printBuiltin: Builtin<{ head: []; tail: []; posRest: string; kwRest: string; byName: { data: { kind: "normal" }; options: { kind: "normal" } } }, void>
+```
+
+### `inputBuiltin`
+`input(...)`: the default input, which just calls
+BackolonVM.inputhook.
+```ts
+const inputBuiltin: Builtin<{ head: ["prompt", "from"]; tail: []; byName: { prompt: { kind: "normal"; opt: true }; from: { kind: "normal"; opt: true } } }, string>
+```
+
+### `boolBuiltin`
+`bool(x)`: the truthiness protocol bool
+```ts
+const boolBuiltin: Builtin<Signature<["arg"], never, [], never>, boolean>
+```
+
+### `addAuditHookBuiltin`
+`sys.add_audit_hook(hook)`: see BackolonVM.addAuditHook.
+```ts
+const addAuditHookBuiltin: Builtin<Signature<["arg"], never, [], never>, void>
+```
+
+### `raiseAuditEventBuiltin`
+`sys.audit(event, args)`: see BackolonVM.emit.
+```ts
+const raiseAuditEventBuiltin: Builtin<{ head: ["event"]; tail: []; posRest: string; byName: { event: { kind: "normal" }; args: { kind: "normal" } } }, void>
 ```
 
 ## runtime/builtins
@@ -172,20 +236,34 @@ const nameDestructure: DestructureImpl
 
 ### `indexingValue`
 An indexing evaluates to a reference to the member: the base is evaluated,
-then each (operator, member) link builds an IndexRef over the previous link's
-value. Only the last link stays a reference; the evaluation of the whole form
-reads it, as with a name.
+then each (operator, member) link builds a member reference over the previous
+link's value -- an AttrRef for a written name, an ItemRef for a
+computed or numeric key. Only the last link stays a reference; the evaluation
+of the whole form reads it, as with a name.
 ```ts
 const indexingValue: FormImpl
 ```
 
+### `cascadeImpl`
+A cascade (`recv..section..section`): the receiver is evaluated once, each
+section is evaluated against it for its effects, and the cascade's value is
+the receiver itself. A `?..` link whose receiver is None skips its section
+and every later one -- the receiver never changes, so the cascade is done.
+```ts
+const cascadeImpl: FormImpl
+```
+
 ### `callImpl`
 A call: evaluate the callee, then call it with the argument forms, which the
-call machinery binds against its signature. If the callee returns a reference
-it is returned as-is; the caller of the whole form decides whether it is read
-(the usual case) or assigned through.
+call machinery binds against its signature.
 ```ts
 const callImpl: FormImpl
+```
+
+### `constructImpl`
+`callee::(args)`: construct an instance of the callee.
+```ts
+const constructImpl: FormImpl
 ```
 
 ### `collectionValue`
@@ -251,6 +329,24 @@ const quoteImpl: FormImpl
 A synthetic `value` form: evaluates to the value an unquote embedded.
 ```ts
 const valueImpl: FormImpl
+```
+
+### `optionImpl`
+An option (`.name`): selects one of the enum options of the parameter whose
+argument is being processed -- doargs exposes the parameter's options mapping
+under OPTIONS_KEY while it processes the argument -- and evaluates
+the expression mapped to the name.
+```ts
+const optionImpl: FormImpl
+```
+
+### `thisImpl`
+A this form (`@name`, `@.(key)`): a reference to a member of the current
+`this`, which the enclosing lambda's invocation binds under THIS_KEY.
+Like an indexing, it evaluates to the member's reference, so it can be read
+or assigned through.
+```ts
+const thisImpl: FormImpl
 ```
 
 ### `unquoteImpl`
@@ -447,45 +543,5 @@ const trycatchImpl: FormImpl
 ### `assignRevImpl`
 `value -&gt; target`: an assignment with the value on the left.
 ```ts
-const assignRevImpl: FormImpl
-```
 
-### `simpleLetImpl`
-A simple `let`: declares its bindings in the current environment (blocks do
-not create scopes) and evaluates to the last binding's value.
-```ts
-const simpleLetImpl: FormImpl
-```
-
-### `letBlockImpl`
-A `let ... in ... end`: declares its bindings like a simple `let`, then
-evaluates the body in the same environment; the body is the let's value.
-However, unlike a simple `let`, the variables only exist for the duration of
-the body.
-```ts
-const letBlockImpl: FormImpl
-```
-
-### `refImpl`
-`&target`: the reference the target denotes, as a plain value -- stored,
-passed and returned like any other value, and never read implicitly.
-```ts
-const refImpl: FormImpl
-```
-
-### `derefImpl`
-`*ref`: the location a reference value denotes, in the same wrapper a
-location-producing form evaluates to -- so a value position reads it, and an
-assignment target position writes through it.
-```ts
-const derefImpl: FormImpl
-```
-
-## plugin
-
-### `default`
-[ESBuild](https://esbuild.github.io) or [Bun](https://bun.com) plugin that
-loads `.bk` files as their Backolon AST.
-```ts
-const default: BunPlugin
-```
+<!-- truncated -->

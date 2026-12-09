@@ -74,6 +74,17 @@ directAssign(ctx: Context, targetNode: CSTNode<any>, valueNode: CSTNode<any>): T
 - `valueNode: CSTNode<any>`
 **Returns:** `TaskGen<any>` — The assigned value.
 
+### `deleteRef`
+Delete the location a target form denotes: evaluate the target, convert it to
+a Ref, and delete through the reference's `__del__`.
+```ts
+deleteRef(ctx: Context, targetNode: CSTNode<any>): TaskGen<void>
+```
+**Parameters:**
+- `ctx: Context`
+- `targetNode: CSTNode<any>`
+**Returns:** `TaskGen<void>`
+
 ### `isWrapper`
 Whether a value is a wrapper: it carries both a **tag** property and an
 **unwrap**. The tag is a plain property, never computed, so probing a value

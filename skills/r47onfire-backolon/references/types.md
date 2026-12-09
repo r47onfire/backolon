@@ -88,11 +88,11 @@ use it.
 
 ### `ParamKind`
 How a parameter's argument is supplied to it: a "normal" parameter binds the
-argument's value; a "macro" parameter (a macro parameter) binds the argument's
-raw form, unevaluated; a "block" parameter binds the argument's form wrapped
-as a block -- a callable that evaluates the form in the caller's scope when
-invoked. A lazy or block parameter cannot be given an already-computed
-value.
+argument's value; a "macro" parameter (a macro parameter) binds the
+argument's raw form, unevaluated; a "block" parameter binds the argument's
+form wrapped as a block -- a callable that evaluates the form in the caller's
+scope when invoked. A lazy or block parameter cannot be given an
+already-computed value.
 ```ts
 "normal" | "macro" | "block"
 ```
@@ -107,6 +107,14 @@ destructured into the callee's scope when the call is bound.
 the same way an argument would be: evaluated for a normal parameter,
 bound as-is for a lazy one, wrapped as a block for a block one. Only
 meaningful when SignatureParam.opt is true.
+- `options: Record<Identifier, CSTNode<any>>` (optional) — Named enum options: a mapping from an option's name to the expression for
+it. An argument written as an option (`.name`) for this parameter is
+filled by evaluating the mapped expression instead.
+- `wrappers: readonly WrapperClass[]` (optional) — The wrapper classes a normal parameter's argument is evaluated
+whitelisting: a wrapper of one of these classes reaches the callee
+instead of being unwrapped on the way in. Only meaningful for a normal
+parameter -- a macro or block parameter never evaluates its argument at
+all.
 
 ### `Signature`
 How a callable takes its arguments: although it isn't actually implemented
@@ -156,6 +164,16 @@ own, read under SIGNATURE.
 **Properties:**
 - `__call__: Callable<P, R>`
 
+### `ConstructibleObject`
+A duck-typed constructible: its `__new__` is another Callable, which makes
+and returns an instance of it, Python-style. Construction is a call to
+`__new__` with the constructible itself as `this` (see constructValue).
+Importing Backolon monkey-patches a default `__new__` into
+`Function.prototype`, so every function is constructible; a class-like
+callable shadows it with its own `__new__` and need not be callable at all.
+**Properties:**
+- `__new__: Callable<P, R>`
+
 ### `Callable`
 Anything that can be called through callValue: either a duck-typed object
 whose `__call__` is another Callable, or a NativelyCallable wrapping
@@ -191,11 +209,17 @@ CallableObject<P, R> | NativelyCallable<P, R>
 
 ### `Sized`
 **Properties:**
-- `__len__: Callable<Signature<[], never, [], never>, number | typeof NotImplemented>`
+- `__len__: Callable<Signature<[], never, [], never>, number | NotImplementedType>`
 
 ### `Container`
 **Properties:**
-- `__contains__: Callable<Signature<["arg"], never, [], never>, boolean | typeof NotImplemented>`
+- `__contains__: Callable<Signature<["arg"], never, [], never>, boolean | NotImplementedType>`
+
+### `Subscriptable`
+A value whose items can be read and written with `x.(key)` access.
+**Properties:**
+- `__getitem__: Callable<Signature<["arg"], never, [], never>, any>`
+- `__setitem__: Callable<Signature<["a", "b"], never, [], never>, void>`
 
 ### `Nameable`
 **Properties:**
@@ -239,12 +263,12 @@ A value that can turn itself into a string, e.g. for interpolation.
 
 ### `Comparable`
 **Properties:**
-- `__lt__: Callable<Signature<["arg"], never, [], never>, boolean | typeof NotImplemented>` (optional)
-- `__gt__: Callable<Signature<["arg"], never, [], never>, boolean | typeof NotImplemented>` (optional)
-- `__le__: Callable<Signature<["arg"], never, [], never>, boolean | typeof NotImplemented>` (optional)
-- `__ge__: Callable<Signature<["arg"], never, [], never>, boolean | typeof NotImplemented>` (optional)
-- `__eq__: Callable<Signature<["arg"], never, [], never>, boolean | typeof NotImplemented>` (optional)
-- `__ne__: Callable<Signature<["arg"], never, [], never>, boolean | typeof NotImplemented>` (optional)
+- `__lt__: Callable<Signature<["arg"], never, [], never>, boolean | NotImplementedType>` (optional)
+- `__gt__: Callable<Signature<["arg"], never, [], never>, boolean | NotImplementedType>` (optional)
+- `__le__: Callable<Signature<["arg"], never, [], never>, boolean | NotImplementedType>` (optional)
+- `__ge__: Callable<Signature<["arg"], never, [], never>, boolean | NotImplementedType>` (optional)
+- `__eq__: Callable<Signature<["arg"], never, [], never>, boolean | NotImplementedType>` (optional)
+- `__ne__: Callable<Signature<["arg"], never, [], never>, boolean | NotImplementedType>` (optional)
 
 ### `ComparisonOp`
 ```ts
@@ -261,6 +285,7 @@ interop), so an embedding application can hook, log, or veto them. Additional
 events may be registered by index signature.
 **Properties:**
 - `add_audit_hook: void`
+- `construct_js_function: [f: NewableFunction, args: any[]]`
 - `call_js_function: [f: Function, args: any[]]`
 - `object_get_prop: [key: PropertyKey, o: any]`
 - `object_set_prop: [key: PropertyKey, o: any, value: any]`
@@ -310,6 +335,14 @@ through it.
 ### `JSModule`
 Interface for what a Javascript module needs to comply with to be able to be
 imported.
+
+### `PatchOp`
+A recorded grammar patch, as declared by a module (see
+Module.patches): Nebula's patch operations over Backolon's
+grammar-entry metadata.
+```ts
+NebulaPatchOp<string, BackolonGrammarHooks>
+```
 
 ## utils
 

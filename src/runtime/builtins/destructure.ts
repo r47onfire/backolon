@@ -2,6 +2,7 @@ import type { CSTNode } from "@r47onfire/nebula";
 import { type Context } from "..";
 import { directAssign, nodeToRef } from "../../obj/protocol";
 import { callValue } from "../call";
+import { currentModule } from "../modules/module";
 import { type TaskGen } from "../vm";
 
 /**
@@ -26,7 +27,7 @@ export function* destructure(
     assignedValue: any,
     create: boolean,
 ): TaskGen<any> {
-    const rule = ctx.task.grammar[assignmentTarget.type];
+    const rule = currentModule(ctx)!.grammar[assignmentTarget.type];
     if (rule?.destructure !== undefined) {
         return yield* callValue(
             ctx,
@@ -52,7 +53,7 @@ export function* assignOrDestructure(
     targetNode: CSTNode<any>,
     valueNode: CSTNode<any>,
 ): TaskGen<any> {
-    const rule = ctx.task.grammar[targetNode.type];
+    const rule = currentModule(ctx)!.grammar[targetNode.type];
     if (rule?.destructure !== undefined) {
         const value = yield* ctx.task.eval(valueNode, ctx, []);
         yield* destructure(ctx, targetNode, value, false);

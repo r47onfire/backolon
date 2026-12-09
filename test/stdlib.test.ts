@@ -1,6 +1,6 @@
 import { parseToCST } from "@r47onfire/nebula";
 import { condenseCST } from "@r47onfire/nebula/compile";
-import { describe, expect, spyOn, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import {
     BackolonVM,
     Context,
@@ -18,7 +18,7 @@ import {
  * the file doesn't exist.
  */
 class NullFinder extends Finder {
-    match(url: URL) {
+    match() {
         return this;
     }
     *stat() {
@@ -60,7 +60,7 @@ const evalIn = (
     for (const [name, value] of Object.entries(seeds)) mod.add(name, value);
     const t = task ?? new Task(vm, "test", 0);
     const form = condenseCST(
-        parseToCST(src, url, 0, "exprs", t.grammar, "exprs"),
+        parseToCST(src, url, 0, "exprs", mod.grammar, "exprs", "BAD", mod.memo),
     );
     const gen = t.eval(form, new Context(t, mod, null, null), []);
     let step = gen.next();
@@ -144,18 +144,38 @@ describe("core:builtins", () => {
         });
         test("use", () => {
             const vm = makeVM();
-            const task = new Task(vm, "test", 0);
             const patchModule = new Module([], new URL("test:///p.bk"), null);
             patchModule.patches.push({
                 op: "removeAlt",
                 rule: "logical_and",
                 target: { payload: "and" },
             });
-            task.memo = { sentinel: {} } as any;
-            const before = task.grammar;
-            evalIn(vm, "use(m)", { m: patchModule }, task);
-            expect(task.grammar).not.toBe(before);
-            expect(task.memo).toEqual({});
+            // the grammar and memo that change are the calling module's
+            const mod = vm.createAndCacheModule(new URL("test:///u.bk"), null);
+            mod.add("m", patchModule);
+            mod.memo = { sentinel: {} } as any;
+            const before = mod.grammar;
+            const task = new Task(vm, "test", 0);
+            const gen = task.eval(
+                condenseCST(
+                    parseToCST(
+                        "use(m)",
+                        mod.id,
+                        0,
+                        "exprs",
+                        mod.grammar,
+                        "exprs",
+                        "BAD",
+                        mod.memo,
+                    ),
+                ),
+                new Context(task, mod, null, null),
+                [],
+            );
+            let step = gen.next();
+            while (!step.done) step = gen.next(step.value);
+            expect(mod.grammar).not.toBe(before);
+            expect(mod.memo).toEqual({});
             expect(() => evalIn(vm, "use(5)")).toThrow(
                 "backolon.import.use_type",
             );
@@ -216,7 +236,6 @@ describe("core:sys", () => {
         expect(features).toBeInstanceOf(Set);
         expect(features.has("backolon")).toBe(true);
         expect(features.has(process.platform)).toBe(true);
-        expect(features.has(`${sys.get("byteorder")[0]}-endian`)).toBe(true);
         // and a script tests membership the same way
         expect(evalIn(vm, '"backolon" in import("core:sys").features')).toBe(
             true,

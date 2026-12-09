@@ -33,18 +33,38 @@ showForm(node: CSTNode<any>): string
 
 ### `callValue`
 ```ts
-callValue<P, R>(ctx: Context, f: Callable<P, R> | undefined, thisArg: any, args: CSTNode<any>[], computed?: false): TaskGen<R>
+callValue<P, R>(ctx: Context, f: Callable<P, R> | undefined, thisArg: any, args: readonly CSTNode<any>[], computed?: false): TaskGen<R>
 ```
 **Parameters:**
 - `ctx: Context`
 - `f: Callable<P, R> | undefined`
 - `thisArg: any`
-- `args: CSTNode<any>[]`
+- `args: readonly CSTNode<any>[]`
 - `computed: false` (optional)
 **Returns:** `TaskGen<R>`
 **Overloads:**
 ```ts
-callValue<P, R>(ctx: Context, f: Callable<P, R> | undefined, thisArg: any, args: any[], computed: true): TaskGen<R>
+callValue<P, R>(ctx: Context, f: Callable<P, R> | undefined, thisArg: any, args: readonly any[], computed: true): TaskGen<R>
+```
+
+### `constructValue`
+Construct an instance of a value: the construction counterpart of
+callValue. Construction is a call to the value's `__new__` with the
+value itself as `this` (see ConstructibleObject); the arguments bind
+against `__new__`'s signature, not the value's own, so a constructible need
+not be callable at all.
+```ts
+constructValue<P, R>(ctx: Context, f: Callable<P, R> | ConstructibleObject<P, R> | undefined, args: readonly CSTNode<any>[], computed?: false): TaskGen<R>
+```
+**Parameters:**
+- `ctx: Context`
+- `f: Callable<P, R> | ConstructibleObject<P, R> | undefined`
+- `args: readonly CSTNode<any>[]`
+- `computed: false` (optional)
+**Returns:** `TaskGen<R>`
+**Overloads:**
+```ts
+constructValue<P, R>(ctx: Context, f: Callable<P, R> | ConstructibleObject<P, R> | undefined, args: readonly any[], computed: true): TaskGen<R>
 ```
 
 ### `toNativeCallable`
@@ -67,18 +87,18 @@ Bind a call's given arguments against the callee's signature and return the
 bound values in signature order. Given arguments are processed one by one
 according to their parameter's kind; defaults fill whatever is left.
 ```ts
-doargs<P>(ctx: Context, sig: P, args: CSTNode<any>[], computed?: false): TaskGen<any[]>
+doargs<P>(ctx: Context, sig: P, args: readonly CSTNode<any>[], computed?: false): TaskGen<any[]>
 ```
 **Parameters:**
 - `ctx: Context`
 - `sig: P`
-- `args: CSTNode<any>[]`
+- `args: readonly CSTNode<any>[]`
 - `computed: false` (optional)
 **Returns:** `TaskGen<any[]>`
 **See:** Signature
 **Overloads:**
 ```ts
-doargs<P>(ctx: Context, sig: P, args: any[], computed: true): TaskGen<any[]>
+doargs<P>(ctx: Context, sig: P, args: readonly any[], computed: true): TaskGen<any[]>
 ```
 
 ### `gensym`
@@ -90,3 +110,29 @@ gensym(s: string): symbol
 **Parameters:**
 - `s: string` — default: `"$gensym"`
 **Returns:** `symbol`
+
+### `moduleHelper`
+```ts
+moduleHelper(vm: BackolonVM, modName: string, bindings: Record<Identifier, any>): Module
+```
+**Parameters:**
+- `vm: BackolonVM`
+- `modName: string`
+- `bindings: Record<Identifier, any>`
+**Returns:** `Module`
+
+### `createBuiltinsModule`
+```ts
+createBuiltinsModule(vm: BackolonVM): Module
+```
+**Parameters:**
+- `vm: BackolonVM`
+**Returns:** `Module`
+
+### `createSysModule`
+```ts
+createSysModule(vm: BackolonVM): Module
+```
+**Parameters:**
+- `vm: BackolonVM`
+**Returns:** `Module`
