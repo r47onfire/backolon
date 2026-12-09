@@ -7,5 +7,6 @@ export * from "./doargs";
 export * from "./env";
 export * from "./lambda";
 export * from "./modules";
+export * from "./stdlib";
 export * from "./taskEvents";
 export * from "./vm";

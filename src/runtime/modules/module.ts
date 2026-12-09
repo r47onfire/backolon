@@ -27,7 +27,7 @@ export class Module extends Env {
     ) {
         super(builtins);
         this.parent = parent;
-        this.addUnshadowableFast("__module__", this);
-        this.addUnshadowableFast("__name__", id);
+        this.reserve("__module__", this);
+        this.reserve("__name__", id);
     }
 }

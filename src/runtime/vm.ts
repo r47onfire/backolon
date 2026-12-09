@@ -13,6 +13,7 @@ import { Importer } from "./modules/importer";
 import { loadModuleText } from "./modules/loader";
 import { Module } from "./modules/module";
 import { applyGrammarPatches } from "./modules/patch";
+import { createBuiltinsModule, createSysModule } from "./stdlib";
 import { TaskEvents } from "./taskEvents";
 import { handleError, upgradeError } from "./trycatch";
 
@@ -26,8 +27,40 @@ export class BackolonVM extends EventDispatcher<BackolonAuditEvents, void> {
     builtins: Module;
     constructor(public importer: Importer) {
         super();
+        this.builtins = createBuiltinsModule(this);
+        this.modules[this.builtins.id.href] = this.builtins;
+        createSysModule(this);
     }
     modules: Record<string, Module> = {};
+    /** Script audit hooks, in registration order (see addAuditHook). */
+    #auditHooks: Callable<any, any>[] = [];
+    /** Whether script audit hooks are currently running (see {@link emit}). */
+    #inAuditHook = false;
+    /**
+     * Register a script callable as an audit hook. It will be called
+     * (synchronously) on every audit event. A hook that throws an error
+     * prevents the operation that raised the event. Hooks are turned off while
+     * a hook runs, to prevent infinite recursion.
+     *
+     * Registering a hook is itself auditable (the `add_audit_hook` event, which
+     * is fired _before_ the new hook is added, again to prevent infinite
+     * recursion).
+     */
+    addAuditHook(hook: Callable<any, any>): void {
+        this.emit("add_audit_hook");
+        this.#auditHooks.push(hook);
+    }
+    override emit(name: keyof BackolonAuditEvents, arg?: any): void {
+        super.emit(name, arg);
+        if (this.#inAuditHook) return;
+        this.#inAuditHook = true;
+        try {
+            for (const hook of this.#auditHooks)
+                this.call(hook, undefined, [name, arg], this.builtins);
+        } finally {
+            this.#inAuditHook = false;
+        }
+    }
     getModule(resolved: URL) {
         return this.modules[resolved.href];
     }
@@ -81,7 +114,7 @@ export class BackolonVM extends EventDispatcher<BackolonAuditEvents, void> {
     ): TaskGen<Module> {
         if (source !== undefined) {
             const m = this.createAndCacheModule(url, null);
-            m.addUnshadowableFast("__main__", true);
+            m.reserve("__main__", true);
             yield* loadModuleText(
                 new Context(task, new Env(), null, null),
                 m,

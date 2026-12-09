@@ -34,8 +34,8 @@ const evalIn = (
 ) => {
     const url = new URL(`test:///del${n++}.bk`);
     const mod = vm.createAndCacheModule(url, null);
-    for (const [k, v] of Object.entries(seeds)) mod.addFast(k, v);
-    for (const [k, v] of Object.entries(consts)) mod.addConstFast(k, v);
+    for (const [k, v] of Object.entries(seeds)) mod.add(k, v);
+    for (const [k, v] of Object.entries(consts)) mod.const(k, v);
     const task = new Task(vm, "test", 0);
     const form = condenseCST(
         parseToCST(source, url, 0, "exprs", task.grammar, "exprs"),
@@ -82,7 +82,7 @@ test("constant binding (error)", () => {
 test("env member", () => {
     const vm = makeVM();
     const env = new Module([], new URL("test:///env.bk"), null);
-    env.addFast("thing", 42);
+    env.add("thing", 42);
     evalIn(vm, "let r = &env.thing\nr.__del__()", { env });
     expect(env.get("thing")[1]).toBe(false);
 });
@@ -108,7 +108,7 @@ test("deleteRef directly", () => {
     const url = new URL("test:///delref.bk");
     const mod = vm.createAndCacheModule(url, null);
     const o: Record<string, any> = { a: 1, b: 2 };
-    mod.addFast("o", o);
+    mod.add("o", o);
     const task = new Task(vm, "test", 0);
     const form = condenseCST(
         parseToCST("o.a", url, 0, "exprs", task.grammar, "exprs"),

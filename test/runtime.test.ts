@@ -9,7 +9,7 @@ import {
     BackolonVM,
     BaseBackolonError,
     Block,
-    BNameError,
+    NameError,
     BTypeError,
     Builtin,
     english,
@@ -78,7 +78,7 @@ class TestVM extends BackolonVM {
             return undefined;
         }, ARGUMENTS_SIG);
         const builtins = new Module([], vfsURL("builtins.bk"), null);
-        builtins.addConstFast("print", this.print);
+        builtins.const("print", this.print);
         this.builtins = builtins;
     }
     /**
@@ -505,7 +505,7 @@ describe("lambdas callable from Javascript", () => {
         } catch (e) {
             caught = e;
         }
-        expect(caught).toBeInstanceOf(BNameError);
+        expect(caught).toBeInstanceOf(NameError);
         expect(caught.message).toBe("backolon.variable.nonexistent");
     });
     testTest(test, "builtins cannot be called from JS", (vm) => {
@@ -558,17 +558,17 @@ describe("macro results", () => {
         } catch (e) {
             caught = e;
         }
-        expect(caught).toBeInstanceOf(BNameError);
+        expect(caught).toBeInstanceOf(NameError);
         expect(caught.toString()).toContain("<macro expand>");
     });
 });
 
 describe("try-catch", () => {
-    const classes = { BNameError, BTypeError };
+    const classes = { NameError, TypeError: BTypeError };
     testTest(test, "handled error abandons the rest of the try body", (vm) => {
         expect(
             vm.evalStr(
-                "try (print 1; missing_name; print 2) catch e = BNameError do (print 3; 99) end end",
+                "try (print 1; missing_name; print 2) catch e = NameError do (print 3; 99) end end",
                 classes,
             ),
         ).toBe(99);
@@ -577,7 +577,7 @@ describe("try-catch", () => {
     testTest(test, "handler block's value is the try's value", (vm) => {
         expect(
             vm.evalStr(
-                "try missing_name catch e = BNameError do 42 end end",
+                "try missing_name catch e = NameError do 42 end end",
                 classes,
             ),
         ).toBe(42);
@@ -585,7 +585,7 @@ describe("try-catch", () => {
     testTest(test, "resume with a value", (vm) => {
         expect(
             vm.evalStr(
-                "try (missing_name + 1) catch e = BNameError do print(e.offense.0); resume(10) end end",
+                "try (missing_name + 1) catch e = NameError do print(e.offense.0); resume(10) end end",
                 classes,
             ),
         ).toBe(11);
@@ -594,7 +594,7 @@ describe("try-catch", () => {
     testTest(test, "resume with no argument resumes with null", (vm) => {
         expect(
             vm.evalStr(
-                "try missing_name catch e = BNameError do resume() end end",
+                "try missing_name catch e = NameError do resume() end end",
                 classes,
             ),
         ).toBe(null);
@@ -602,7 +602,7 @@ describe("try-catch", () => {
     testTest(test, "resume can be accessed in nested scopes", (vm) => {
         expect(
             vm.evalStr(
-                "try missing_name catch e = BNameError do (fn() resume(8) end)() end end",
+                "try missing_name catch e = NameError do (fn() resume(8) end)() end end",
                 classes,
             ),
         ).toBe(8);
@@ -610,24 +610,24 @@ describe("try-catch", () => {
     testTest(test, "can resume an error inside a function", (vm) => {
         expect(
             vm.evalStr(
-                "let f = fn() missing_name + 4 end; try f() catch e = BNameError do resume(3) end end",
+                "let f = fn() missing_name + 4 end; try f() catch e = NameError do resume(3) end end",
                 classes,
             ),
         ).toBe(7);
     });
     testTest(test, "error is bound to the name in the catch clause", (vm) => {
         const caught = vm.evalStr(
-            "let caught = (); try missing_name catch e = BNameError do caught = e end end; caught",
+            "let caught = (); try missing_name catch e = NameError do caught = e end end; caught",
             classes,
         );
-        expect(caught).toBeInstanceOf(BNameError);
+        expect(caught).toBeInstanceOf(NameError);
         expect(caught.message).toBe("backolon.variable.nonexistent");
         expect(caught.offense).toEqual(["missing_name"]);
     });
     testTest(test, "no name still selects by class", (vm) => {
         expect(
             vm.evalStr(
-                "try missing_name catch BNameError do 42 end end",
+                "try missing_name catch NameError do 42 end end",
                 classes,
             ),
         ).toBe(42);
@@ -635,7 +635,7 @@ describe("try-catch", () => {
     testTest(test, "tried in source order", (vm) => {
         expect(
             vm.evalStr(
-                "try missing_name catch e = BTypeError do 1 end catch e = BNameError do 2 end end",
+                "try missing_name catch e = TypeError do 1 end catch e = NameError do 2 end end",
                 classes,
             ),
         ).toBe(2);
@@ -643,7 +643,7 @@ describe("try-catch", () => {
     testTest(test, "no catch", (vm) => {
         expect(() =>
             vm.evalStr(
-                "try missing_name catch e = BTypeError do 1 end end",
+                "try missing_name catch e = TypeError do 1 end end",
                 classes,
             ),
         ).toThrow("backolon.variable.nonexistent");
@@ -654,7 +654,7 @@ describe("try-catch", () => {
         // operation unwind, running the inner finally on the way out.
         expect(
             vm.evalStr(
-                "try (try (missing_name; print 1) catch e = BTypeError do print 2 end finally print 3 end; print 4) catch e = BNameError do (print 5; 7) end end",
+                "try (try (missing_name; print 1) catch e = TypeError do print 2 end finally print 3 end; print 4) catch e = NameError do (print 5; 7) end end",
                 classes,
             ),
         ).toBe(7);
@@ -666,13 +666,13 @@ describe("try-catch", () => {
         (vm) => {
             expect(
                 vm.evalStr(
-                    "try 1 catch e = BNameError do 2 end else 3 end",
+                    "try 1 catch e = NameError do 2 end else 3 end",
                     classes,
                 ),
             ).toBe(3);
             expect(
                 vm.evalStr(
-                    "try missing_name catch e = BNameError do 2 end else 3 finally print 9 end",
+                    "try missing_name catch e = NameError do 2 end else 3 finally print 9 end",
                     classes,
                 ),
             ).toBe(2);
@@ -688,10 +688,10 @@ describe("try-catch", () => {
     });
     testTest(test, "resume un-resumable error", (vm) => {
         const boom = new Builtin(() => {
-            throw new BNameError("backolon.variable.nonexistent", ["zzz"]);
+            throw new NameError("backolon.variable.nonexistent", ["zzz"]);
         }, ARGUMENTS_SIG);
         expect(() =>
-            vm.evalStr("try boom() catch e = BNameError do resume(1) end end", {
+            vm.evalStr("try boom() catch e = NameError do resume(1) end end", {
                 ...classes,
                 boom,
             }),

@@ -1,5 +1,5 @@
 import type { CSTNode } from "@r47onfire/nebula";
-import { BNameError, BTypeError } from "../errors";
+import { NameError, BTypeError } from "../errors";
 import { callValue } from "../runtime/call";
 import type { Context } from "../runtime/context";
 import type { Env } from "../runtime/env";
@@ -120,7 +120,7 @@ export class NameRef extends Ref {
         if (!exists) {
             return yield* handleError(
                 ctx,
-                new BNameError("backolon.variable.nonexistent", [this.name]),
+                new NameError("backolon.variable.nonexistent", [this.name]),
             );
         }
         return value;

@@ -73,7 +73,7 @@ export class Importer {
                     const g = loader.match(resolved);
                     if (g) {
                         m = ctx.task.vm.createAndCacheModule(resolved, parent);
-                        m.addUnshadowableFast("__main__", asMain);
+                        m.reserve("__main__", asMain);
                         yield* g.load(ctx, m, resolved, this);
                         m.parent = null;
                         return m;

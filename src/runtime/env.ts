@@ -1,5 +1,5 @@
 import { RemovableSet } from "@r47onfire/game-math";
-import { BNameError, BTypeError } from "../errors/classes";
+import { NameError, BTypeError } from "../errors/classes";
 import {
     Container,
     Subscriptable,
@@ -23,8 +23,8 @@ export class Env implements Subscriptable, Container {
      */
     readonly constants = new Set<Identifier>();
     /**
-     * Names defined as unshadowable in this scope; {@link add} refuses to shadow
-     * them
+     * Names defined as unshadowable in this scope; {@link addG} refuses to
+     * shadow them
      */
     readonly unshadowables = new Set<Identifier>();
     /**
@@ -45,7 +45,7 @@ export class Env implements Subscriptable, Container {
         if (exists) return value;
         return yield* handleError(
             ctx,
-            new BNameError("backolon.eval.no_attribute", [name]),
+            new NameError("backolon.eval.no_attribute", [name]),
         );
     }, ONE_ARG_SIG);
     readonly __setattr__ = new Builtin(function* (
@@ -54,7 +54,7 @@ export class Env implements Subscriptable, Container {
         name: any,
         value: any,
     ) {
-        yield* this.add(name, value, ctx);
+        yield* this.addG(name, value, ctx);
         return value;
     }, TWO_ARGS_SIG);
     readonly __getitem__ = this.__getattr__;
@@ -107,31 +107,31 @@ export class Env implements Subscriptable, Container {
      * constant is not checked here. Only {@link unshadowables} is checked
      * here.
      */
-    *add(name: Identifier, value: any, ctx: Context) {
+    *addG(name: Identifier, value: any, ctx: Context) {
         const exist = this.find(name);
         if (exist && exist.unshadowables.has(name))
             return yield* handleError(
                 ctx.setEnv(this),
                 new BTypeError("backolon.variable.unshadowable", [name]),
             );
-        this.addFast(name, value);
+        this.add(name, value);
         yield* this.#runWatchers(ctx, name);
     }
-    /** Like {@link add}, but doesn't do any error checking at all. */
-    addFast(name: Identifier, value: any) {
+    /** Like {@link addG}, but doesn't do any error checking at all. */
+    add(name: Identifier, value: any) {
         this.bindings.set(name, value);
     }
     /**
      * Defines the constant in this scope (always succeeds). Note: bailing on
      * trying to reassign a constant is not checked here.
      */
-    *addConst(name: Identifier, value: any, ctx: Context) {
-        yield* this.add(name, value, ctx);
+    *constG(name: Identifier, value: any, ctx: Context) {
+        yield* this.addG(name, value, ctx);
         this.constants.add(name);
     }
-    /** Like {@link addConst}, but doesn't do any error checking at all. */
-    addConstFast(name: Identifier, value: any) {
-        this.addFast(name, value);
+    /** Like {@link constG}, but doesn't do any error checking at all. */
+    const(name: Identifier, value: any) {
+        this.add(name, value);
         this.constants.add(name);
     }
     /**
@@ -139,16 +139,13 @@ export class Env implements Subscriptable, Container {
      * succeeds). Note: Note: bailing on trying to reassign a constant is not
      * checked here.
      */
-    *addUnshadowableConst(name: Identifier, value: any, ctx: Context) {
-        yield* this.addConst(name, value, ctx);
+    *reserveG(name: Identifier, value: any, ctx: Context) {
+        yield* this.constG(name, value, ctx);
         this.unshadowables.add(name);
     }
-    /**
-     * Like {@link addUnshadowableConst}, but doesn't do any error checking at
-     * all.
-     */
-    addUnshadowableFast(name: Identifier, value: any) {
-        this.addConstFast(name, value);
+    /** Like {@link reserveG}, but doesn't do any error checking at all. */
+    reserve(name: Identifier, value: any) {
+        this.const(name, value);
         this.unshadowables.add(name);
     }
     /**
@@ -160,7 +157,7 @@ export class Env implements Subscriptable, Container {
         if (!res)
             return yield* handleError(
                 ctx.setEnv(this),
-                new BNameError("backolon.variable.nonexistent", [name]),
+                new NameError("backolon.variable.nonexistent", [name]),
             );
         if (res.constants.has(name))
             return yield* handleError(
@@ -179,7 +176,7 @@ export class Env implements Subscriptable, Container {
         if (!res)
             return yield* handleError(
                 ctx.setEnv(this),
-                new BNameError("backolon.variable.nonexistent", [name]),
+                new NameError("backolon.variable.nonexistent", [name]),
             );
         if (res.constants.has(name))
             return yield* handleError(

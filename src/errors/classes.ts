@@ -50,9 +50,9 @@ export class BTypeError extends BackolonError {}
  * Correct type, but invalid in some other way (e.g. repeating a sequence a
  * non-integer number of times).
  */
-export class BValueError extends BackolonError {}
+export class ValueError extends BackolonError {}
 /** Variable not found. */
-export class BNameError extends BackolonError {}
+export class NameError extends BackolonError {}
 /** Unparseable syntax or bad usage. */
 export class BSyntaxError extends BackolonError {}
 /** Function is not implemented. */
@@ -66,7 +66,7 @@ export class ModuleNotFoundError extends ImportError {}
 export class CircularImportError extends ImportError {}
 
 /** Error regarding mathematical operations */
-export class MathError extends BValueError {}
+export class MathError extends ValueError {}
 /**
  * Doing something that would produce an indeterminate form, including division
  * by zero, but also including things such as trying to invert a singular

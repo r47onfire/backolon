@@ -1,6 +1,6 @@
 import { isArray } from "lib0/array";
 import { add, max } from "lib0/math";
-import { BNameError, BValueError, DivideByZeroError } from "../errors/classes";
+import { NameError, ValueError, DivideByZeroError } from "../errors/classes";
 import { callValue } from "../runtime/call";
 import type { Context } from "../runtime/context";
 import { handleError } from "../runtime/trycatch";
@@ -199,7 +199,7 @@ const bigIntBinaryOp = (
             if (zeroCheck && (reflect ? this === 0n : other === 0n)) {
                 return yield* handleError(
                     ctx,
-                    new BValueError("backolon.operator.divide_by_zero", [
+                    new ValueError("backolon.operator.divide_by_zero", [
                         reflect ? other : this,
                     ]),
                 );
@@ -211,7 +211,7 @@ const bigIntBinaryOp = (
                 if (zeroCheck && (reflect ? this === 0n : other === 0)) {
                     return yield* handleError(
                         ctx,
-                        new BValueError("backolon.operator.divide_by_zero", [
+                        new ValueError("backolon.operator.divide_by_zero", [
                             reflect ? other : this,
                         ]),
                     );
@@ -497,7 +497,7 @@ objectMethod(
     new Builtin(function* (this: any, ctx, name: any) {
         return yield* handleError(
             ctx,
-            new BNameError("backolon.eval.no_attribute", [this, name]),
+            new NameError("backolon.eval.no_attribute", [this, name]),
         );
     }, ONE_ARG_SIG),
 );

@@ -267,7 +267,7 @@ export const nameDestructure: DestructureImpl = function* (
 ) {
     const name = leafText(node);
     if (create) {
-        yield* ctx.env.add(name, value, ctx);
+        yield* ctx.env.addG(name, value, ctx);
     } else {
         yield* new NameRef(ctx.env, name).set(ctx, value);
     }
@@ -1666,7 +1666,7 @@ function* declareBindings(ctx: Context, bindings: CSTNode<any>): TaskGen<any> {
     let result: any = null;
     for (const binding of bindings.children!) {
         if (binding.type === "name") {
-            yield* ctx.env.add(leafText(binding), null, ctx);
+            yield* ctx.env.addG(leafText(binding), null, ctx);
             result = null;
         } else {
             const { 0: pattern, 1: valueNode } = binding.children!;

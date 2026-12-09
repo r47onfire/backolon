@@ -7,7 +7,7 @@ import {
     IndexResolver,
     Task,
 } from "../src";
-import { BTypeError, BValueError } from "../src/errors/classes";
+import { BTypeError, ValueError } from "../src/errors/classes";
 import { Builtin, ONE_ARG_SIG } from "../src/obj/builtin_function";
 import { ComparisonOp, runBinaryMethod, compare } from "../src/obj/protocol";
 import { NotImplemented } from "../src/obj/not_implemented";
@@ -72,11 +72,11 @@ describe("Number", () => {
         expect(v("div", 5.5, 2n)).toBe(2.75);
         expect(v("div", 1, 0)).toBe(Infinity);
         expect(() => v("div", 5, 0n)).toThrow(
-            new BValueError("backolon.operator.divide_by_zero"),
+            new ValueError("backolon.operator.divide_by_zero"),
         );
         expect(v("div", 10n, 5)).toBe(2n);
         expect(v("div", 10, 2)).toBe(5);
-        expect(() => v("div", 10n, 0)).toThrow(BValueError);
+        expect(() => v("div", 10n, 0)).toThrow(ValueError);
     });
 
     test("pow and rpow", () => {
@@ -93,10 +93,10 @@ describe("Number", () => {
         expect(v("mod", 7, 3n)).toBe(1n);
         expect(v("mod", 7n, 3)).toBe(1n);
         expect(() => v("mod", 7, 0n)).toThrow(
-            new BValueError("backolon.operator.divide_by_zero"),
+            new ValueError("backolon.operator.divide_by_zero"),
         );
         expect(() => v("mod", 7n, 0)).toThrow(
-            new BValueError("backolon.operator.divide_by_zero"),
+            new ValueError("backolon.operator.divide_by_zero"),
         );
     });
 
@@ -172,12 +172,12 @@ describe("BigInt", () => {
         expect(v("div", 5n, 2n)).toBe(2n);
         expect(v("div", 5n, 2)).toBe(2n);
         expect(v("div", 5n, 2.5)).toBe(2);
-        expect(() => v("div", 5n, 0n)).toThrow(BValueError);
+        expect(() => v("div", 5n, 0n)).toThrow(ValueError);
         expect(() => v("div", 5n, 0)).toThrow(
-            new BValueError("backolon.operator.divide_by_zero"),
+            new ValueError("backolon.operator.divide_by_zero"),
         );
         expect(v("div", 10n, 5n)).toBe(2n);
-        expect(() => v("div", 10n, 0n)).toThrow(BValueError);
+        expect(() => v("div", 10n, 0n)).toThrow(ValueError);
         expect(() => v("div", 5n, "a")).toThrow(
             new BTypeError("backolon.operator.binary.incompatible_types"),
         );
@@ -188,7 +188,7 @@ describe("BigInt", () => {
         expect(v("pow", 2n, 10)).toBe(1024n);
         expect(v("mod", 7n, 3n)).toBe(1n);
         expect(v("mod", 7n, 3)).toBe(1n);
-        expect(() => v("mod", 7n, 0n)).toThrow(BValueError);
+        expect(() => v("mod", 7n, 0n)).toThrow(ValueError);
         expect(v("and", 6n, 3n)).toBe(2n);
         expect(v("or", 6n, 3)).toBe(7n);
         expect(v("xor", 6, 3n)).toBe(5n);
