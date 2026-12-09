@@ -7,7 +7,7 @@ import {
     SIGNATURE,
     type Signature,
 } from "../obj/builtin_function";
-import { MacroWrapper } from "../obj/wrapper";
+import { MacroWrapper, TailCall } from "../obj/wrapper";
 import type { Identifier } from "../utils";
 import type { Context } from "./context";
 import { Env, gensym } from "./env";
@@ -37,6 +37,8 @@ class Return extends Signal {
  * A Lambda is a {@link NativelyCallable}, so `typeof lambda === "function"`.
  */
 export class Lambda extends NativelyCallable<Signature, any> {
+    #isInternal = false;
+
     constructor(
         /** The form the lambda evaluates per invocation. */
         readonly body: CSTNode<any>,
@@ -52,6 +54,11 @@ export class Lambda extends NativelyCallable<Signature, any> {
         super(signature);
     }
 
+    internal(): this {
+        this.#isInternal = true;
+        return this;
+    }
+
     *run(ctx: Context, thisArg: any, realArgs: any[]): TaskGen<any> {
         const { head, tail, posRest, kwRest } = this[SIGNATURE];
         const bindings = new Map<Identifier, any>();
@@ -65,15 +72,29 @@ export class Lambda extends NativelyCallable<Signature, any> {
         // Every invocation gets a `return` function of its own, tagged with
         // the invocation, that abandons the body with a value.
         const tag = gensym("return");
-        bindings.set(
-            "return",
-            new Builtin((_ctx: Context, args: any[]) => {
-                throw new Return(tag, args.length > 0 ? args[0] : null);
-            }, ARGUMENTS_SIG),
-        );
+        if (!this.#isInternal) {
+            bindings.set(
+                "return",
+                new Builtin((_ctx: Context, args: any[]) => {
+                    throw new Return(tag, args.length > 0 ? args[0] : null);
+                }, ARGUMENTS_SIG),
+            );
+        }
         const bodyCtx = ctx
-            .addTraceback(this.name, this.body.span, StackEntryKind.FUNCTION)
+            .addTraceback(
+                this.name,
+                this.body.span,
+                this.#isInternal
+                    ? StackEntryKind.CONTROL_FLOW
+                    : StackEntryKind.FUNCTION,
+            )
             .setEnv(new Env([this.closureEnv], bindings));
+
+        if (this.#isInternal) {
+            // No return, so just TCO it I guess?
+            return new TailCall(this.body, bodyCtx.env);
+        }
+
         let result: any;
         try {
             result = yield* ctx.task.eval(this.body, bodyCtx, [MacroWrapper]);

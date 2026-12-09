@@ -1773,7 +1773,7 @@ export const letLoopImpl: FormImpl = function* (ctx, node) {
         head,
         tail: [],
         byName,
-    } satisfies Signature);
+    } satisfies Signature).internal();
     lambda.name = loopName;
     loopEnv.add(loopName, lambda);
     const values: any[] = [];
