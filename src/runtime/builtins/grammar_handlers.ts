@@ -1709,6 +1709,80 @@ export const letBlockImpl: FormImpl = function* (ctx, node) {
 };
 
 /**
+ * A named `let` block -- `let (again) x = a, [p, q] = b in body end` desugars
+ * to a recursive function whose parameters are the let's bindings and whose
+ * body is the let's body, called with the bindings' initial values. Calling the
+ * name inside the body re-enters the body with new values; falling off the end
+ * of the body exits with the body's value. (So the loop call is an ordinary
+ * call, with an ordinary recursive function's stack profile, and the loop
+ * inherits that, exactly like the equivalent hand-written recursive function
+ * would.)
+ *
+ * The initial values are the first call's arguments, so -- as in Scheme's named
+ * let -- they are evaluated in the enclosing environment. A destructuring
+ * binding cannot be a parameter, so it becomes a generated parameter (its name
+ * is unspellable in source: `$` starts no identifier) and the body is prefixed
+ * with a `let` that destructures it afresh each iteration.
+ */
+export const letLoopImpl: FormImpl = function* (ctx, node) {
+    const { 0: nameNode, 1: block } = node.children!;
+    const { 0: header, 1: body } = block!.children!;
+    const head: Identifier[] = [];
+    const byName: Record<Identifier, SignatureParam> = {};
+    const inits: (CSTNode<any> | null)[] = [];
+    const prelude: CSTNode<any>[] = [];
+    for (let i = 0; i < header!.children!.length; i++) {
+        const binding = header!.children[i]!;
+        if (binding.type === "name") {
+            const name = leafText(binding);
+            head.push(name);
+            byName[name] = { kind: "normal" };
+            inits.push(null);
+            continue;
+        }
+        const { 0: pattern, 1: valueNode } = binding.children!;
+        inits.push(valueNode!);
+        if (pattern!.type === "name") {
+            const name = leafText(pattern!);
+            head.push(name);
+            byName[name] = { kind: "normal" };
+        } else {
+            const temp = "$__loop" + i;
+            head.push(temp);
+            byName[temp] = { kind: "normal" };
+            prelude.push(
+                new CSTNode(binding.span, binding.type, [
+                    pattern!,
+                    new CSTNode(binding.span, "name", [], false, null, temp),
+                ]),
+            );
+        }
+    }
+    const loopName = leafText(nameNode!);
+    const loopEnv = new Env([ctx.env]);
+    const bodyForm =
+        prelude.length === 0
+            ? body!
+            : new CSTNode(node.span, "exprs", [
+                  new CSTNode(node.span, "simple_let", [
+                      new CSTNode(node.span, "let_header", prelude),
+                  ]),
+                  ...body!.children!,
+              ]);
+    const lambda = new Lambda(bodyForm, loopEnv, ctx.task.vm, {
+        head,
+        tail: [],
+        byName,
+    } satisfies Signature);
+    lambda.name = loopName;
+    loopEnv.add(loopName, lambda);
+    const values: any[] = [];
+    for (const init of inits)
+        values.push(init === null ? null : yield* ctx.task.eval(init, ctx, []));
+    return yield* callValue(ctx, lambda, undefined, values, true);
+};
+
+/**
  * `&target`: the reference the target denotes, as a plain value -- stored,
  * passed and returned like any other value, and never read implicitly.
  */

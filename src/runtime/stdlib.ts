@@ -14,11 +14,7 @@ import {
     RuntimeError,
     ValueError,
 } from "../errors/classes";
-import {
-    ARGUMENTS_SIG,
-    Builtin,
-    ONE_ARG_SIG
-} from "../obj/builtin_function";
+import { ARGUMENTS_SIG, Builtin, ONE_ARG_SIG } from "../obj/builtin_function";
 import { NotImplemented } from "../obj/not_implemented";
 import { bool, type Callable } from "../obj/protocol";
 import { Identifier, objectEntries } from "../utils";
@@ -27,12 +23,15 @@ import { Module } from "./modules/module";
 import { handleError } from "./trycatch";
 import type { BackolonVM } from "./vm";
 
-export const moduleHelper = (vm: BackolonVM, modName: string, bindings: Record<Identifier, any>) => {
+export const moduleHelper = (
+    vm: BackolonVM,
+    modName: string,
+    bindings: Record<Identifier, any>,
+) => {
     const mod = vm.createAndCacheModule(new URL(modName), null);
     for (const [key, value] of objectEntries(bindings)) mod.reserve(key, value);
     return mod;
-}
-
+};
 
 /** The module the calling code lexically belongs to, if any. */
 const currentModule = (ctx: Context): Module | undefined =>
@@ -138,16 +137,17 @@ export const createBuiltinsModule = (vm: BackolonVM) => {
     // Builtins is the root of everything
     (builtins as any).parents = [];
     return builtins;
-}
+};
 
 /**
  * Make and register the `sys` module (`core:sys`): the registry of loaded
  * modules, and the audit-hook entry point. Scripts reach it with
  * `import("core:sys")`, like any other module.
  */
-export const createSysModule = (vm: BackolonVM) => moduleHelper(vm, "core:sys", {
-    __main__: false,
-    modules: vm.modules,
-    add_audit_hook: addAuditHookBuiltin,
-    audit: raiseAuditEventBuiltin,
-});
+export const createSysModule = (vm: BackolonVM) =>
+    moduleHelper(vm, "core:sys", {
+        __main__: false,
+        modules: vm.modules,
+        add_audit_hook: addAuditHookBuiltin,
+        audit: raiseAuditEventBuiltin,
+    });
