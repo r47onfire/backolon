@@ -23,7 +23,10 @@ export type TaskGen<T> = Generator<PromiseLike<any>, T, any>;
  * The Backolon thread dispatcher: on top of the base VM it keeps the module
  * cache, and the current grammar (if any).
  */
-export class BackolonVM extends EventDispatcher<BackolonAuditEvents, void> {
+export abstract class BackolonVM extends EventDispatcher<
+    BackolonAuditEvents,
+    void
+> {
     builtins: Module;
     constructor(public importer: Importer) {
         super();
@@ -216,6 +219,19 @@ export class BackolonVM extends EventDispatcher<BackolonAuditEvents, void> {
             if (this.runAll()) i = 0;
         }
     }
+
+    /** Called whenever the builtin function "print" is called. */
+    abstract printhook(
+        ctx: Context,
+        items: unknown[],
+        stream?: unknown,
+    ): TaskGen<void>;
+    /** Called whenever the builtin function "input" is called. */
+    abstract inputhook(
+        ctx: Context,
+        prompt?: unknown,
+        stream?: unknown,
+    ): TaskGen<string>;
 }
 
 const enum ResumeStatus {

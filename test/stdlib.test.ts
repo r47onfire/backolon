@@ -10,6 +10,7 @@ import {
     Module,
     NotImplemented,
     Task,
+    TaskGen,
 } from "../src";
 
 /**
@@ -25,9 +26,27 @@ class NullFinder extends Finder {
     }
 }
 
+class TestVM extends BackolonVM {
+    output: any[][] = [];
+    *printhook(
+        ctx: Context,
+        items: unknown[],
+        stream?: unknown,
+    ): TaskGen<void> {
+        this.output.push(items);
+    }
+    *inputhook(
+        ctx: Context,
+        prompt?: unknown,
+        stream?: unknown,
+    ): TaskGen<string> {
+        return "Input";
+    }
+}
+
 /** A VM with its own standard builtins -- nothing replaced by hand. */
 const makeVM = () =>
-    new BackolonVM(new Importer(new IndexResolver(), [new NullFinder()]));
+    new TestVM(new Importer(new IndexResolver(), [new NullFinder()]));
 
 let n = 0;
 const evalIn = (
@@ -82,13 +101,8 @@ describe("core:builtins", () => {
     });
     test("print", () => {
         const vm = makeVM();
-        const spy = spyOn(console, "log").mockImplementation(() => {});
-        try {
-            expect(evalIn(vm, 'print("hello", 42)')).toBeUndefined();
-            expect(spy).toHaveBeenCalledWith("hello", 42);
-        } finally {
-            spy.mockRestore();
-        }
+        expect(evalIn(vm, 'print("hello", 42)')).toBeUndefined();
+        expect(vm.output).toEqual([["hello", 42]]);
     });
     test("URL", () => {
         const vm = makeVM();

@@ -14,7 +14,12 @@ import {
     RuntimeError,
     ValueError,
 } from "../errors/classes";
-import { ARGUMENTS_SIG, Builtin, ONE_ARG_SIG } from "../obj/builtin_function";
+import {
+    ARGUMENTS_SIG,
+    Builtin,
+    ONE_ARG_SIG,
+    Signature,
+} from "../obj/builtin_function";
 import { NotImplemented } from "../obj/not_implemented";
 import { bool, type Callable } from "../obj/protocol";
 import { Identifier, objectEntries } from "../utils";
@@ -72,12 +77,39 @@ export const useBuiltin = new Builtin(function* (ctx, mod) {
 }, ONE_ARG_SIG);
 
 /**
- * `print(...)`: the default print, writing the values to the console. An
- * embedder that wants the output elsewhere replaces this binding with its own.
+ * `print(...)`: the default print, which just calls
+ * {@link BackolonVM.printhook}.
  */
-export const printBuiltin = new Builtin((_ctx, args) => {
-    console.log(...args);
-}, ARGUMENTS_SIG);
+export const printBuiltin = new Builtin(
+    function* (ctx, args, rest) {
+        return yield* ctx.task.vm.printhook(ctx, args, rest.to);
+    },
+    {
+        head: [] as const,
+        tail: [] as const,
+        posRest: "data",
+        kwRest: "options",
+        byName: { data: { kind: "normal" }, options: { kind: "normal" } },
+    } satisfies Signature,
+);
+
+/**
+ * `input(...)`: the default input, which just calls
+ * {@link BackolonVM.inputhook}.
+ */
+export const inputBuiltin = new Builtin(
+    function* (ctx, prompt, from) {
+        return yield* ctx.task.vm.inputhook(ctx, prompt, from);
+    },
+    {
+        head: ["prompt", "from"] as const,
+        tail: [] as const,
+        byName: {
+            prompt: { kind: "normal", opt: true },
+            from: { kind: "normal", opt: true },
+        },
+    } satisfies Signature,
+);
 
 /** `bool(x)`: the truthiness protocol {@link bool} */
 export const boolBuiltin = new Builtin(function* (ctx, value) {
@@ -105,17 +137,13 @@ export const raiseAuditEventBuiltin = new Builtin(
     },
 );
 
-/**
- * Make the builtins module: the fallback scope of every module, holding the
- * names a program can always see. An embedder may replace the whole module (the
- * test harness does, to capture `print`), or rebind single names on it.
- */
 export const createBuiltinsModule = (vm: BackolonVM) => {
     const builtins = moduleHelper(vm, "core:builtins", {
         __main__: false,
         import: importBuiltin,
         use: useBuiltin,
         print: printBuiltin,
+        input: inputBuiltin,
         bool: boolBuiltin,
         NotImplemented,
         URL,
@@ -139,11 +167,7 @@ export const createBuiltinsModule = (vm: BackolonVM) => {
     return builtins;
 };
 
-/**
- * Make and register the `sys` module (`core:sys`): the registry of loaded
- * modules, and the audit-hook entry point. Scripts reach it with
- * `import("core:sys")`, like any other module.
- */
+// TODO: add more sys information, such as platform and stuff
 export const createSysModule = (vm: BackolonVM) =>
     moduleHelper(vm, "core:sys", {
         __main__: false,
