@@ -104,3 +104,20 @@ test("normal arity errors", () => {
         "backolon.call.too_many_arguments",
     );
 });
+test("return is not injected and is the enclosing *explicit* function", () => {
+    const vm = makeVM();
+    expect(
+        evalIn(
+            vm,
+            [
+                "let f = fn(x)",
+                "    let(loop) y = x in",
+                "        return 3",
+                "    end",
+                "    return 5",
+                "end",
+                "f(0)",
+            ].join("\n"),
+        ),
+    ).toBe(3);
+});
