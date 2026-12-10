@@ -11,6 +11,7 @@
         "EPANIC",
         "ESYNTAX",
         "exuo",
+        "fflate",
         "iadd",
         "imaginarny",
         "issubclass",
@@ -46,6 +47,7 @@
         "UNPARSE",
         "Unparseable",
         "unshadowable",
-        "unshadowables"
+        "unshadowables",
+        "unsloink"
     ]
 }

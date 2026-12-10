@@ -1,7 +1,8 @@
+import { CSTNode } from "@r47onfire/nebula";
+
 declare module "*.bk" {
-    // TODO
-    export const tokens: false[];
+    export const module: CSTNode<any>;
     /** The original text of the `.bk` file. */
     export const source: string;
-    export default tokens;
+    export default module;
 }

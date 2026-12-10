@@ -26,6 +26,9 @@
         "prismjs": "^1.30.0",
         "typedoc": "^0.28.20",
       },
+      "peerDependencies": {
+        "fflate": "^0.8.4",
+      },
     },
   },
   "trustedDependencies": [

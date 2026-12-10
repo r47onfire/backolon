@@ -64,5 +64,8 @@
         "@r47onfire/lyra",
         "sloink",
         "ts-res"
-    ]
+    ],
+    "peerDependencies": {
+        "fflate": "^0.8.4"
+    }
 }
