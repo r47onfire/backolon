@@ -1,6 +1,6 @@
 import { Expected, parsePartial } from "@r47onfire/nebula";
 import { expect, test } from "bun:test";
-import { backolonGrammar } from "../src/runtime/builtins/grammar";
+import { backolonGrammar } from "../src";
 
 const partial = (src: string): Expected[] => {
     const { cst, expected } = parsePartial(
@@ -10,7 +10,7 @@ const partial = (src: string): Expected[] => {
         backolonGrammar,
         "exprs",
     );
-    console.log(JSON.stringify({ cst, expected }));
+    // console.log(JSON.stringify({ cst, expected }));
     return expected;
 };
 
@@ -60,4 +60,18 @@ test("partial list", () => {
 
 test("inside a string", () => {
     expect(has(partial('let x = "hel'), "rule", "i_body", "hel")).toBe(true);
+});
+
+test("suggestions are always correct", () => {
+    // after a separator, comparison operators cannot follow: they were
+    // only reachable through error repair of the unclosed collection
+    const expected = partial("[a,");
+    for (const op of ["<", ">", "<=", ">=", "==", "!="])
+        expect(has(expected, "opsym", op, "")).toBe(false);
+    expect(has(expected, "rule", "name", "")).toBe(true);
+    expect(has(expected, "opsym", "]", "")).toBe(true);
+});
+
+test("error recovery doesn't break everything after it", () => {
+    expect(has(partial("one(<); pri"), "rule", "name", "pri")).toBe(true);
 });
