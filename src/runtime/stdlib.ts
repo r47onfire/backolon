@@ -38,10 +38,10 @@ export const moduleHelper = <T extends Identifier>(
         // Try to set member.__doc__ if possible
         const value = bindings[key];
         if (
-            value !== null &&
             (typeof value === "object" || typeof value === "function") &&
-            Object.isExtensible(value) &&
-            (value as Documented).__doc__ === undefined
+            value !== null &&
+            Reflect.isExtensible(value) &&
+            !Object.hasOwnProperty.call(value, "__doc__")
         )
             (value as Writable<Documented>).__doc__ = doc;
     }
@@ -55,37 +55,60 @@ export const moduleHelper = <T extends Identifier>(
  * and returns the module -- in particular it never applies the module's grammar
  * patches (that is `use`).
  */
-export const importBuiltin = new Builtin(function* (ctx, spec) {
-    const parent = currentModule(ctx) ?? null;
-    let url: URL;
-    if (spec instanceof URL) url = spec;
-    else if (typeof spec === "string") url = new URL(spec, parent?.id);
-    else
-        return yield* handleError(
-            ctx,
-            new BTypeError("backolon.import.specifier_type", [spec]),
-        );
-    return yield* ctx.task.vm.importer.loadModule(ctx, parent, url, false);
-}, ONE_ARG_SIG);
+export const importBuiltin = new Builtin(
+    function* (ctx, spec) {
+        const parent = currentModule(ctx) ?? null;
+        let url: URL;
+        if (spec instanceof URL) url = spec;
+        else if (typeof spec === "string") url = new URL(spec, parent?.id);
+        else
+            return yield* handleError(
+                ctx,
+                new BTypeError("backolon.import.specifier_type", [spec]),
+            );
+        return yield* ctx.task.vm.importer.loadModule(ctx, parent, url, false);
+    },
+    ONE_ARG_SIG,
+    `Load a module and return it, without applying its grammar patches.
+If the specifier is a string, it is resolved against the current module's URL, so relative specifiers work the way they do on the web.
+Modules are cached, so importing the same module twice returns the same module object, and its body only runs once.
+Importing never changes the importing module's grammar -- that is [[use]]'s job.
+.func import(spec)
+.param {string | URL} spec - where to load the module from. a string is resolved against the current module's URL, a URL object is used as-is
+.returns {Module} the loaded module
+.throws TypeError - the specifier is neither a string nor a URL
+.throws ModuleNotFoundError - no module exists at the resolved URL
+.throws CircularImportError - the module imports itself, directly or through a chain of imports, before it has finished loading`,
+);
 
 /**
  * `use(module)`: apply a module's recorded grammar patches to the current
  * scope. Returns the module, so `use(import("..."))` chains.
  */
-export const useBuiltin = new Builtin(function* (ctx, mod) {
-    if (!(mod instanceof Module))
-        return yield* handleError(
-            ctx,
-            new BTypeError("backolon.import.use_type", [mod]),
-        );
-    if (mod.frozen)
-        return yield* handleError(
-            ctx,
-            new RuntimeError("backolon.import.frozen", []),
-        );
-    currentModule(ctx)!.includeSyntax(mod);
-    return mod;
-}, ONE_ARG_SIG);
+export const useBuiltin = new Builtin(
+    function* (ctx, mod) {
+        if (currentModule(ctx)?.frozen)
+            return yield* handleError(
+                ctx,
+                new RuntimeError("backolon.import.frozen", []),
+            );
+        if (!(mod instanceof Module))
+            return yield* handleError(
+                ctx,
+                new BTypeError("backolon.import.use_type", [mod]),
+            );
+        currentModule(ctx)!.includeSyntax(mod);
+        return mod;
+    },
+    ONE_ARG_SIG,
+    `Apply a module's recorded grammar patches to the current module.
+From the next statement onward, the current module parses with the patched grammar, so a [[use]] near the top of a file changes how the rest of the file reads. The patches are scoped to this module and do not affect the parse state of other modules.
+.func use(module)
+.param {Module} module - the module whose grammar patches to apply, usually the result of [[import]]
+.returns {Module} the same module that was passed in
+.throws TypeError - if the argument is not a module
+.throws RuntimeError - if the current module is frozen (precompiled)`,
+);
 
 /**
  * `print(...)`: the default print, which just calls
@@ -102,6 +125,11 @@ export const printBuiltin = new Builtin(
         kwRest: "options",
         byName: { data: { kind: "normal" }, options: { kind: "normal" } },
     } satisfies Signature,
+    `Print values through the host's print hook.
+.func print(...data, to: stream)
+.param ...data - the values to print
+.param {any} [to=undefined] - a keyword argument naming where to print, passed through to the host's print hook; what it means (a stream, a file, etc) is up to the host.
+.returns {any} whatever the host's print hook returns, normally nothing.`,
 );
 
 /**
@@ -120,17 +148,40 @@ export const inputBuiltin = new Builtin(
             from: { kind: "normal", opt: true },
         },
     } satisfies Signature,
+    `Read a line of input through the host's input hook.
+.func input(prompt, from)
+.param {string} [prompt=undefined] - a prompt to show, passed through to the host's input hook
+.param {any} [from=undefined] - where to read from, passed through to the host's input hook; what it means is up to the host
+.returns {string} the line that was read`,
 );
 
 /** `bool(x)`: the truthiness protocol {@link bool} */
-export const boolBuiltin = new Builtin(function* (ctx, value) {
-    return yield* bool(ctx, value);
-}, ONE_ARG_SIG);
+export const boolBuiltin = new Builtin(
+    function* (ctx, value) {
+        return yield* bool(ctx, value);
+    },
+    ONE_ARG_SIG,
+    `Returns the truthiness of a value.
+\`false\`, \`null\`, \`undefined\`, zero, and empty containers are falsy; everything else is truthy. A value can decide for itself with a \`__bool__\` method; if that returns [[NotImplemented]], emptiness decides instead.
+.func bool(x)
+.param {any} x - the value to test
+.returns {boolean} whether the value is truthy`,
+);
 
 /** `sys.add_audit_hook(hook)`: see {@link BackolonVM.addAuditHook}. */
-export const addAuditHookBuiltin = new Builtin((ctx, hook) => {
-    ctx.task.vm.addAuditHook(hook as Callable<any, any>);
-}, ONE_ARG_SIG);
+export const addAuditHookBuiltin = new Builtin(
+    (ctx, hook) => {
+        ctx.task.vm.addAuditHook(hook as Callable<any, any>);
+    },
+    ONE_ARG_SIG,
+    `Register a function as an audit hook.
+The hook is called synchronously, as \`hook(event, payload)\`, on every audit event: operations that reach outside the sandbox, such as reading or writing a host object's properties (\`object_get_prop\`, \`object_set_prop\`, \`object_del_prop\`), calling or constructing JavaScript functions (\`call_js_function\`, \`construct_js_function\`), and loop iterations (\`loop_check\`; payload is the iteration count).
+A hook can throw an error to cancel the operation that raised the event. Registering a hook is itself audited (the \`add_audit_hook\` event).
+Hooks are not re-entered while they run.
+.func add_audit_hook(hook)
+.param {function} hook - called with the event name and payload on every audit event; throw to veto the operation
+.returns {undefined}`,
+);
 
 /** `sys.audit(event, args)`: see {@link BackolonVM.emit}. */
 export const raiseAuditEventBuiltin = new Builtin(
@@ -146,32 +197,72 @@ export const raiseAuditEventBuiltin = new Builtin(
             args: { kind: "normal" },
         },
     },
+    `Raise an audit event, as if the operation it names were happening.
+Every registered audit hook is called with the event name and payload.
+See [[add_audit_hook]].
+.func audit(event, payload)
+.param {string} event - the event name
+.param {any} [payload=undefined] - the event payload, passed to the hooks as-is
+.returns {undefined}`,
 );
 
 export const createBuiltinsModule = (vm: BackolonVM) => {
-    const builtins = moduleHelper(vm, "core:builtins", {
-        import: importBuiltin,
-        use: useBuiltin,
-        print: printBuiltin,
-        input: inputBuiltin,
-        bool: boolBuiltin,
-        NotImplemented,
-        URL,
-        RuntimeError,
-        KeyboardInterrupt,
-        BackolonError,
-        BaseBackolonError,
-        TypeError: BTypeError,
-        ValueError,
-        NameError,
-        SyntaxError: BSyntaxError,
-        NotImplementedError,
-        ImportError,
-        ModuleNotFoundError,
-        CircularImportError,
-        MathError,
-        DivideByZeroError,
-    });
+    const builtins = moduleHelper(
+        vm,
+        "core:builtins",
+        {
+            import: importBuiltin,
+            use: useBuiltin,
+            print: printBuiltin,
+            input: inputBuiltin,
+            bool: boolBuiltin,
+            NotImplemented,
+            URL,
+            RuntimeError,
+            KeyboardInterrupt,
+            BackolonError,
+            BaseBackolonError,
+            TypeError: BTypeError,
+            ValueError,
+            NameError,
+            SyntaxError: BSyntaxError,
+            NotImplementedError,
+            ImportError,
+            ModuleNotFoundError,
+            CircularImportError,
+            MathError,
+            DivideByZeroError,
+        },
+        {
+            NotImplemented: `The singleton a protocol method returns to decline an operation.
+When a dunder method returns \`NotImplemented\`, the operation falls back to the other operand's reflected method, and fails if neither side handles it. It is not a boolean: testing it for truthiness is an error.`,
+            URL: `The global Javascript [[URL#https://developer.mozilla.org/en-US/docs/Web/API/URL/URL]] object.
+Construct one with \`URL::("...")\`, or \`URL::("relative", base)\`.`,
+            BaseBackolonError: `The base class of any error a Backolon program can throw or catch.
+.class
+..prop {string} message - the error's message key, such as \`backolon.eval.no_attribute\`
+..prop {string} name - the error class's name
+..prop {any[]} offense - the values that caused the error, which the message template is filled in from`,
+            BackolonError: `The base class for ordinary errors.
+Catching this catches every normal Backolon error, but not [[RuntimeError]] or [[KeyboardInterrupt]], which derive directly from [[BaseBackolonError]].`,
+            RuntimeError: `Something very unexpected went wrong.
+Usually a bug in the implementation, or a foreign JavaScript error that escaped into Backolon code.`,
+            KeyboardInterrupt: `The user pressed the stop button.
+Raised by the host to interrupt a running task. It is not a subclass of [[BackolonError]], so ordinary error handling can safely use [[BackolonError]] as a catch-all without catching this.`,
+            TypeError: `A value of the wrong type for the operation, such as calling a number or passing a non-string import specifier.`,
+            ValueError: `A value of the right type, but invalid in some other way, such as repeating a sequence a non-integer number of times.`,
+            NameError: `A name that is not bound in any enclosing scope, or an attribute that does not exist.`,
+            SyntaxError: `Syntax that could not be parsed, or a form used where the grammar does not allow it.
+Raised when execution reaches the offending form, not when the file is loaded, so a syntax error in dead code won't fire.`,
+            NotImplementedError: `A function or method that is not implemented, and there is no fallback. Typically used for "todo" stubs and abstract methods.
+Not to be confused with the [[NotImplemented]] singleton, which protocol methods return to decline an operation.`,
+            ImportError: `The base class for errors that occur while importing a module.`,
+            ModuleNotFoundError: `No module exists at the URL [[import]] resolved.`,
+            CircularImportError: `A module tried to import itself, directly or through a chain of imports, before it finished loading.`,
+            MathError: `An error in a mathematical operation. A subclass of [[ValueError]].`,
+            DivideByZeroError: `An operation that would produce an indeterminate form, such as division by zero, or inverting a singular matrix.`,
+        },
+    );
     // Builtins is the root of everything
     (builtins.parents as any) = [];
     builtins.unshadowables.clear();
@@ -192,16 +283,32 @@ export const createSysModule = (vm: BackolonVM) => {
             (name) => name !== "unknown",
         ),
     );
-    return moduleHelper(vm, "core:sys", {
-        modules: vm.modules,
-        add_audit_hook: addAuditHookBuiltin,
-        audit: raiseAuditEventBuiltin,
-        implementation: Object.freeze({
-            name: "backolon",
-            version: VERSION,
-        }),
-        platform: host.platform,
-        byteorder,
-        features,
-    });
+    return moduleHelper(
+        vm,
+        "core:sys",
+        {
+            modules: vm.modules,
+            add_audit_hook: addAuditHookBuiltin,
+            audit: raiseAuditEventBuiltin,
+            implementation: Object.freeze({
+                name: "backolon",
+                version: VERSION,
+            }),
+            platform: host.platform,
+            byteorder,
+            features,
+        },
+        {
+            modules: `The live registry of loaded modules, keyed by module URL.
+Importing a module adds it here; the builtins module and this module are already in it.`,
+            implementation: `What is running this code.
+.prop {string} name - the implementation's name, "backolon"
+.prop {string} version - the implementation's version`,
+            platform: `The host platform, as the host reports it: for example "linux", "darwin", or "win32".
+"unknown" when the host does not say, as in a browser.`,
+            byteorder: `The host's byte order: "little" or "big".`,
+            features: `A set of trait names describing this implementation and its host: the implementation, runtime, platform, and architecture, omitting whatever the host does not report.
+Test for a trait with \`in\` or \`has\`, as in \`sys.features has "linux"\`.`,
+        },
+    );
 };

@@ -107,6 +107,10 @@ export const ParamTag: DocMetadataParser = firstLineRegex(
         const { 1: type, 2: name, 4: name2, 3: default_ } = match;
         let fullName = name2 ?? name!;
         const flags: string[] = [];
+        if (fullName.startsWith("...")) {
+            flags.push("rest");
+            fullName = fullName.slice(3);
+        }
         if (fullName.startsWith("@")) {
             flags.push("macro");
             fullName = fullName.slice(1);
@@ -118,10 +122,6 @@ export const ParamTag: DocMetadataParser = firstLineRegex(
         if (fullName.startsWith("@") && !flags.includes("macro")) {
             flags.push("macro");
             fullName = fullName.slice(1);
-        }
-        if (fullName.endsWith("...")) {
-            flags.push("rest");
-            fullName = fullName.slice(0, -3);
         }
         return {
             type,
@@ -387,7 +387,21 @@ export const parseInline = (s: string): DocNode[] => {
                 if (!match) {
                     last(stack).push(["r", full]);
                 } else {
-                    last(stack).push(["r", match[1]!, match[2]!, match[3]!]);
+                    if (/^https?$/.test(match[2]!)) {
+                        last(stack).push([
+                            "r",
+                            match[1]!,
+                            ,
+                            match[2]! + ":" + match[3]!,
+                        ]);
+                    } else {
+                        last(stack).push([
+                            "r",
+                            match[1]!,
+                            match[2]!,
+                            match[3]!,
+                        ]);
+                    }
                 }
                 i = j + 2;
                 continue;
