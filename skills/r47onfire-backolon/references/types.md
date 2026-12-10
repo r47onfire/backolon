@@ -46,6 +46,13 @@ Interface for a thing that has a docstring.
 **Properties:**
 - `doc: string`
 
+### `Documented`
+Interface for a thing that carries its own docstring. The docstring is raw
+text in the format parseDoc parses (with whichever tag parsers apply
+to the thing), and is `undefined` when the thing is undocumented.
+**Properties:**
+- `__doc__: string | undefined`
+
 ## errors
 
 ### `StackTreeNode`
@@ -403,5 +410,5 @@ Note that when `Identifier`s are used as object keys, you should use
 `Reflect.ownKeys()` instead of `Object.keys()` since the latter only returns
 the string properties and skips symbols.
 ```ts
-string | symbol
-```
+
+<!-- truncated -->

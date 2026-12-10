@@ -203,6 +203,15 @@ export interface HasDocstring {
 }
 
 /**
+ * Interface for a thing that carries its own docstring. The docstring is raw
+ * text in the format {@link parseDoc} parses (with whichever tag parsers apply
+ * to the thing), and is `undefined` when the thing is undocumented.
+ */
+export interface Documented {
+    readonly __doc__: string | undefined;
+}
+
+/**
  * Parse the documentation string into {@link Doc} data
  *
  * @returns The doc data, or undefined if it didn't parse right

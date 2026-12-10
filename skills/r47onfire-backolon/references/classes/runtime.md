@@ -8,13 +8,14 @@ them in order, in the environment they were written in, and returns the last
 one's value.
 *extends `NativelyCallable<typeof BLOCK_SIG, any>`*
 ```ts
-constructor(forms: CSTNode<any>[], env: Env): Block
+constructor(forms: CSTNode<any>[], env: Env, doc?: string): Block
 ```
 **Properties:**
 - `forms: CSTNode<any>[]`
 - `env: Env`
 - `__str__: Builtin<Signature<[], never, [], never>, string>`
 - `name: string` (optional)
+- `__doc__: string | undefined`
 - `[SIGNATURE]: Signature`
 **Methods:**
 - `run(ctx: Context, _: any, __namedParameters: [any[]]): TaskGen<any>`
@@ -102,7 +103,7 @@ declared, closed over the environment it was defined in.
 A Lambda is a NativelyCallable, so `typeof lambda === "function"`.
 *extends `NativelyCallable<Signature, any>`*
 ```ts
-constructor(body: CSTNode<any>, closureEnv: Env, vm: BackolonVM, signature: Signature): Lambda
+constructor(body: CSTNode<any>, closureEnv: Env, vm: BackolonVM, signature: Signature, doc?: string): Lambda
 ```
 **Properties:**
 - `body: CSTNode<any>` — The form the lambda evaluates per invocation.
@@ -110,6 +111,7 @@ constructor(body: CSTNode<any>, closureEnv: Env, vm: BackolonVM, signature: Sign
 - `vm: BackolonVM` — The VM the lambda was defined on; enables Javascript-&gt;Backolon
 calling.
 - `name: string` (optional)
+- `__doc__: string | undefined`
 - `[SIGNATURE]: Signature`
 **Methods:**
 - `internal(): this`

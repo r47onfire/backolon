@@ -11,6 +11,7 @@
         "strictNullChecks": true,
         "moduleResolution": "Bundler",
         "module": "ESNext",
+        "skipLibCheck": true,
         "types": ["bun", "node", "prismjs"],
         "lib": ["esnext", "dom"]
     },

@@ -1,4 +1,6 @@
 import { applyGrammarPatches, Memo } from "@r47onfire/nebula";
+import type { Documented } from "../../doc";
+import type { Identifier } from "../../utils";
 import { backolonGrammar } from "../builtins";
 import { Env } from "../env";
 import type { BackolonVM } from "../vm";
@@ -18,9 +20,18 @@ export class Module extends Env {
     /**
      * The grammar patches this module declares, in declaration order. Importing
      * a module only records them; a task applies them explicitly (see
-     * {@link includeSyntax}), which actually changes the grammar for that task.
+     * {@link includeSyntax}), which actually changes the grammar for that
+     * task.
      */
     patches: PatchOp[] = [];
+    /**
+     * Docstrings for this module's members that do not carry their own
+     * {@link Documented.__doc__} -- plain values cannot hold a property, and
+     * frozen or host-owned values should not be mutated -- recorded by
+     * moduleHelper. Callable members carry their docstring on themselves
+     * instead; this map is only for the rest.
+     */
+    docs: Map<Identifier, string> = new Map();
     /**
      * This is used to detect and throw a "circular import!" error when
      * attempting to do something (access properties, etc) of a module when it's

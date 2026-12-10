@@ -17,7 +17,7 @@
         "@r47onfire/nebula": {
             "CSTNode": "https://r47onfire.github.io/nebula/classes/nebula.CSTNode.html",
             "applyGrammarPatches": "https://r47onfire.github.io/nebula/functions/nebula.applyGrammarPatches.html",
-            "GrammarPatchError": "https://r47onfire.github.io/nebula/functions/nebula.GrammarPatchError.html",
+            "GrammarPatchError": "https://r47onfire.github.io/nebula/functions/nebula.GrammarPatchError.html"
         }
     },
     "sort": [

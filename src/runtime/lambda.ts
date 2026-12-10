@@ -50,8 +50,9 @@ export class Lambda extends NativelyCallable<Signature, any> {
          */
         readonly vm: BackolonVM,
         signature: Signature,
+        doc?: string,
     ) {
-        super(signature);
+        super(signature, doc);
     }
 
     internal(): this {

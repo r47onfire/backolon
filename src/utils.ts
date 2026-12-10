@@ -62,8 +62,9 @@ export const isIdentifier = (x: unknown): x is Identifier =>
  * Like `Object.entries(x)` but includes own symbol properties as well (it uses
  * `Reflect.ownKeys()`)
  */
-export const objectEntries = <T>(x: Record<Identifier, T>): [Identifier, T][] =>
-    Reflect.ownKeys(x).map((k) => [k, x[k]!]);
+export const objectEntries = <K extends Identifier, V>(
+    x: Record<K, V>,
+): [K, V][] => Reflect.ownKeys(x).map((k) => [k, x[k as K]!]) as [K, V][];
 
 /**
  * Like `Object.values(x)` but includes values of own symbol properties as well

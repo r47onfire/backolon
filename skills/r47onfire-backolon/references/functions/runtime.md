@@ -113,12 +113,13 @@ gensym(s: string): symbol
 
 ### `moduleHelper`
 ```ts
-moduleHelper(vm: BackolonVM, modName: string, bindings: Record<Identifier, any>): Module
+moduleHelper<T>(vm: BackolonVM, modName: string, bindings: Record<T, any>, docs: Partial<Record<T, string>>): Module
 ```
 **Parameters:**
 - `vm: BackolonVM`
 - `modName: string`
-- `bindings: Record<Identifier, any>`
+- `bindings: Record<T, any>`
+- `docs: Partial<Record<T, string>>` — default: `{}`
 **Returns:** `Module`
 
 ### `createBuiltinsModule`

@@ -1,4 +1,5 @@
 import { CSTNode } from "@r47onfire/nebula";
+import type { Documented } from "../doc";
 import { NotImplementedError } from "../errors/classes";
 import type { Context, Env, TaskGen } from "../runtime";
 import { AnyTuple, Identifier, Tuple } from "../utils";
@@ -40,15 +41,17 @@ export const SIGNATURE = Symbol("__signature__");
  * NOTE: This is a subclass of {@link CallableClass} so `typeof someCallable ===
  * "function"`.
  */
-export abstract class NativelyCallable<
-    P extends Signature,
-    R,
-> extends CallableClass {
+export abstract class NativelyCallable<P extends Signature, R>
+    extends CallableClass
+    implements Documented
+{
     name?: string;
     readonly [SIGNATURE]: P;
-    constructor(signature: P) {
+    readonly __doc__: string | undefined;
+    constructor(signature: P, doc?: string) {
         super();
         this[SIGNATURE] = signature;
+        this.__doc__ = doc;
     }
     abstract run(
         ctx: Context,
@@ -76,8 +79,10 @@ export class Builtin<P extends Signature, R = unknown> extends NativelyCallable<
         readonly func: BuiltinFunc<P, R>,
         /** @see {@link Signature} */
         signature: P,
+        /** The builtin's docstring; see {@link Documented}. */
+        doc?: string,
     ) {
-        super(signature);
+        super(signature, doc);
     }
     *run(
         ctx: Context,

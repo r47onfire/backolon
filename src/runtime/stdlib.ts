@@ -15,21 +15,36 @@ import {
     RuntimeError,
     ValueError,
 } from "../errors/classes";
+import type { Documented } from "../doc";
 import { Builtin, ONE_ARG_SIG, Signature } from "../obj/builtin_function";
 import { NotImplemented } from "../obj/not_implemented";
 import { bool, type Callable } from "../obj/protocol";
-import { Identifier, objectEntries } from "../utils";
+import { Identifier, objectEntries, Writable } from "../utils";
 import { Module, currentModule } from "./modules/module";
 import { handleError } from "./trycatch";
 import type { BackolonVM } from "./vm";
 
-export const moduleHelper = (
+export const moduleHelper = <T extends Identifier>(
     vm: BackolonVM,
     modName: string,
-    bindings: Record<Identifier, any>,
+    bindings: Record<T, any>,
+    docs: Partial<Record<T, string>> = {},
 ) => {
     const mod = vm.createAndCacheModule(new URL(modName), null);
     for (const [key, value] of objectEntries(bindings)) mod.reserve(key, value);
+    for (const [key, doc] of objectEntries(docs as Record<T, string>)) {
+        if (doc === undefined) continue;
+        mod.docs.set(key, doc);
+        // Try to set member.__doc__ if possible
+        const value = bindings[key];
+        if (
+            value !== null &&
+            (typeof value === "object" || typeof value === "function") &&
+            Object.isExtensible(value) &&
+            (value as Documented).__doc__ === undefined
+        )
+            (value as Writable<Documented>).__doc__ = doc;
+    }
     return mod;
 };
 

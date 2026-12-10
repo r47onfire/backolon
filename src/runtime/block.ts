@@ -187,8 +187,9 @@ export class Block extends NativelyCallable<typeof BLOCK_SIG, any> {
     constructor(
         readonly forms: CSTNode<any>[],
         readonly env: Env,
+        doc?: string,
     ) {
-        super(BLOCK_SIG);
+        super(BLOCK_SIG, doc);
     }
     *run(ctx: Context, _: any, { 0: injected = [] }: [any[]]): TaskGen<any> {
         let env = this.env;

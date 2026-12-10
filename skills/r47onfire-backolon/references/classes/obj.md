@@ -9,11 +9,13 @@ SIGNATURE.
 NOTE: This is a subclass of CallableClass so `typeof someCallable ===
 "function"`.
 *extends `CallableClass`*
+*implements `Documented`*
 ```ts
-constructor<P, R>(signature: P): NativelyCallable<P, R>
+constructor<P, R>(signature: P, doc?: string): NativelyCallable<P, R>
 ```
 **Properties:**
 - `name: string` (optional)
+- `__doc__: string | undefined`
 - `[SIGNATURE]: P`
 **Methods:**
 - `run(ctx: Context, thisArg: any, realArgs: Tuple<any, SignatureToParameters<P>["length"]>): TaskGen<R>`
@@ -26,11 +28,12 @@ A Javascript function wrapped up as a Callable, together with the signature
 its calls are bound and evaluated against.
 *extends `NativelyCallable<P, R>`*
 ```ts
-constructor<P, R>(func: BuiltinFunc<P, R>, signature: P): Builtin<P, R>
+constructor<P, R>(func: BuiltinFunc<P, R>, signature: P, doc?: string): Builtin<P, R>
 ```
 **Properties:**
 - `func: BuiltinFunc<P, R>`
 - `name: string` (optional)
+- `__doc__: string | undefined`
 - `[SIGNATURE]: P`
 **Methods:**
 - `run(ctx: Context, thisArg: any, realArgs: Tuple<any, SignatureToParameters<P>["length"]>): TaskGen<R>`
