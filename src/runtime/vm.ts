@@ -18,8 +18,8 @@ import { handleError, upgradeError } from "./trycatch";
 export type TaskGen<T> = Generator<PromiseLike<any>, T, any>;
 
 /**
- * The Backolon VM, storing the module cache and handling task scheduling
- * and audit events.
+ * The Backolon VM, storing the module cache and handling task scheduling and
+ * audit events.
  */
 export abstract class BackolonVM extends EventDispatcher<
     BackolonAuditEvents,

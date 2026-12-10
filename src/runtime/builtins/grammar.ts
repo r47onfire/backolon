@@ -34,7 +34,6 @@ import {
     walkCombinator,
     yes,
 } from "@r47onfire/nebula";
-import { last } from "lib0/array";
 import { type Stringable } from "../../obj/protocol";
 import { TailCall } from "../../obj/wrapper";
 import { objectValues } from "../../utils";
@@ -53,6 +52,7 @@ import {
     decimalValue,
     derefImpl,
     doImpl,
+    exprsImpl,
     filterPipeImpl,
     fnImpl,
     forImpl,
@@ -173,16 +173,16 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
             ),
             opt(rule("expr_sep")),
         ),
-        run: makeFormFunc(function* (ctx, node) {
-            const children = node.children!;
-            for (let i = 0; i + 1 < children.length; i++)
-                // only the last form's value is the sequence's value, so
-                // only it is forwarded; the rest are evaluated for effect
-                yield* ctx.task.eval(children[i]!, ctx, []);
-            return children.length > 0
-                ? new TailCall(last(children), ctx.env)
-                : null;
-        }),
+        run: exprsImpl,
+    },
+    next_expr: {
+        def: seq(
+            opt(rule("expr_sep")),
+            opt(rule("blank")),
+            ignored(ambient("guard", nothing())),
+            opt(rule("expr")),
+        ),
+        run: exprsImpl,
     },
     expr: {
         def: altFirst(rule("block_expr"), rule("simple_expr")),

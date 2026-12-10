@@ -206,6 +206,19 @@ export const knownEscape = makeFormFunc(function* (ctx, node) {
     return decoded;
 });
 
+/**
+ * Run a sequence of statement forms: all but the last are evaluated for effect,
+ * and the last is forwarded, so the sequence's value is its last statement's.
+ * Shared by `exprs` (a whole sequence) and `next_expr` (zero or one
+ * statements), which differ only in how much they parse.
+ */
+export const exprsImpl = makeFormFunc(function* (ctx, node) {
+    const children = node.children!;
+    for (let i = 0; i + 1 < children.length; i++)
+        yield* ctx.task.eval(children[i]!, ctx, []);
+    return children.length > 0 ? new TailCall(last(children), ctx.env) : null;
+});
+
 type FormImpl = Parameters<typeof makeFormFunc>[0];
 type DestructureImpl = (
     ctx: Context,

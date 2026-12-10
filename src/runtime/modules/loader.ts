@@ -1,10 +1,10 @@
 import { parseToCST } from "@r47onfire/nebula";
 import { condenseCST } from "@r47onfire/nebula/compile";
 import type { Context } from "../context";
-import type { BackolonVM, TaskGen } from "../vm";
+import type { useBuiltin } from "../stdlib";
+import type { TaskGen } from "../vm";
 import type { Importer } from "./importer";
 import type { Module } from "./module";
-import { backolonGrammar } from "../builtins/grammar";
 
 /**
  * Object whose job it is to download or open the file and then load its
@@ -60,7 +60,9 @@ export class JSONModuleLoader extends Loader {
 
 /**
  * Parse `text` as the body of `module` and evaluate it in the module's own
- * environment.
+ * environment, one statement at a time. A statement that changes the grammar
+ * (see {@link useBuiltin}) affects the parsing of every statement after it in
+ * the same file, but only in that file as parser state is module-scoped.
  */
 export function* loadModuleText(
     ctx: Context,
@@ -68,21 +70,27 @@ export function* loadModuleText(
     url: URL,
     text: string,
 ): TaskGen<void> {
-    // TODO: one expression at a time to allow parser mod loop
     const modCtx = ctx.setEnv(module);
-    const forms = condenseCST(
-        parseToCST(
-            text,
-            url,
-            0,
-            "exprs",
-            module.grammar,
-            "exprs",
-            "BAD",
-            module.memo,
-        ),
-    );
-    yield* ctx.task.eval(forms, modCtx, []);
+    let index = 0;
+    for (;;) {
+        // can't cache-read the grammar and memo since use() might have replaced it
+        const statement = condenseCST(
+            parseToCST(
+                text,
+                url,
+                index,
+                "next_expr",
+                module.grammar,
+                "next_expr",
+                "BAD",
+                module.memo,
+            ),
+        );
+        yield* ctx.task.eval(statement, modCtx, []);
+        // a round that consumed nothing must be the end of the file
+        if (statement.span.end <= index) return;
+        index = statement.span.end;
+    }
 }
 
 /** Loader that handles loading Backolon source code */

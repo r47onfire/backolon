@@ -1,5 +1,6 @@
-import { CSTNode } from "@r47onfire/nebula";
+import { CSTNode, Span } from "@r47onfire/nebula";
 import { parse } from "lib0/json";
+import { NamespaceResolver, unsloink } from "sloink";
 import type { Context } from "../context";
 import type { TaskGen } from "../vm";
 import type { Importer } from "./importer";
@@ -16,6 +17,10 @@ const defaultDecoder = new TextDecoder();
  * contents through the `get*` methods.
  */
 export abstract class Finder {
+    resolver = new NamespaceResolver({
+        CSTNode,
+        Span,
+    });
     /**
      * Returns the finder that serves `url` (usually `this`), or undefined if
      * this finder doesn't handle URLs like it.
@@ -36,7 +41,7 @@ export abstract class Finder {
     }
     /** The file at `path`, parsed as JSON. */
     *getJSON(ctx: Context, path: URL): TaskGen<CSTNode<any>> {
-        return parse(yield* this.getText(ctx, path));
+        return unsloink(parse(yield* this.getText(ctx, path)), this.resolver);
     }
     /**
      * The file at `path`, imported as a Javascript module. By default, this

@@ -12,6 +12,7 @@ import { JSModule } from "./jsmod";
 import {
     BackolonSourceModuleLoader,
     JavascriptModuleLoader,
+    JSONModuleLoader,
     Loader,
 } from "./loader";
 import { Module } from "./module";
@@ -29,7 +30,7 @@ export class Importer {
         public finders: Finder[],
         public loaders: Loader[] = [
             new JavascriptModuleLoader(),
-            // new JSONModuleLoader(),
+            new JSONModuleLoader(),
             new BackolonSourceModuleLoader(),
         ],
     ) {}
@@ -114,7 +115,7 @@ export class Importer {
     *getText(ctx: Context, path: URL): TaskGen<string> {
         return yield* this.#get(ctx, path, "getText");
     }
-    /** The file at `path`, parsed as JSON, via the matching finder. */
+    /** The file at `path`, parsed from whatever format, into a CST node */
     *getJSON(ctx: Context, path: URL): TaskGen<CSTNode<any>> {
         return yield* this.#get(ctx, path, "getJSON");
     }

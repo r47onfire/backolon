@@ -1,4 +1,4 @@
-import { parseToCST } from "@r47onfire/nebula";
+import { donate, lookahead, op, parseToCST, rule } from "@r47onfire/nebula";
 import { condenseCST } from "@r47onfire/nebula/compile";
 import { describe, expect, test } from "bun:test";
 import {
@@ -7,8 +7,10 @@ import {
     Finder,
     Importer,
     IndexResolver,
+    makeFormFunc,
     Module,
     NotImplemented,
+    type PatchOp,
     Task,
     TaskGen,
 } from "../src";
@@ -259,5 +261,78 @@ describe("core:sys", () => {
         expect(features.has("console")).toBe(true);
         expect(features.has("wasm")).toBe(true);
         expect(features.has("game")).toBe(true);
+    });
+});
+
+describe("interleaved module loading", () => {
+    // a syntax module adding a >< (average) precedence level above term,
+    // the same patch as the grammar-patch tests
+    const avgOps: PatchOp[] = [
+        {
+            op: "addRule",
+            name: "avg",
+            entry: {
+                def: op("operator", "><"),
+                run: makeFormFunc(function* (ctx, node) {
+                    const { 0: leftNode, 1: rightNode } = node.children!;
+                    const left = yield* ctx.task.eval(leftNode!, ctx, []);
+                    const right = yield* ctx.task.eval(rightNode!, ctx, []);
+                    return (left + right) / 2;
+                }),
+            },
+        },
+        {
+            op: "insertAbove",
+            above: "term",
+            name: "avg_level",
+            entry: {
+                def: rule(
+                    "binary_op",
+                    rule("term"),
+                    donate(rule("avg")),
+                    rule("avg_level"),
+                    rule("term"),
+                    lookahead(false, rule("assign_op")),
+                ),
+            },
+        },
+    ];
+    const withAvgModule = (vm: BackolonVM) => {
+        const mod = new Module([vm.builtins], new URL("test:///avg.bk"), null);
+        mod.patches.push(...avgOps);
+        vm.modules[mod.id.href] = mod;
+        return mod;
+    };
+    const runMain = async (vm: BackolonVM, name: string, src: string) => {
+        const task = vm.startThread(new URL(`test:///${name}`), src);
+        await vm.waitForAll();
+        expect(task.done).toBeTrue();
+        return task.result as Module;
+    };
+
+    test("a use() mid-file changes how the rest of the file parses", async () => {
+        const vm = makeVM();
+        withAvgModule(vm);
+        const mod = await runMain(
+            vm,
+            "interleaved.bk",
+            [
+                "let before = 40 + 2",
+                'use(import("test:///avg.bk"))',
+                "let answer = 2 >< 4",
+            ].join("\n"),
+        );
+        expect(mod.get("before")[0]).toBe(42);
+        expect(mod.get("answer")[0]).toBe(3);
+    });
+
+    test("without the use(), the same statement is not the new syntax", async () => {
+        const vm = makeVM();
+        withAvgModule(vm);
+        // under the base grammar the >< has no meaning: the statement is
+        // just `let answer = 2` and the rest is not a statement at all,
+        // the same as whole-file loading behaved
+        const mod = await runMain(vm, "nouse.bk", "let answer = 2 >< 4");
+        expect(mod.get("answer")[0]).toBe(2);
     });
 });
