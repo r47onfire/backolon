@@ -15,7 +15,7 @@ homoiconic scripting language
 
 ## Quick Reference
 
-216 exports (50 functions, 43 classes, 46 types, 1 enums, 76 constants) — see references/ for full API.
+219 exports (50 functions, 43 classes, 46 types, 1 enums, 79 constants) — see references/ for full API.
 
 ## References
 

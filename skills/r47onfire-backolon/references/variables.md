@@ -33,10 +33,38 @@ Metadata parser for the func or macro tags
 const FuncOrMacroTag: DocMetadataParser
 ```
 
-### `FunctionOrMacroParsers`
-Metadata parsers used for the high(er)-level function or macro docstrings
+### `NameTag`
+Metadata parser for a tag whose content is just a name (the extends tag): the
+first word is the name, and any remaining lines are the description.
+Everything else about the thing is nested tags.
 ```ts
-const FunctionOrMacroParsers: Record<string, DocMetadataParser>
+const NameTag: DocMetadataParser
+```
+
+### `ClassTag`
+Metadata parser for the class tag. The name is optional -- it is usually
+already known from the binding the docstring is attached to -- and everything
+else about the class (base class, properties, constructor parameters) is
+nested tags.
+```ts
+const ClassTag: DocMetadataParser
+```
+
+### `ValueTag`
+Metadata parser for the value tag: an optional `{type}` and an optional name
+(usually already known from the binding), with the value's properties as
+nested tags.
+```ts
+const ValueTag: DocMetadataParser
+```
+
+### `DocParsers`
+Metadata parsers for docstrings. A docstring is summary paragraphs, then a
+tag tree: one top-level tag for the thing itself (func/macro per overload,
+class, value), with everything about it -- parameters, returns, errors, base
+class, properties -- as nested tags under it.
+```ts
+const DocParsers: Record<string, DocMetadataParser>
 ```
 
 ## errors
@@ -517,28 +545,5 @@ const withImpl: FormImpl
 `always @(names...) ... end`: reactive watchers. Only variable names can be
 watched -- only `Env` can store watchers, and it stores them per name. The
 body runs once at registration, then again whenever any watched name is
-assigned (watchers fire on assignment, not on `let`). The watchers are
-registered after the first run, so the body's own assignments during it don't
-retrigger it. The value is the first run's value.
-```ts
-const alwaysImpl: FormImpl
-```
-
-### `fnImpl`
-`fn(params) ... end`: a Lambda over the body, closing over the current
-environment, with the declared signature (whose defaults evaluate in a scope
-over this environment, per the signature's closure env).
-```ts
-const fnImpl: FormImpl
-```
-
-### `trycatchImpl`
-`try ... catch ... else ... finally ... end`.
-
-Each `catch` becomes a handler on the context the body is evaluated with: its
-guard form evaluates (now, in the current environment) to the error class it
-catches -- no guard catches every Backolon error -- and its body becomes a
-block, which is how the error machinery calls handlers. Errors routed through
-`handleError` inside the body resume at their site with the handler's value;
 
 <!-- truncated -->

@@ -167,10 +167,66 @@ export const FuncOrMacroTag: DocMetadataParser = (lines, tag) => {
     };
 };
 
-/** Metadata parsers used for the high(er)-level function or macro docstrings */
-export const FunctionOrMacroParsers: Record<string, DocMetadataParser> = {
+/**
+ * Metadata parser for a tag whose content is just a name (the extends tag): the
+ * first word is the name, and any remaining lines are the description.
+ * Everything else about the thing is nested tags.
+ */
+export const NameTag: DocMetadataParser = firstLineRegex(
+    /^\s*(\S+)\s*(-\s*)?/,
+    (match) => {
+        return {
+            name: match[1],
+        };
+    },
+);
+
+/**
+ * Metadata parser for the class tag. The name is optional -- it is usually
+ * already known from the binding the docstring is attached to -- and everything
+ * else about the class (base class, properties, constructor parameters) is
+ * nested tags.
+ */
+export const ClassTag: DocMetadataParser = firstLineRegex(
+    /^\s*(\S+)?\s*(-\s*)?/,
+    (match) => {
+        return {
+            name: match[1],
+        };
+    },
+);
+
+/**
+ * Metadata parser for the value tag: an optional `{type}` and an optional name
+ * (usually already known from the binding), with the value's properties as
+ * nested tags.
+ */
+export const ValueTag: DocMetadataParser = firstLineRegex(
+    /^\s*(?:\{([^}]*)\}\s*)?(\S+)?\s*(-\s*)?/,
+    (match) => {
+        return {
+            type: match[1],
+            name: match[2],
+        };
+    },
+);
+
+/**
+ * Metadata parsers for docstrings. A docstring is summary paragraphs, then a
+ * tag tree: one top-level tag for the thing itself (func/macro per overload,
+ * class, value), with everything about it -- parameters, returns, errors, base
+ * class, properties -- as nested tags under it.
+ */
+export const DocParsers: Record<string, DocMetadataParser> = {
+    // one overload of a function or macro; its params/returns/throws nest
     func: FuncOrMacroTag,
     macro: FuncOrMacroTag,
+    // a class; its extends/props/constructor params nest
+    class: ClassTag,
+    // a plain value; its props nest
+    value: ValueTag,
+    // the base class of a class
+    extends: NameTag,
     // code block gets a special var injected
     injected: ParamTag,
     // Param of function or macro

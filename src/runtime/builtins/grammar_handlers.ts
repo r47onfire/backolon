@@ -103,7 +103,8 @@ const pureValueCache = new WeakMap<CSTNode<any>, any>();
 export const allPartsPure = (ctx: Context, node: CSTNode<any>): boolean =>
     node.children!.every(
         (part) =>
-            currentModule(ctx)!.grammar[part.type]?.pure === true &&
+            (part.type === null ||
+                currentModule(ctx)!.grammar[part.type]?.pure) &&
             allPartsPure(ctx, part),
     );
 
@@ -1563,14 +1564,40 @@ function* signatureFromParams(
 }
 
 /**
+ * The docstring of a lambda body, Python-style: if the body's first statement
+ * is a literal string with no interpolations, it is evaluated (it is pure, so
+ * this has no effect beyond producing the string) and becomes the lambda's
+ * docstring. The string stays in the body and is evaluated again, for nothing,
+ * on every call.
+ */
+function* lambdaDocstring(
+    ctx: Context,
+    body: CSTNode<any>,
+): TaskGen<string | undefined> {
+    // unwrap the body wrappers to the first statement: body_exprs, then
+    // optionally a do block's body_exprs, then optionally the statement list
+    let first = body.children?.[0];
+    if (first?.type === "do") first = first.children?.[0]?.children?.[0];
+    if (first?.type === "exprs") first = first.children?.[0];
+    if (
+        first?.type === "r_string" ||
+        (first?.type === "i_string" && allPartsPure(ctx, first))
+    )
+        return yield* ctx.task.eval(first, ctx, []);
+    return undefined;
+}
+
+/**
  * `fn(params) ... end`: a Lambda over the body, closing over the current
  * environment, with the declared signature (whose defaults evaluate in a scope
- * over this environment, per the signature's closure env).
+ * over this environment, per the signature's closure env). A literal string as
+ * the body's first statement is the lambda's docstring.
  */
 export const fnImpl: FormImpl = function* (ctx, node) {
     const { 0: argsNode, 1: body } = node.children!;
     const signature = yield* signatureFromParams(ctx, argsNode!, ctx.env);
-    return new Lambda(body!, ctx.env, ctx.task.vm, signature);
+    const doc = yield* lambdaDocstring(ctx, body!);
+    return new Lambda(body!, ctx.env, ctx.task.vm, signature, doc);
 };
 
 /**

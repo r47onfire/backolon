@@ -74,11 +74,11 @@ If the specifier is a string, it is resolved against the current module's URL, s
 Modules are cached, so importing the same module twice returns the same module object, and its body only runs once.
 Importing never changes the importing module's grammar -- that is [[use]]'s job.
 .func import(spec)
-.param {string | URL} spec - where to load the module from. a string is resolved against the current module's URL, a URL object is used as-is
-.returns {Module} the loaded module
-.throws TypeError - the specifier is neither a string nor a URL
-.throws ModuleNotFoundError - no module exists at the resolved URL
-.throws CircularImportError - the module imports itself, directly or through a chain of imports, before it has finished loading`,
+..param {string | URL} spec - where to load the module from. a string is resolved against the current module's URL, a URL object is used as-is
+..returns {Module} the loaded module
+..throws TypeError - the specifier is neither a string nor a URL
+..throws ModuleNotFoundError - no module exists at the resolved URL
+..throws CircularImportError - the module imports itself, directly or through a chain of imports, before it has finished loading`,
 );
 
 /**
@@ -104,10 +104,10 @@ export const useBuiltin = new Builtin(
     `Apply a module's recorded grammar patches to the current module.
 From the next statement onward, the current module parses with the patched grammar, so a [[use]] near the top of a file changes how the rest of the file reads. The patches are scoped to this module and do not affect the parse state of other modules.
 .func use(module)
-.param {Module} module - the module whose grammar patches to apply, usually the result of [[import]]
-.returns {Module} the same module that was passed in
-.throws TypeError - if the argument is not a module
-.throws RuntimeError - if the current module is frozen (precompiled)`,
+..param {Module} module - the module whose grammar patches to apply, usually the result of [[import]]
+..returns {Module} the same module that was passed in
+..throws TypeError - if the argument is not a module
+..throws RuntimeError - if the current module is frozen (precompiled)`,
 );
 
 /**
@@ -127,9 +127,9 @@ export const printBuiltin = new Builtin(
     } satisfies Signature,
     `Print values through the host's print hook.
 .func print(...data, to: stream)
-.param ...data - the values to print
-.param {any} [to=undefined] - a keyword argument naming where to print, passed through to the host's print hook; what it means (a stream, a file, etc) is up to the host.
-.returns {any} whatever the host's print hook returns, normally nothing.`,
+..param ...data - the values to print
+..param {any} [to=undefined] - a keyword argument naming where to print, passed through to the host's print hook; what it means (a stream, a file, etc) is up to the host.
+..returns {any} whatever the host's print hook returns, normally nothing.`,
 );
 
 /**
@@ -150,9 +150,9 @@ export const inputBuiltin = new Builtin(
     } satisfies Signature,
     `Read a line of input through the host's input hook.
 .func input(prompt, from)
-.param {string} [prompt=undefined] - a prompt to show, passed through to the host's input hook
-.param {any} [from=undefined] - where to read from, passed through to the host's input hook; what it means is up to the host
-.returns {string} the line that was read`,
+..param {string} [prompt=undefined] - a prompt to show, passed through to the host's input hook
+..param {any} [from=undefined] - where to read from, passed through to the host's input hook; what it means is up to the host
+..returns {string} the line that was read`,
 );
 
 /** `bool(x)`: the truthiness protocol {@link bool} */
@@ -164,8 +164,8 @@ export const boolBuiltin = new Builtin(
     `Returns the truthiness of a value.
 \`false\`, \`null\`, \`undefined\`, zero, and empty containers are falsy; everything else is truthy. A value can decide for itself with a \`__bool__\` method; if that returns [[NotImplemented]], emptiness decides instead.
 .func bool(x)
-.param {any} x - the value to test
-.returns {boolean} whether the value is truthy`,
+..param {any} x - the value to test
+..returns {boolean} whether the value is truthy`,
 );
 
 /** `sys.add_audit_hook(hook)`: see {@link BackolonVM.addAuditHook}. */
@@ -179,8 +179,8 @@ The hook is called synchronously, as \`hook(event, payload)\`, on every audit ev
 A hook can throw an error to cancel the operation that raised the event. Registering a hook is itself audited (the \`add_audit_hook\` event).
 Hooks are not re-entered while they run.
 .func add_audit_hook(hook)
-.param {function} hook - called with the event name and payload on every audit event; throw to veto the operation
-.returns {undefined}`,
+..param {function} hook - called with the event name and payload on every audit event; throw to veto the operation
+..returns {undefined}`,
 );
 
 /** `sys.audit(event, args)`: see {@link BackolonVM.emit}. */
@@ -201,9 +201,9 @@ export const raiseAuditEventBuiltin = new Builtin(
 Every registered audit hook is called with the event name and payload.
 See [[add_audit_hook]].
 .func audit(event, ...args)
-.param {string} event - the event name
-.param {any} [args=none] - the event payload items, passed to the hooks as-is
-.returns {undefined}`,
+..param {string} event - the event name
+..param ...args - the event payload items, passed to the hooks
+..returns {undefined}`,
 );
 
 export const createBuiltinsModule = (vm: BackolonVM) => {
@@ -235,32 +235,62 @@ export const createBuiltinsModule = (vm: BackolonVM) => {
         },
         {
             NotImplemented: `The singleton a protocol method returns to decline an operation.
-When a dunder method returns \`NotImplemented\`, the operation falls back to the other operand's reflected method, and fails if neither side handles it. It is not a boolean: testing it for truthiness is an error.`,
+When a dunder method returns \`NotImplemented\`, the operation falls back to the other operand's reflected method, and fails if neither side handles it. It is not a boolean: testing it for truthiness is an error.
+.value`,
             URL: `The global Javascript [[URL#https://developer.mozilla.org/en-US/docs/Web/API/URL/URL]] object.
-Construct one with \`URL::("...")\`, or \`URL::("relative", base)\`.`,
+Construct one with \`URL::("...")\`, or \`URL::("relative", base)\`.
+.class
+..param {string | URL} url - the URL to parse, absolute unless a base is given
+..param {string | URL} [base=undefined] - what a relative url is resolved against`,
             BaseBackolonError: `The base class of any error a Backolon program can throw or catch.
 .class
 ..prop {string} message - the error's message key, such as \`backolon.eval.no_attribute\`
 ..prop {string} name - the error class's name
 ..prop {any[]} offense - the values that caused the error, which the message template is filled in from`,
             BackolonError: `The base class for ordinary errors.
-Catching this catches every normal Backolon error, but not [[RuntimeError]] or [[KeyboardInterrupt]], which derive directly from [[BaseBackolonError]].`,
+Catching this catches every normal Backolon error, but not [[RuntimeError]] or [[KeyboardInterrupt]], which derive directly from [[BaseBackolonError]].
+.class
+..extends BaseBackolonError`,
             RuntimeError: `Something very unexpected went wrong.
-Usually a bug in the implementation, or a foreign JavaScript error that escaped into Backolon code.`,
+Usually a bug in the implementation, or a foreign JavaScript error that escaped into Backolon code.
+.class
+..extends BaseBackolonError`,
             KeyboardInterrupt: `The user pressed the stop button.
-Raised by the host to interrupt a running task. It is not a subclass of [[BackolonError]], so ordinary error handling can safely use [[BackolonError]] as a catch-all without catching this.`,
-            TypeError: `A value of the wrong type for the operation, such as calling a number or passing a non-string import specifier.`,
-            ValueError: `A value of the right type, but invalid in some other way, such as repeating a sequence a non-integer number of times.`,
-            NameError: `A name that is not bound in any enclosing scope, or an attribute that does not exist.`,
+Raised by the host to interrupt a running task. It is not a subclass of [[BackolonError]], so ordinary error handling can safely use [[BackolonError]] as a catch-all without catching this.
+.class
+..extends BaseBackolonError`,
+            TypeError: `A value of the wrong type for the operation, such as calling a number or passing a non-string import specifier.
+.class
+..extends BackolonError`,
+            ValueError: `A value of the right type, but invalid in some other way, such as repeating a sequence a non-integer number of times.
+.class
+..extends BackolonError`,
+            NameError: `A name that is not bound in any enclosing scope, or an attribute that does not exist.
+.class
+..extends BackolonError`,
             SyntaxError: `Syntax that could not be parsed, or a form used where the grammar does not allow it.
-Raised when execution reaches the offending form, not when the file is loaded, so a syntax error in dead code won't fire.`,
+Raised when execution reaches the offending form, not when the file is loaded, so a syntax error in dead code won't fire.
+.class
+..extends BackolonError`,
             NotImplementedError: `A function or method that is not implemented, and there is no fallback. Typically used for "todo" stubs and abstract methods.
-Not to be confused with the [[NotImplemented]] singleton, which protocol methods return to decline an operation.`,
-            ImportError: `The base class for errors that occur while importing a module.`,
-            ModuleNotFoundError: `No module exists at the URL [[import]] resolved.`,
-            CircularImportError: `A module tried to import itself, directly or through a chain of imports, before it finished loading.`,
-            MathError: `An error in a mathematical operation. A subclass of [[ValueError]].`,
-            DivideByZeroError: `An operation that would produce an indeterminate form, such as division by zero, or inverting a singular matrix.`,
+Not to be confused with the [[NotImplemented]] singleton, which protocol methods return to decline an operation.
+.class
+..extends BackolonError`,
+            ImportError: `The base class for errors that occur while importing a module.
+.class
+..extends BackolonError`,
+            ModuleNotFoundError: `No module exists at the URL [[import]] resolved.
+.class
+..extends ImportError`,
+            CircularImportError: `A module tried to import itself, directly or through a chain of imports, before it finished loading.
+.class
+..extends ImportError`,
+            MathError: `An error in a mathematical operation.
+.class
+..extends ValueError`,
+            DivideByZeroError: `An operation that would produce an indeterminate form, such as division by zero, or inverting a singular matrix.
+.class
+..extends MathError`,
         },
     );
     // Builtins is the root of everything
@@ -299,15 +329,20 @@ export const createSysModule = (vm: BackolonVM) => {
         },
         {
             modules: `The live registry of loaded modules, keyed by module URL.
-Importing a module adds it here; the builtins module and this module are already in it.`,
+Importing a module adds it here; the builtins module and this module are already in it.
+.value {Record<string, Module>}`,
             implementation: `What is running this code.
-.prop {string} name - the implementation's name, "backolon"
-.prop {string} version - the implementation's version`,
+.value {object}
+..prop {string} name - the implementation's name, "backolon"
+..prop {string} version - the implementation's version`,
             platform: `The host platform, as the host reports it: for example "linux", "darwin", or "win32".
-"unknown" when the host does not say, as in a browser.`,
-            byteorder: `The host's byte order: "little" or "big".`,
+"unknown" when the host does not say, as in a browser.
+.value {string}`,
+            byteorder: `The host's byte order: "little" or "big".
+.value {string}`,
             features: `A set of trait names describing this implementation and its host: the implementation, runtime, platform, and architecture, omitting whatever the host does not report.
-Test for a trait with \`in\` or \`has\`, as in \`sys.features has "linux"\`.`,
+Test for a trait with \`in\` or \`has\`, as in \`sys.features has "linux"\`.
+.value {Set<string>}`,
         },
     );
 };
