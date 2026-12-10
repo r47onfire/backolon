@@ -1,5 +1,5 @@
 import Prism from "prismjs";
-import { parse } from "node-html-parser";
+import { parseHTML } from "linkedom";
 import plugin from "../src/plugin";
 import { build } from "./build-common.js";
 import { docsToHTML } from "./build-docs";
@@ -26,13 +26,13 @@ await build({
             setup(build) {
                 build.onLoad({ filter: /\.html$/ }, async (args) => {
                     const html = await Bun.file(args.path).text();
-                    const dom = parse(html);
+                    const { document } = parseHTML(html);
                     // 1. syntax highlighting
-                    Prism.highlightAllUnder(dom as any);
-                    backolonHighlighting(dom as any);
+                    Prism.highlightAllUnder(document as any);
+                    backolonHighlighting(document as any);
 
                     // 2. If we're on the docs page, insert the documentation stuffs
-                    const docEl = dom.querySelector("#__DOCS_CONTENT__");
+                    const docEl = document.querySelector("#__DOCS_CONTENT__");
                     if (docEl) {
                         docEl.removeAttribute("id");
                         const { html, sidebar } = docsToHTML(
@@ -41,12 +41,12 @@ await build({
                         docEl.innerHTML = html;
 
                         const sidebarEl =
-                            dom.querySelector("#__DOCS_SIDEBAR__")!;
+                            document.querySelector("#__DOCS_SIDEBAR__")!;
                         sidebarEl.removeAttribute("id");
                         sidebarEl.innerHTML = sidebar;
                     }
                     return {
-                        contents: dom.outerHTML,
+                        contents: document.toString(),
                         loader: "html",
                     };
                 });
@@ -58,6 +58,6 @@ await build({
 console.log("Web Build OK");
 
 function backolonHighlighting(el: HTMLElement) {
-    const backolonElements = el.querySelectorAll(".language-backolon");
-    console.log([...backolonElements].map((e) => e.innerHTML));
+    const backolonElements = el.querySelectorAll("code.language-backolon");
+    console.log([...backolonElements].map((e) => e.textContent));
 }

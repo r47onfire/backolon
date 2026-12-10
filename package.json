@@ -43,7 +43,7 @@
         "@types/bun": "^1.4.5",
         "@types/node": "^26.6.11",
         "@types/prismjs": "^1.26.6",
-        "node-html-parser": "^9.0.17",
+        "linkedom": "^0.18.15",
         "nodemon": "^3.1.14",
         "prismjs": "^1.30.0",
         "typedoc": "^0.28.20"
