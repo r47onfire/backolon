@@ -12,6 +12,8 @@ contents through the `get*` methods.
 ```ts
 constructor(): Finder
 ```
+**Properties:**
+- `resolver: NamespaceResolver`
 **Methods:**
 - `match(url: URL): Finder | undefined` — Returns the finder that serves `url` (usually `this`), or undefined if
 this finder doesn't handle URLs like it.
@@ -41,7 +43,7 @@ constructor(resolver: Resolver, finders: Finder[], loaders: Loader[]): Importer
 URL and leave the Module on the stack.
 - `getBytes(ctx: Context, path: URL): TaskGen<Uint8Array<ArrayBufferLike>>` — The raw bytes of the file at `path`, via the matching finder.
 - `getText(ctx: Context, path: URL): TaskGen<string>` — The file at `path` as text, via the matching finder.
-- `getJSON(ctx: Context, path: URL): TaskGen<CSTNode<any>>` — The file at `path`, parsed as JSON, via the matching finder.
+- `getJSON(ctx: Context, path: URL): TaskGen<CSTNode<any>>` — The file at `path`, parsed from whatever format, into a CST node
 - `getImport(ctx: Context, path: URL): TaskGen<JSModule>` — The file at `path`, imported as a JS module, via the matching finder.
 
 ### `Loader`

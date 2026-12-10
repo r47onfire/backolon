@@ -1,54 +1,9 @@
-import markdown from "markdown-it";
-import attrs from "markdown-it-attrs";
-import { parse } from "node-html-parser";
 import Prism from "prismjs";
+import {parse} from "node-html-parser";
 import plugin from "../src/plugin";
 import { build } from "./build-common.js";
 import { docsToHTML } from "./build-docs";
 import { compileAllBackolonDocs } from "./doc-extract";
-
-const md = new markdown({
-    html: true,
-    linkify: true,
-    typographer: true,
-    highlight: syntaxHighlight,
-});
-md.use(attrs);
-
-function syntaxHighlight(string: string, lang: string): string {
-    if (lang === "backolon") {
-        // TODO: Backolon self-highlighting using an Unparser
-        return string;
-    }
-    return Prism.highlight(string, Prism.languages[lang]!, lang);
-}
-
-function renderMarkdown(string: string, mode: "block" | "inline") {
-    return md[mode === "block" ? "render" : "renderInline"](string);
-}
-
-function dedent(str: string) {
-    str = str.replace(/^(\s*)\n/, "");
-    const match = str.match(/^[^\S\r\n]+/);
-    const unIndented = match
-        ? str.replace(new RegExp("^" + match[0], "gm"), "")
-        : str;
-    return unIndented;
-}
-
-function markdownElement(html: HTMLElement) {
-    const elsWithMarkdown = html.querySelectorAll("[markdown]");
-    for (let el of elsWithMarkdown) {
-        const html2 = dedent(el.innerHTML);
-        if (parse(html2).querySelector("[markdown]"))
-            throw new Error("nested [markdown] attributes are buggy af");
-        el.innerHTML = renderMarkdown(
-            html2,
-            el.getAttribute("markdown") as any,
-        );
-        el.removeAttribute("markdown");
-    }
-}
 
 await build({
     splitting: true,
@@ -72,8 +27,8 @@ await build({
                 build.onLoad({ filter: /\.html$/ }, async (args) => {
                     const html = await Bun.file(args.path).text();
                     const dom = parse(html);
-                    // 1. parse markdown
-                    markdownElement(dom as any);
+                    // 1. syntax highlighting
+                    Prism.highlightAllUnder(dom as any);
 
                     // 2. If we're on the docs page, insert the documentation stuffs
                     const docEl = dom.querySelector("#__DOCS_CONTENT__");

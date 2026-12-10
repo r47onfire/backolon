@@ -219,6 +219,15 @@ const hexEscape: Callable<Signature<["node"], Identifier, Identifier[], Identifi
 const knownEscape: Callable<Signature<["node"], Identifier, Identifier[], Identifier>, any> | undefined
 ```
 
+### `exprsImpl`
+Run a sequence of statement forms: all but the last are evaluated for effect,
+and the last is forwarded, so the sequence's value is its last statement's.
+Shared by `exprs` (a whole sequence) and `next_expr` (zero or one
+statements), which differ only in how much they parse.
+```ts
+const exprsImpl: Callable<Signature<["node"], Identifier, Identifier[], Identifier>, any> | undefined
+```
+
 ### `nameValue`
 A name evaluates to a wrapper around a reference to the variable. Evaluation
 reads the wrapper for any caller that did not whitelist wrappers, so the read
@@ -531,17 +540,5 @@ guard form evaluates (now, in the current environment) to the error class it
 catches -- no guard catches every Backolon error -- and its body becomes a
 block, which is how the error machinery calls handlers. Errors routed through
 `handleError` inside the body resume at their site with the handler's value;
-an error that unwinds to here as a throw is matched against the same
-handlers, and the handler's value becomes the try's. The `else` body runs,
-and supplies the value, only when the body completes without an error
-escaping or being thrown; the `finally` body always runs, with the try's own
-handlers out of scope.
-```ts
-const trycatchImpl: FormImpl
-```
-
-### `assignRevImpl`
-`value -&gt; target`: an assignment with the value on the left.
-```ts
 
 <!-- truncated -->

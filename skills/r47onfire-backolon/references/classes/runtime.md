@@ -119,8 +119,8 @@ calling.
 this(...)`)
 
 ### `BackolonVM`
-The Backolon VM, storing the module cache and handling task scheduling
-and audit events.
+The Backolon VM, storing the module cache and handling task scheduling and
+audit events.
 *extends `EventDispatcher<BackolonAuditEvents, void>`*
 ```ts
 constructor(importer: Importer): BackolonVM
