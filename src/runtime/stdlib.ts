@@ -200,9 +200,9 @@ export const raiseAuditEventBuiltin = new Builtin(
     `Raise an audit event, as if the operation it names were happening.
 Every registered audit hook is called with the event name and payload.
 See [[add_audit_hook]].
-.func audit(event, payload)
+.func audit(event, ...args)
 .param {string} event - the event name
-.param {any} [payload=undefined] - the event payload, passed to the hooks as-is
+.param {any} [args=none] - the event payload items, passed to the hooks as-is
 .returns {undefined}`,
 );
 
