@@ -1,0 +1,180 @@
+import { format } from "@r47onfire/lyra";
+import { parseToCST } from "@r47onfire/nebula";
+import { condenseCST } from "@r47onfire/nebula/compile";
+import { test } from "bun:test";
+import {
+    ARGUMENTS_SIG,
+    backolonGrammar,
+    BackolonVM,
+    BaseBackolonError,
+    Builtin,
+    Context,
+    english,
+    Finder,
+    Importer,
+    IndexResolver,
+    Task,
+    type TaskGen,
+} from "../src";
+
+type VFS = Record<string, string>;
+
+class TestFinder extends Finder {
+    match(url: URL) {
+        return this;
+    }
+    *stat(ctx: any, path: URL) {
+        return this.vfs[path.href] !== undefined;
+    }
+    *getText(ctx: any, path: URL) {
+        return this.vfs[path.href]!;
+    }
+    vfs: VFS = {};
+}
+
+export const vfs = (vm: BackolonVM, files: VFS) => {
+    Object.assign((vm.importer.finders[0] as TestFinder).vfs, files);
+};
+
+export const vfsURL = (file: string) => new URL(file, "test:///");
+export const MAIN = vfsURL("main.bk");
+
+export const main = (vm: BackolonVM, file: string) =>
+    vfs(vm, { [MAIN.href]: file });
+
+/** Parse source text the way the module loader does. */
+export const parseSource = (src: string) =>
+    condenseCST(parseToCST(src, MAIN, 0, "exprs", backolonGrammar, "exprs"));
+
+/** How the test print renders a value, line by line. */
+const showValue = (value: any): string =>
+    value === undefined ? "undefined" : value === null ? "null" : String(value);
+
+/**
+ * A VM for tests: its builtins module defines a `print` that appends to
+ * {@link out} instead of writing anywhere, so tests can assert on what a program
+ * printed.
+ */
+export class TestVM extends BackolonVM {
+    out: string[] = [];
+    print: Builtin<typeof ARGUMENTS_SIG, void>;
+    constructor(null_: boolean) {
+        super(
+            new Importer(new IndexResolver(), [
+                null_ ? new NullFinder() : new TestFinder(),
+            ]),
+        );
+        this.print = this.builtins.get("print")[0];
+    }
+    *printhook(
+        ctx: Context,
+        items: unknown[],
+        stream?: unknown,
+    ): TaskGen<void> {
+        this.out.push(items.map(showValue).join(" "));
+    }
+    *inputhook(
+        ctx: Context,
+        prompt?: unknown,
+        stream?: unknown,
+    ): TaskGen<string> {
+        return "";
+    }
+    /**
+     * Evaluate source text in a fresh module environment and return its value,
+     * synchronously (this is {@link BackolonVM.eval} over the parsed form).
+     * `bindings` pre-populates the environment, for tests of name lookup and
+     * interpolation.
+     */
+    evalStr(
+        src: string,
+        bindings?: Record<string, any>,
+        suppressErrorPrint = false,
+    ): any {
+        try {
+            const mod = this.createAndCacheModule(vfsURL("eval.bk"), null);
+            if (bindings) {
+                for (const [name, value] of Object.entries(bindings)) {
+                    mod.bindings.set(name, value);
+                }
+            }
+            return this.eval(parseSource(src), mod);
+        } catch (e) {
+            if (e instanceof BaseBackolonError && !suppressErrorPrint) {
+                const key = e.message;
+                e.message = format(`{${key}}`, e.offense, {
+                    catalog: english,
+                });
+                console.error("VM Error caught!\n" + e.toString());
+                e.message = key;
+            }
+            throw e;
+        }
+    }
+}
+
+/**
+ * A finder that serves nothing: it claims it can load every file, and then says
+ * the file doesn't exist.
+ */
+export class NullFinder extends Finder {
+    match() {
+        return this;
+    }
+    *stat() {
+        return false;
+    }
+}
+
+/** Drive a generator that never yields a promise to completion. */
+export const drive = <T>(gen: TaskGen<T>): T => {
+    let step = gen.next();
+    while (!step.done) step = gen.next(step.value);
+    return step.value;
+};
+
+/**
+ * A test VM with no finders and an empty builtins module in place of the real
+ * one, so the code under test runs against the bare grammar handlers with no
+ * stdlib bindings in scope.
+ */
+export const makeBareVM = () => {
+    const vm = new TestVM(true);
+    vm.builtins.bindings.clear();
+    return vm;
+};
+
+export const testTest = (
+    testFn: typeof test,
+    name: string,
+    fn: (vm: TestVM) => void | Promise<void>,
+) =>
+    testFn(name, async () => {
+        await fn(makeVMWithBuiltins());
+    });
+
+/** A test VM with no finders and the real builtins module. */
+export const makeVMWithBuiltins = () => new TestVM(false);
+
+let n = 0;
+/**
+ * Parse `src` as a fresh module's body and evaluate it, returning the value of
+ * its last statement. `seeds` are added as ordinary bindings and `consts` as
+ * constant ones before the module runs.
+ */
+export const evalIn = (
+    vm: BackolonVM,
+    src: string,
+    seeds: Record<string, any> = {},
+    consts: Record<string, any> = {},
+) => {
+    const url = new URL(`test:///eval${n++}.bk`);
+    const mod = vm.createAndCacheModule(url, null);
+    for (const [name, value] of Object.entries(seeds)) mod.add(name, value);
+    for (const [name, value] of Object.entries(consts)) mod.const(name, value);
+    const task = new Task(vm, "test", 0);
+    const form = condenseCST(
+        parseToCST(src, url, 0, "exprs", mod.grammar, "exprs", "BAD", mod.memo),
+    );
+    return drive(task.eval(form, new Context(task, mod, null, null), []));
+};

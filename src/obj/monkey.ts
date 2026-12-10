@@ -487,7 +487,11 @@ objectMethod(
     "__getattribute__",
     new Builtin(function* (this: any, ctx, name: any) {
         ctx.task.vm.emit("object_get_prop", [name, this]);
-        if (Reflect.has(this, name)) return Reflect.get(this, name);
+        if (Reflect.has(this, name)) {
+            let result = Reflect.get(this, name);
+            if (typeof result === "function") result = result.bind(this);
+            return result;
+        }
         return yield* callValue(ctx, this.__getattr__, this, [name], true);
     }, ONE_ARG_SIG),
 );

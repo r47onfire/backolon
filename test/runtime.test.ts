@@ -1,25 +1,15 @@
-import { format } from "@r47onfire/lyra";
-import { parseToCST } from "@r47onfire/nebula";
-import { condenseCST } from "@r47onfire/nebula/compile";
 import { describe, expect, test } from "bun:test";
 import {
     ARGUMENTS_SIG,
     BackolonErrorMessageKey,
-    backolonGrammar,
-    BackolonVM,
-    BaseBackolonError,
     Block,
-    NameError,
     BTypeError,
     Builtin,
-    english,
-    Finder,
-    Importer,
     ItemRef,
-    IndexResolver,
     Lambda,
     MacroWrapper,
     Module,
+    NameError,
     NativelyCallable,
     NO_ARGS_SIG,
     None,
@@ -30,96 +20,7 @@ import {
     type Signature,
     type TaskGen,
 } from "../src";
-
-type VFS = Record<string, string>;
-
-class TestFinder extends Finder {
-    match(url: URL) {
-        return this;
-    }
-    *stat(ctx: any, path: URL) {
-        return this.vfs[path.href] !== undefined;
-    }
-    *getText(ctx: any, path: URL) {
-        return this.vfs[path.href]!;
-    }
-    vfs: VFS = {};
-}
-
-const vfs = (vm: BackolonVM, files: VFS) => {
-    Object.assign((vm.importer.finders[0] as TestFinder).vfs, files);
-};
-
-const vfsURL = (file: string) => new URL(file, "test:///");
-const MAIN = vfsURL("main.bk");
-
-const main = (vm: BackolonVM, file: string) => vfs(vm, { [MAIN.href]: file });
-
-/** Parse source text the way the module loader does. */
-const parseSource = (src: string) =>
-    condenseCST(parseToCST(src, MAIN, 0, "exprs", backolonGrammar, "exprs"));
-
-/** How the test print renders a value, line by line. */
-const showValue = (value: any): string =>
-    value === undefined ? "undefined" : value === null ? "null" : String(value);
-
-/**
- * A VM for tests: its builtins module defines a `print` that appends to
- * {@link out} instead of writing anywhere, so tests can assert on what a program
- * printed.
- */
-class TestVM extends BackolonVM {
-    out: string[] = [];
-    print: Builtin<any>;
-    constructor() {
-        super(new Importer(new IndexResolver(), [new TestFinder()]));
-        this.print = new Builtin((_ctx: any, args) => {
-            this.out.push(args.map(showValue).join(" "));
-            return undefined;
-        }, ARGUMENTS_SIG);
-        const builtins = new Module([], vfsURL("builtins.bk"), null);
-        builtins.const("print", this.print);
-        this.builtins = builtins;
-    }
-    /**
-     * Evaluate source text in a fresh module environment and return its value,
-     * synchronously (this is {@link BackolonVM.eval} over the parsed form).
-     * `bindings` pre-populates the environment, for tests of name lookup and
-     * interpolation.
-     */
-    evalStr(src: string, bindings?: Record<string, any>): any {
-        const mod = this.createAndCacheModule(vfsURL("eval.bk"), null);
-        if (bindings) {
-            for (const [name, value] of Object.entries(bindings)) {
-                mod.bindings.set(name, value);
-            }
-        }
-        return this.eval(parseSource(src), mod);
-    }
-}
-
-const testTest = (
-    testFn: typeof test,
-    name: string,
-    fn: (vm: TestVM) => void | Promise<void>,
-) =>
-    testFn(name, async () => {
-        const vm = new TestVM();
-        try {
-            await fn(vm);
-        } catch (e) {
-            if (e instanceof BaseBackolonError) {
-                const key = e.message;
-                e.message = format(`{${key}}`, e.offense, {
-                    catalog: english,
-                });
-                console.error("VM Error caught!\n" + e.toString());
-                console.error(...e.offense);
-                e.message = key;
-            }
-            throw e;
-        }
-    });
+import { MAIN, main, parseSource, testTest, TestVM, vfsURL } from "./utils";
 
 /**
  * Evaluate `src`, expecting the given result value and printed lines. The
@@ -130,8 +31,9 @@ const expectEval = (
     src: string,
     result: any,
     expectedOut: string[],
+    bindings = {},
 ) => {
-    expect(vm.evalStr(src)).toEqual(result);
+    expect(vm.evalStr(src, bindings)).toEqual(result);
     expect(vm.out).toEqual(expectedOut);
     vm.out.length = 0;
 };
@@ -140,8 +42,9 @@ const expectEvalError = (
     vm: TestVM,
     src: string,
     error: BackolonErrorMessageKey | RegExp,
+    bindings = {},
 ) => {
-    expect(() => vm.evalStr(src)).toThrow(error);
+    expect(() => vm.evalStr(src, bindings, true)).toThrow(error);
 };
 
 const mockBuiltin = () => {
@@ -238,7 +141,7 @@ describe("eval", () => {
     });
 
     testTest(test, "names resolve in the environment", (vm) => {
-        expect(vm.evalStr("x", { x: 41 })).toBe(41);
+        expectEval(vm, "x", 41, [], { x: 41 });
         expectEvalError(vm, "y", "backolon.variable.nonexistent");
         expectEvalError(vm, "null", "backolon.variable.nonexistent");
     });
@@ -436,12 +339,10 @@ describe("lambdas", () => {
     });
     testTest(test, ".options", (vm) => {
         const f = vm.evalStr("fn(mode: [`fast: 40 + a, `slow: 7]) mode");
-        expect(vm.evalStr("f(.slow)", { f })).toBe(7);
-        expect(vm.evalStr("let a = 2; f(.fast)", { f })).toBe(42);
-        expect(vm.evalStr("f(1)", { f })).toBe(1);
-        expect(() => vm.evalStr("f(.nope)", { f })).toThrow(
-            "backolon.call.no_such_option",
-        );
+        expectEval(vm, "f(.slow)", 7, [], { f });
+        expectEval(vm, "let a = 2; f(.fast)", 42, [], { f });
+        expectEval(vm, "f(1)", 1, [], { f });
+        expectEvalError(vm, "f(.nope)", "backolon.call.no_such_option", { f });
     });
     testTest(test, ".options with a default", (vm) => {
         expectEval(vm, "let f = fn(mode: [`fast: 1] = 9) mode end; f()", 9, []);
@@ -495,7 +396,7 @@ describe("lambdas callable from Javascript", () => {
     });
     testTest(test, "inout", (vm) => {
         const twice = (f: any, x: any) => f(f(x));
-        expect(vm.evalStr("twice(fn(x) x * 3 end, 2)", { twice })).toBe(18);
+        expectEval(vm, "twice(fn(x) x * 3 end, 2)", 18, [], { twice });
     });
     testTest(test, "errors bubble up", (vm) => {
         const f = vm.evalStr("fn() missing_name end");
@@ -554,7 +455,7 @@ describe("macro results", () => {
     testTest(test, "error carries a macro frame", (vm) => {
         let caught: any;
         try {
-            vm.evalStr("expand missing_name", { expand: makeExpand() });
+            vm.evalStr("expand missing_name", { expand: makeExpand() }, true);
         } catch (e) {
             caught = e;
         }
@@ -641,12 +542,12 @@ describe("try-catch", () => {
         ).toBe(2);
     });
     testTest(test, "no catch", (vm) => {
-        expect(() =>
-            vm.evalStr(
-                "try missing_name catch e = TypeError do 1 end end",
-                classes,
-            ),
-        ).toThrow("backolon.variable.nonexistent");
+        expectEvalError(
+            vm,
+            "try missing_name catch e = TypeError do 1 end end",
+            "backolon.variable.nonexistent",
+            classes,
+        );
     });
     testTest(test, "nested", (vm) => {
         // The handler block runs at the error site first (so 5 is printed
@@ -690,12 +591,15 @@ describe("try-catch", () => {
         const boom = new Builtin(() => {
             throw new NameError("backolon.variable.nonexistent", ["zzz"]);
         }, ARGUMENTS_SIG);
-        expect(() =>
-            vm.evalStr("try boom() catch e = NameError do resume(1) end end", {
+        expectEvalError(
+            vm,
+            "try boom() catch e = NameError do resume(1) end end",
+            "backolon.trycatch.resume_without_site",
+            {
                 ...classes,
                 boom,
-            }),
-        ).toThrow("backolon.trycatch.resume_without_site");
+            },
+        );
     });
 });
 
@@ -1010,28 +914,28 @@ describe("references", () => {
         );
 
     testTest(test, "assigning to a name writes it", (vm) => {
-        expect(vm.evalStr("x = 5\nx", { x: 1 })).toBe(5);
+        expectEval(vm, "x = 5\nx", 5, [], { x: 1 });
     });
     testTest(
         test,
         "assigning through an indexing writes the container",
         (vm) => {
             const arr = [1, 2, 3];
-            expect(vm.evalStr("arr.(0) = 99\narr.(0)", { arr })).toBe(99);
+            expectEval(vm, "arr.(0) = 99\narr.(0)", 99, [], { arr });
             expect(arr).toEqual([99, 2, 3]);
             const obj: Record<string, any> = { y: 0 };
-            expect(vm.evalStr("obj.y = 3\nobj.y", { obj })).toBe(3);
+            expectEval(vm, "obj.y = 3\nobj.y", 3, [], { obj });
             expect(obj.y).toBe(3);
         },
     );
     testTest(test, "parentheses forward the reference", (vm) => {
-        expect(vm.evalStr("(x) = 5\nx", { x: 1 })).toBe(5);
+        expectEval(vm, "(x) = 5\nx", 5, [], { x: 1 });
     });
     testTest(test, "assign_rev puts the value on the left", (vm) => {
-        expect(vm.evalStr("42 -> x\nx", { x: 0 })).toBe(42);
+        expectEval(vm, "42 -> x\nx", 42, [], { x: 0 });
     });
     testTest(test, "compound assignment on a name", (vm) => {
-        expect(vm.evalStr("x += 5\nx", { x: 10 })).toBe(15);
+        expectEval(vm, "x += 5\nx", 15, [], { x: 10 });
     });
     testTest(test, "logical assignment short-circuits", (vm) => {
         const tick = mockBuiltin();
@@ -1055,18 +959,18 @@ describe("references", () => {
     testTest(test, "can assign through a ref returned by a call", (vm) => {
         const arr = [1, 2, 3];
         const at = indexingBuiltin();
-        expect(vm.evalStr("at(arr, 0) = 99", { arr, at })).toBe(99);
+        expectEval(vm, "at(arr, 0) = 99", 99, [], { arr, at });
         expect(arr[0]).toBe(99);
         // the call's result is the reference itself, a value: reading it
         // takes an explicit deref
-        expect(vm.evalStr("*at(arr, 0)", { arr, at })).toBe(99);
+        expectEval(vm, "*at(arr, 0)", 99, [], { arr, at });
     });
     testTest(test, "can be stored and passed around", (vm) => {
         // (the ; separators matter: a line starting with * would otherwise
         // continue the previous line's expression as a multiplication, as
         // with any binary operator)
-        expect(vm.evalStr("let r = &x; *r = 5; x", { x: 1 })).toBe(5);
-        expect(vm.evalStr("let s = &y; *s", { y: 2 })).toBe(2);
+        expectEval(vm, "let r = &x; *r = 5; x", 5, [], { x: 1 });
+        expectEval(vm, "let s = &y; *s", 2, [], { y: 2 });
         const arr = [1, 2];
         expect(vm.evalStr("let t = &arr.(0); *t = 7; arr.(0)", { arr })).toBe(
             7,
@@ -1081,8 +985,11 @@ describe("references", () => {
         });
         testTest(test, "call returning non-ref is not assignable", (vm) => {
             const plain = new Builtin(() => 42, NO_ARGS_SIG);
-            expect(() => vm.evalStr("plain() = 1", { plain })).toThrow(
+            expectEvalError(
+                vm,
+                "plain() = 1",
                 "backolon.variable.invalid_assignment",
+                { plain },
             );
         });
     });
@@ -1167,14 +1074,14 @@ describe("member access", () => {
     testTest(test, "a module's members are its bindings", (vm) => {
         const mod = new Module([], new URL("test:///mod.bk"), null);
         mod.bindings.set("foo", 42);
-        expect(vm.evalStr("m.foo", { m: mod })).toBe(42);
+        expectEval(vm, "m.foo", 42, [], { m: mod });
         expect(vm.evalStr('m.("foo")', { m: mod })).toBe(42);
-        expect(vm.evalStr("let [foo: v] = m; v", { m: mod })).toBe(42);
+        expectEval(vm, "let [foo: v] = m; v", 42, [], { m: mod });
         vm.evalStr("m.bar = 7", { m: mod });
         expect(mod.bindings.get("bar")).toBe(7);
-        expect(() => vm.evalStr("m.missing", { m: mod })).toThrow(
-            "backolon.eval.no_attribute",
-        );
+        expectEvalError(vm, "m.missing", "backolon.eval.no_attribute", {
+            m: mod,
+        });
     });
 });
 
@@ -1216,9 +1123,9 @@ describe("null chaining", () => {
         expect(vm.evalStr("a.b?.c.d", { a: { b: null } })).toBeNull();
     });
     testTest(test, "acts normally when everything exists", (vm) => {
-        expect(vm.evalStr("a?.b.c", { a: { b: { c: 9 } } })).toBe(9);
+        expectEval(vm, "a?.b.c", 9, [], { a: { b: { c: 9 } } });
         const obj: Record<string, any> = { b: 0 };
-        expect(vm.evalStr("a?.b = 7\na.b", { a: obj })).toBe(7);
+        expectEval(vm, "a?.b = 7\na.b", 7, [], { a: obj });
         expect(obj.b).toBe(7);
     });
     testTest(
@@ -1267,7 +1174,7 @@ describe("compound assignment", () => {
                 __iadd__: new Builtin(() => NotImplemented, ONE_ARG_SIG),
                 __add__: new Builtin(() => "add-result", ONE_ARG_SIG),
             };
-            expect(vm.evalStr("x += 1", { x: obj })).toBe(NotImplemented);
+            expectEval(vm, "x += 1", NotImplemented, [], { x: obj });
         },
     );
     testTest(test, "evaluates an indexing target once", (vm) => {
@@ -1320,7 +1227,7 @@ describe("compound assignment", () => {
             );
         }
         const box: any = new Box(10);
-        expect(vm.evalStr("x += 5; x.v", { x: box })).toBe(15);
+        expectEval(vm, "x += 5; x.v", 15, [], { x: box });
     });
     testTest(test, "can mutate", (vm) => {
         const items = [1, 2];
@@ -1346,7 +1253,7 @@ describe("signature resolution", () => {
                 ),
             };
             const outer: any = { __call__: inner };
-            expect(vm.evalStr("f(41)", { f: outer })).toBe(42);
+            expectEval(vm, "f(41)", 42, [], { f: outer });
         },
     );
     testTest(
@@ -1355,9 +1262,9 @@ describe("signature resolution", () => {
         (vm) => {
             const obj: any = { __call__: null };
             obj.__call__ = obj;
-            expect(() => vm.evalStr("f()", { f: obj })).toThrow(
-                "backolon.call.implemented_by_self",
-            );
+            expectEvalError(vm, "f()", "backolon.call.implemented_by_self", {
+                f: obj,
+            });
         },
     );
 });
@@ -1376,11 +1283,11 @@ describe("destructuring", () => {
         expectEval(vm, "let x\nx", null, []);
     });
     testTest(test, "swap", (vm) => {
-        expect(vm.evalStr("[a, b] = [b, a]\na", { a: 1, b: 2 })).toBe(2);
+        expectEval(vm, "[a, b] = [b, a]\na", 2, [], { a: 1, b: 2 });
     });
     testTest(test, "mixed destructuring and declaration", (vm) => {
         const arr = [0, 0];
-        expect(vm.evalStr("let [arr.(1), y] = [7, 8]\ny", { arr })).toBe(8);
+        expectEval(vm, "let [arr.(1), y] = [7, 8]\ny", 8, [], { arr });
         expect(arr).toEqual([0, 7]);
     });
     describe("errors", () => {
@@ -1408,7 +1315,7 @@ describe("audit events", () => {
         const sets: any[] = [];
         vm.on("object_get_prop", (p) => gets.push(p));
         vm.on("object_set_prop", (p) => sets.push(p));
-        expect(vm.evalStr("o.x", { o: host })).toBe(42);
+        expectEval(vm, "o.x", 42, [], { o: host });
         expect(gets).toEqual([["x", host]]);
         expect(vm.evalStr('o.("x")', { o: host })).toBe(42);
         expect(gets).toEqual([
@@ -1427,7 +1334,7 @@ describe("audit events", () => {
         const f = (a: number, b: number) => a + b;
         const calls: any[] = [];
         vm.on("call_js_function", (p) => calls.push(p));
-        expect(vm.evalStr("f(1, 2)", { f })).toBe(3);
+        expectEval(vm, "f(1, 2)", 3, [], { f });
         expect(calls).toEqual([[f, [1, 2]]]);
     });
     testTest(test, "loops report each iteration", (vm) => {

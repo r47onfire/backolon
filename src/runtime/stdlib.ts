@@ -158,7 +158,8 @@ export const createBuiltinsModule = (vm: BackolonVM) => {
         DivideByZeroError,
     });
     // Builtins is the root of everything
-    (builtins as any).parents = [];
+    (builtins.parents as any) = [];
+    builtins.unshadowables.clear();
     return builtins;
 };
 

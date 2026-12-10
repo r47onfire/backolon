@@ -1,28 +1,23 @@
 import { describe, expect, test } from "bun:test";
 import {
-    BackolonVM,
+    BTypeError,
+    Builtin,
+    compare,
+    ComparisonOp,
     Context,
     Env,
-    Importer,
-    IndexResolver,
+    NotImplemented,
+    ONE_ARG_SIG,
+    runBinaryMethod,
     Task,
+    ValueError,
 } from "../src";
-import { BTypeError, ValueError } from "../src/errors/classes";
-import { Builtin, ONE_ARG_SIG } from "../src/obj/builtin_function";
-import { ComparisonOp, runBinaryMethod, compare } from "../src/obj/protocol";
-import { NotImplemented } from "../src/obj/not_implemented";
-import "../src/obj/monkey";
+import { drive, makeBareVM } from "./utils";
 
-const vm = new BackolonVM(new Importer(new IndexResolver(), []));
+const vm = makeBareVM();
 const task = new Task(vm, "test", 0);
 const env = new Env();
 const ctx = new Context(task, env, null, null);
-
-const drive = (gen: Generator<any, any, any>): any => {
-    let step = gen.next();
-    while (!step.done) step = gen.next(step.value);
-    return step.value;
-};
 
 /** Run a binary operation the way the language does: left <op> right. */
 const v = (op: string, left: any, right: any): any =>

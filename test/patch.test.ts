@@ -2,10 +2,7 @@ import { donate, lookahead, op, parseToCST, rule } from "@r47onfire/nebula";
 import { condenseCST } from "@r47onfire/nebula/compile";
 import { describe, expect, test } from "bun:test";
 import {
-    BackolonVM,
     Context,
-    Importer,
-    IndexResolver,
     Module,
     Task,
     applyGrammarPatches,
@@ -13,24 +10,11 @@ import {
     makeBinaryMethod,
     makeFormFunc,
     type PatchOp,
-    type TaskGen,
 } from "../src";
+import { drive, makeBareVM } from "./utils";
 
 const MAIN = new URL("test:///main.bk");
 let counter = 0;
-
-const makeVM = () => {
-    const vm = new BackolonVM(new Importer(new IndexResolver(), []));
-    vm.builtins = new Module([], new URL("test:///builtins.bk"), null);
-    return vm;
-};
-
-/** Drive a generator that never yields a promise to completion. */
-const drive = (gen: TaskGen<any>): any => {
-    let step = gen.next();
-    while (!step.done) step = gen.next(step.value);
-    return step.value;
-};
 
 const parseWith = (grammar: any, src: string) =>
     condenseCST(parseToCST(src, MAIN, 0, "exprs", grammar, "exprs"));
@@ -47,7 +31,7 @@ const hasError = (node: any): boolean =>
 
 /** Evaluate source under a specific grammar on a fresh task and module. */
 const evalWith = (grammar: any, src: string): any => {
-    const vm = makeVM();
+    const vm = makeBareVM();
     const task = new Task(vm, "test", 0);
     const mod = vm.createAndCacheModule(
         new URL(`test:///m${counter++}.bk`),
@@ -320,7 +304,7 @@ describe("insertAbove", () => {
 
 describe("Module#includeSyntax", () => {
     test("throws out memo", () => {
-        const vm = makeVM();
+        const vm = makeBareVM();
         const patchModule = new Module([], new URL("test:///p.bk"), null);
         patchModule.patches.push({
             op: "removeAlt",
@@ -349,7 +333,7 @@ describe("Module#includeSyntax", () => {
         expect(other.grammar).toBe(backolonGrammar);
     });
     test("no patch is noop", () => {
-        const vm = makeVM();
+        const vm = makeBareVM();
         const mod = vm.createAndCacheModule(new URL("test:///e2.bk"), null);
         const memo = mod.memo;
         mod.includeSyntax(new Module([], new URL("test:///e.bk"), null));

@@ -1,15 +1,7 @@
 import { CSTNode, Span } from "@r47onfire/nebula";
 import { describe, expect, test } from "bun:test";
-import {
-    BackolonVM,
-    Env,
-    Importer,
-    IndexResolver,
-    Task,
-    TaskGen,
-} from "../src";
-
-const makeVM = () => new BackolonVM(new Importer(new IndexResolver(), []));
+import { BackolonVM, Env, Task, TaskGen } from "../src";
+import { makeVMWithBuiltins } from "./utils";
 
 /** A complete span for hand-built forms: frames hash the span's file. */
 const stubSpan = new Span(new URL("test:"), 0, 0, 0, 0, 0, 0);
@@ -33,7 +25,7 @@ const addGenTask = (
 
 describe("the task driver", () => {
     test("a yielded promise's resolution is fed into the next next() call", async () => {
-        const vm = makeVM();
+        const vm = makeVMWithBuiltins();
         const task = addGenTask(
             vm,
             "t",
@@ -61,14 +53,14 @@ describe("the task driver", () => {
         function* outer(): TaskGen<any> {
             return yield* inner();
         }
-        const vm = makeVM();
+        const vm = makeVMWithBuiltins();
         const task = addGenTask(vm, "t", 0, outer());
         await vm.waitForAll();
         expect(task.result).toBe("took the sword");
     });
 
     test("a rejection is thrown in at the yield point, where it can be caught", async () => {
-        const vm = makeVM();
+        const vm = makeVMWithBuiltins();
         const task = addGenTask(
             vm,
             "t",
@@ -90,7 +82,7 @@ describe("the task driver", () => {
     });
 
     test("an uncaught error emits `error` and does not stop the other tasks", async () => {
-        const vm = makeVM();
+        const vm = makeVMWithBuiltins();
         const boom = new Error("boom");
         const bad = addGenTask(
             vm,
@@ -118,7 +110,7 @@ describe("the task driver", () => {
     });
 
     test("a task parked on a slow promise does not block lower-priority tasks", async () => {
-        const vm = makeVM();
+        const vm = makeVMWithBuiltins();
         const slow = Promise.withResolvers<string>();
         const fast = Promise.withResolvers<string>();
         const high = addGenTask(
@@ -154,7 +146,7 @@ describe("the task driver", () => {
     });
 
     test("waitForAll with no tasks resolves, and is a no-op once all are done", async () => {
-        const vm = makeVM();
+        const vm = makeVMWithBuiltins();
         await vm.waitForAll();
         const task = addGenTask(
             vm,
@@ -176,14 +168,14 @@ describe("call/callAsync", () => {
     const unknownForm = new CSTNode<any>(stubSpan, "nope");
 
     test("call() propagates an evaluation error synchronously", () => {
-        const vm = makeVM();
+        const vm = makeVMWithBuiltins();
         expect(() => vm.eval(unknownForm, new Env())).toThrow(
             "backolon.eval.unknown_cst_type",
         );
     });
 
     test("callAsync() rejects with an evaluation error", async () => {
-        const vm = makeVM();
+        const vm = makeVMWithBuiltins();
         expect(vm.evalAsync(unknownForm, new Env())).rejects.toThrow(
             "backolon.eval.unknown_cst_type",
         );

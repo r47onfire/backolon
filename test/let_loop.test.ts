@@ -1,23 +1,5 @@
-import { parseToCST } from "@r47onfire/nebula";
-import { condenseCST } from "@r47onfire/nebula/compile";
 import { expect, test } from "bun:test";
-import { BackolonVM, Context, Importer, IndexResolver, Task } from "../src";
-
-const makeVM = () => new BackolonVM(new Importer(new IndexResolver(), []));
-
-let n = 0;
-const evalIn = (vm: BackolonVM, src: string) => {
-    const url = new URL(`test:///mod${n++}.bk`);
-    const mod = vm.createAndCacheModule(url, null);
-    const task = new Task(vm, "test", 0);
-    const form = condenseCST(
-        parseToCST(src, url, 0, "exprs", mod.grammar, "exprs", "BAD", mod.memo),
-    );
-    const gen = task.eval(form, new Context(task, mod, null, null), []);
-    let step = gen.next();
-    while (!step.done) step = gen.next(step.value);
-    return step.value;
-};
+import { evalIn, makeVMWithBuiltins as makeVM } from "./utils";
 
 test("works as a recursive function", () => {
     const vm = makeVM();

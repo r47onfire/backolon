@@ -3,21 +3,18 @@ import { condenseCST } from "@r47onfire/nebula/compile";
 import { describe, expect, test } from "bun:test";
 import {
     backolonGrammar,
-    BackolonVM,
     Block,
     BTypeError,
     Builtin,
     Context,
-    Env,
-    Importer,
-    IndexResolver,
     Signature,
     SignatureParam,
     StackEntryKind,
     Task,
     TaskGen,
+    callValue,
 } from "../src";
-import { callValue } from "../src/runtime/call";
+import { makeBareVM } from "./utils";
 
 /** Drive a generator that never yields a promise to completion. */
 const drive = (gen: TaskGen<any>): any => {
@@ -145,7 +142,7 @@ const probe = (s: Signature) => {
 };
 
 const makeTask = (order: string[]) => {
-    const vm = new BackolonVM(new Importer(new IndexResolver(), []));
+    const vm = makeBareVM();
     const mod = vm.createAndCacheModule(new URL("test:///doargs.bk"), null);
     mod.grammar = makeGrammar(order);
     const task = new Task(vm, "test", 0);
