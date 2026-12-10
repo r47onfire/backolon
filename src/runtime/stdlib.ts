@@ -31,7 +31,7 @@ export const moduleHelper = <T extends Identifier>(
     docs: Partial<Record<T, string>> = {},
 ) => {
     const mod = vm.createAndCacheModule(new URL(modName), null);
-    for (const [key, value] of objectEntries(bindings)) mod.reserve(key, value);
+    for (const [key, value] of objectEntries(bindings)) mod.const(key, value);
     for (const [key, doc] of objectEntries(docs as Record<T, string>)) {
         if (doc === undefined) continue;
         mod.docs.set(key, doc);
@@ -265,7 +265,6 @@ Not to be confused with the [[NotImplemented]] singleton, which protocol methods
     );
     // Builtins is the root of everything
     (builtins.parents as any) = [];
-    builtins.unshadowables.clear();
     return builtins;
 };
 
