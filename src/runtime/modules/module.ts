@@ -18,7 +18,7 @@ export class Module extends Env {
     /**
      * The grammar patches this module declares, in declaration order. Importing
      * a module only records them; a task applies them explicitly (see
-     * {@link Task.useModule}), which actually changes the grammar for that task.
+     * {@link includeSyntax}), which actually changes the grammar for that task.
      */
     patches: PatchOp[] = [];
     /**

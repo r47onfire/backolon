@@ -1,16 +1,19 @@
 # Backolon
 
-Backolon is a tiny, homoiconic programming language built around pattern-driven
-syntax and first-class continuations.
+Backolon is a tiny, homoiconic scripting language designed to be embedded in
+JavaScript/TypeScript applications. <!-- It is the scripting language of
+[Aelith](https://github.com/r47onfire/aelith), a game built on a custom engine,
+but it works anywhere you need user scripts with syntax you can grow. -->
 
 It is designed to be:
 
-- **Homoiconic:** code and data share the same representation, so macros and
-  syntax extensions are easy.
-- **Keywordless:** operators and control flow are ordinary functions and
-  syntactic macros, not reserved words.
-- **Embeddable:** designed to be embedded relatively painlessly in a larger
-  Javascript/Typescript app.
+- **Extensible:** the grammar is a table of PEG-style combinator data, and
+  modules can record grammar patches that other modules apply at runtime -- new
+  syntax can take effect in the middle of the file that imports it.
+- **Homoiconic:** quote and quasiquote hand you the AST itself as data, so
+  macros and code generation need no separate template language.
+- **Embeddable:** the interpreter provides hooks and events to monitor what it's
+  doing and specialize common surfaces to the environment it's in.
 
 ## Quick example
 
@@ -19,41 +22,64 @@ It is designed to be:
 print "Hello, World!"
 
 ## List filtering, mapping, reducing
-["hello", "world", "!"] |?> it != "!" |*> upper it |+>[""] _ + it ## -> "helloworld"
+[1, 2, 3, 4, 5] |?> it % 2 == 1 |*> it * it |+>[0] _ + it ## -> 35
 
 ## Fizzbuzz
 let fizzbuzz = fn(n) n % 15 == 0 ? "fizzbuzz" : n % 5 == 0 ? "buzz" : n % 3 == 0 ? "fizz" : "\(n)"
-foreach i in range(1, 100) do
-    print fizzbuzz i
+let i = 1
+while i <= 15 do
+    print fizzbuzz(i)
+    i += 1
 end
 
-## yin yang puzzle
-let yinHelper = fn(char) fn(c) ((fn(cc) (print char; cc)) (callcc fn(c) c))
-let yin = (yinHelper "*"), yang = (yinHelper "@") in yin yang end
+## Code as data: quasiquote builds a form with values spliced in
+let x = 2
+let form = { 1 + $x }
+print form ## -> (1 + 2)
+## quasiquote returns a block, which can be called like a function to evaluate it
+form() ## -> 3
 ```
 
 ## Why Backolon?
 
-Backolon is meant for people who want a tiny language where syntax is data,
-macros are first-class, and control flow is expressed through continuations
-rather than special keywords.
+Most embeddable languages give you a fixed syntax and a foreign-function
+interface. Backolon additionally gives you the grammar: because the syntax is
+manipulateable at runtime, a library can ship new syntax alongside its functions
+that make it more ergonomic or intuitive to use, instead of kludging their way
+through the stock grammar. It is a good fit for game scripting, configuration
+with a little logic in it, and DSLs that need to stay readable.
 
 ## Embedding in JavaScript
 
-Backolon exposes parsing, evaluation, and runtime APIs so you can embed it
-directly in JS applications.
+Subclass `BackolonVM`, implement the two I/O hooks, and start a thread:
 
-<!-- ```js
-import * as Backolon from "@r47onfire/backolon";
+```ts
+import {
+    BackolonVM,
+    Context,
+    Importer,
+    IndexResolver,
+    type TaskGen,
+} from "@r47onfire/backolon";
 
-const scheduler = new Backolon.Scheduler([
-    Backolon.BUILTINS_MODULE,
-    Backolon.FFI_MODULE
-], console.log);
-const task = scheduler.startTask(0, "x := 1", null, Backolon.UNKNOWN_LOCATION.file);
-scheduler.stepUntilSuspended();
-console.log(task.result);
-``` -->
+class ConsoleVM extends BackolonVM {
+    *printhook(ctx: Context, items: unknown[]): TaskGen<void> {
+        console.log(...items);
+    }
+    *inputhook(ctx: Context, prompt?: unknown): TaskGen<string> {
+        // you could also put readline in here
+        return "";
+    }
+}
+
+const vm = new ConsoleVM(new Importer(new IndexResolver(), []));
+const task = vm.startThread(new URL("main.bk"), 'print "Hello, World!"');
+await vm.waitForAll();
+```
+
+There is also a Bun/esbuild plugin (`@r47onfire/backolon/plugin`) that loads
+`.bk` files as precompiled, frozen AST modules, so shipped scripts don't pay the
+parse cost at load time.
 
 ## Learn more
 
@@ -74,56 +100,64 @@ combined with the syntax for maps, `[:]` for an empty one.
 
 ### Parsing
 
-There is no tokenizer. Backolon parsing is done via a modified Pratt parsing
-algorithm that utilizes "parselets", which are each given a precedence and a
-prefix regular expression (matching one token) and when a match is found, the
-parselet is called to finish parsing the expression.
+There is no tokenizer. Backolon's grammar is written with [Nebula][nebula], a
+left-recursive Packrat parser combinator library. Every rule is a chunk of
+grammar plus an optional handler that evaluates nodes of that rule. Parsing
+produces a concrete syntax tree, which is then condensed into the form the
+evaluator walks.
 
-The parselet then implements the expression by compiling the parsed syntax into
-a piece of [JEB][jeb] code, which is just JSON but looks a lot like Lisp or
-Scheme.
-
-For example, `a + b` gets rewritten into `["+", a, b]`. `a = 1` gets rewritten
-into `["let", [["a", 1]], ...]`. `[a b] => {body}` gets rewritten into
-`["lambda", ["a", "b"], body]`.
+Because the grammar is data, it can be patched. A module records patch
+operations -- add a rule, add or replace an alternative, insert a rule above
+another -- and `use()` applies another module's patches to the current module's
+grammar. Modules are loaded one statement at a time, re-reading the grammar for
+each statement, so a `use()` on line 3 changes how line 4 parses. Each module
+carries its own grammar, so extensions stay scoped to the modules that asked for
+them.
 
 ### Lambdas
 
-These are kind of a hybrid between a macro and a function. The parameters can be
-marked as lazy, in which case when it's called, the chunk of code that would
-normally be evaluated to produce the argument is instead left unevaluated and
-passed in as a one-argument lambda that when called with a mapping, evaluates
-the body in its original scope + that mapping. The mapping is mutated.
+`fn` creates a lambda: `fn(name, punct = "!") "hello, \(name)\(punct)"`.
+Parameters can be ordinary (evaluated eagerly), macro parameters (`` ` ``; the
+variable is given the AST node directly without evaluating it), block parameters
+(`^`; the argument gets an object that when called, evaluates the expression
+passed to the argument in the environment it was written in), or reference
+parameters (`&`; the parameter gets a pointer to the assignable location
+described by the argument expression). Rest and keyword-rest splats,
+per-parameter option lists, and defaults are also supported.
 
-If the whole lambda is marked as a macro, the result is evaluated again in the
-caller's scope and the result of _that_ is used as the return value. Combined
-with the template block (which acts like Scheme quasiquote), this can be used to
-create constructs that lazy parameters themselves cannot, or even self-modifying
-code.
-
-<!-- Lambdas can also be marked as splice functions, which means that the result will be spliced into the caller's argument list expression, instead of just being passed as a single list value. -->
+Outside of a paremeter list, quote (`` ` ``) turns a form into data: a name
+quotes to its text, a literal to its value, and anything compound to a block. A
+`{...}` template is a quasiquote: `$name` splices a value in, so code can be
+assembled from pieces and handed to anything that evaluates forms.
 
 ### Runtime
 
-Backolon's control flow model leans on first-class functions and continuations
-very heavily. Every lambda that gets created (except for auto-wrapped syntax
-blocks passed to macros) has a variable named `return` automatically injected
-into its scope, which is initialized with a continuation jumping back to its
-invocation. Because of this property, the definition of a Scheme-like call/cc is
-trivial:
+The evaluator is a tree-walking interpreter. Every thread of execution is a
+`Task` driven by the host, so a host can run many scripts cooperatively and
+decide exactly when each one gets stepped. Objects are duck-typed -- behavior
+comes from Python-style dunder methods (`__call__`, `__new__`,
+`__getattribute__`, `__add__`, and friends), which JavaScript values also
+implement through prototype monkeypatching, so host values and script values
+interoperate through the same operators.
 
-```backolon
-callcc = [f] => f return
-```
+Inside a function body, a special `return` function is injected into its
+scope -- `break`, `continue`, and a try-handler's `resume` work the same way --
+they are ordinary values, passed around and called like anything else. (They are
+not full first-class continuations; storing a function call's `return` somewhere
+and then calling it after the function has already returned will not magically
+jump back into that invocation as a continuation would; it simply causes the
+Backolon interpreter to die a very horrible death.)
 
-Because `return` is just another variable, and not a keyword, it can be assigned
-to and passed around. For example, have a look at the control flow structures in
-[the core file](./src/stdlib/core.bk) - they use call/cc extensively.
+The VM emits audit events (property reads and writes, JavaScript calls, loop
+iterations), and scripts or hosts can register hooks with `sys.add_audit_hook`
+to observe -- or police -- what a script does, such as stopping an infinite
+loop. The `core:sys` module also exposes the module registry (`sys.modules`) and
+host information (`sys.platform`, `sys.implementation`, `sys.features`).
 
-[jeb]: https://github.com/r47onfire/jeb
 [repl]: https://backolon.js.org/repl/
 [langdocs]: https://backolon.js.org/docs/
 [jsdoc]: https://backolon.js.org/api/backolon/
+[nebula]: https://r47onfire.github.io/nebula
 
 [^1]:
     [@imaginarny](https://github.com/imaginarny) also created the logo, thanks!

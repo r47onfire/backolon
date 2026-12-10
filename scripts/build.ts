@@ -12,5 +12,6 @@ await build({
     minify: process.argv.includes("--minify"),
     external: ["node:fs", "node:path"],
     plugins: [plugin],
+    target: "node",
 });
 console.log("Build OK");

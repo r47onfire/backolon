@@ -1,5 +1,5 @@
 import Prism from "prismjs";
-import {parse} from "node-html-parser";
+import { parse } from "node-html-parser";
 import plugin from "../src/plugin";
 import { build } from "./build-common.js";
 import { docsToHTML } from "./build-docs";
@@ -29,6 +29,7 @@ await build({
                     const dom = parse(html);
                     // 1. syntax highlighting
                     Prism.highlightAllUnder(dom as any);
+                    backolonHighlighting(dom as any);
 
                     // 2. If we're on the docs page, insert the documentation stuffs
                     const docEl = dom.querySelector("#__DOCS_CONTENT__");
@@ -55,3 +56,8 @@ await build({
 });
 
 console.log("Web Build OK");
+
+function backolonHighlighting(el: HTMLElement) {
+    const backolonElements = el.querySelectorAll(".language-backolon");
+    console.log([...backolonElements].map((e) => e.innerHTML));
+}

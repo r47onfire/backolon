@@ -109,7 +109,7 @@ constructor(builtins: Env[], id: URL, parent: Module | null): Module
 **Properties:**
 - `patches: PatchOp[]` — The grammar patches this module declares, in declaration order. Importing
 a module only records them; a task applies them explicitly (see
-Task.useModule), which actually changes the grammar for that task.
+includeSyntax), which actually changes the grammar for that task.
 - `parent: Module | null` — This is used to detect and throw a "circular import!" error when
 attempting to do something (access properties, etc) of a module when it's
 not finished loading.

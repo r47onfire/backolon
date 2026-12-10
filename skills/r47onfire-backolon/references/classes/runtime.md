@@ -175,13 +175,19 @@ suspended task.
 - `inputhook(ctx: Context, prompt?: unknown, stream?: unknown): TaskGen<string>` — Called whenever the builtin function "input" is called.
 - `hostInfo(): { runtime: string; platform: string; arch: string }` — What the VM can say about the host it is running on: the Javascript
 runtime, the operating system, and the CPU architecture, each a short
-lowercase name in the manner of Python's `sys.platform`, or "unknown"
-when the host does not say. The `sys` module's platform information is
-taken from here, so a script never has to know which host it is on. The
+lowercase name in the manner of Python's `sys.platform`, or "unknown".
+The `core:sys` module's platform information is taken from here. The
 default derives what it can from the Javascript environment (a `process`
 global, as under Bun or Node); an embedder on a host with no such global
-(a browser, a game engine's Javascript) overrides this to describe its
-host.
+(e.g. a browser) overrides this to describe its host.
+- `on<N>(name: N, action: (arg: BackolonAuditEvents[N]) => void): EventSubscriptionController<void>`
+- `onF<N>(name: N, filter: BackolonAuditEvents[N] extends [X, any] ? X | X[] : never, action: BackolonAuditEvents[N] extends [any, Y] ? EventCallback<Y> : never): EventSubscriptionController<void>`
+- `onP<N>(name: N, predicate: BackolonAuditEvents[N] extends [X, any] ? (x: X) => boolean : never, action: BackolonAuditEvents[N] extends [any, Y] ? EventCallback<Y> : never): EventSubscriptionController<void>`
+- `once<N>(name: N, action: (arg: BackolonAuditEvents[N]) => void): EventSubscriptionController<void>`
+- `next<N>(name: N): Promise<BackolonAuditEvents[N]>`
+- `off(name: keyof BackolonAuditEvents): void` — Removes all the handlers for a given event name
+- `clear(): void` — Removes the handlers for every event
+- `numListeners(name: keyof BackolonAuditEvents): number`
 
 ### `Task`
 *extends `EventDispatcher<TaskEvents>`*
@@ -220,3 +226,12 @@ form). The tail call is handled inline here -- evaluation restarts on the
 wrapped form, with this call's whitelist unchanged -- so a wrapper the
 inner form produces reaches the original caller instead of being
 unexpectedly unwrapped on the way through.
+- `on<N>(name: N, action: (arg: TaskEvents[N]) => void): EventSubscriptionController<unknown>`
+- `onF<N>(name: N, filter: TaskEvents[N] extends [X, any] ? X | X[] : never, action: TaskEvents[N] extends [any, Y] ? EventCallback<Y> : never): EventSubscriptionController<unknown>`
+- `onP<N>(name: N, predicate: TaskEvents[N] extends [X, any] ? (x: X) => boolean : never, action: TaskEvents[N] extends [any, Y] ? EventCallback<Y> : never): EventSubscriptionController<unknown>`
+- `once<N>(name: N, action: (arg: TaskEvents[N]) => void): EventSubscriptionController<unknown>`
+- `next<N>(name: N): Promise<TaskEvents[N]>`
+- `emit<N>(name: N & (TaskEvents[N] extends void ? N : never)): void`
+- `off(name: keyof TaskEvents): void` — Removes all the handlers for a given event name
+- `clear(): void` — Removes the handlers for every event
+- `numListeners(name: keyof TaskEvents): number`
