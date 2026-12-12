@@ -27,13 +27,15 @@ class RefIndex {
                     `#${memberId(mod.name, member.name)}`,
                 );
     }
-    resolve(display: string, group: string | undefined, path: string) {
-        if (/^https?:/.test(path)) return path;
-        if (group === undefined && path === display)
-            return this.#byName.get(path);
-        if (group === "grammar") return `#${ruleId(path)}`;
-        if (group) return `#${memberId(group, path)}`;
-        return this.#byName.get(path);
+    resolve(
+        group: string | undefined,
+        path: string,
+    ): [href: string, target?: string | undefined] {
+        if (/^https?:/.test(path)) return [path, "_blank"];
+        if (group === "grammar") return [`#${ruleId(path)}`];
+        if (group) return [`#${memberId(group, path)}`];
+        if (!this.#byName.has(path)) throw new Error("Unknown name " + path);
+        return [this.#byName.get(path)!];
     }
 }
 
@@ -66,10 +68,10 @@ function renderNode(node: DocNode, refs: RefIndex): string {
                 string | undefined,
                 string | undefined,
             ];
-            const href = refs.resolve(display, group, path ?? display);
-            if (!href) return `<code>${e(display)}</code>`;
-            return `<a href="${e(href)}"${/^https?:/.test(href) ? ' target="_blank"' : ""
-                }><code>${e(display)}</code></a>`;
+            const [href, target] = refs.resolve(group, path ?? display);
+            if (!href)
+                return `<a class="redlink"><code>${e(display)}</code></a>`;
+            return `<a href="${e(href)}"${target ? ` target="${e(target)}"` : ""}><code>${e(display)}</code></a>`;
         }
     }
 }
@@ -86,10 +88,10 @@ function renderSingleMeta(meta: DocMetadata, refs: RefIndex): string {
         // a func/macro signature: a paragraph of code nodes, one per overload
         head.push(
             " " +
-            (meta.name as DocNode[])
-                .slice(1)
-                .map((sig) => renderNode(sig as DocNode, refs))
-                .join(" | "),
+                (meta.name as DocNode[])
+                    .slice(1)
+                    .map((sig) => renderNode(sig as DocNode, refs))
+                    .join(" | "),
         );
     for (const flag of meta.flags ?? [])
         head[0] += `<span class="doc-chip">${e(flag)}</span>`;
@@ -145,8 +147,8 @@ function renderRule(rule: RuleDocs, refs: RefIndex): string {
     // text, read off its definition
     const terminal = rule.terminal
         ? `<div class="api-info">Matches ${rule.terminal
-            .map((t) => `<code>${e(JSON.stringify(t).slice(1, -1))}</code>`)
-            .join(" | ")}</div>`
+              .map((t) => `<code>${e(JSON.stringify(t).slice(1, -1))}</code>`)
+              .join(" | ")}</div>`
         : "";
     return [
         `<div class="api-item syntax" id="${ruleId(rule.name)}">`,

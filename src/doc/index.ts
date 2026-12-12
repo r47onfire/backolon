@@ -72,9 +72,10 @@ export const emptyTag: DocMetadataParser = (lines, tag) => {
  */
 export const firstLineRegex = (
     regex: RegExp,
-    process: (
-        match: RegExpExecArray,
-    ) => Omit<DocMetadata, "tag" | "groups" | "description" | "type" | "default"> & {
+    process: (match: RegExpExecArray) => Omit<
+        DocMetadata,
+        "tag" | "groups" | "description" | "type" | "default"
+    > & {
         type?: string;
         default?: string;
     },
