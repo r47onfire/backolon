@@ -32,10 +32,19 @@ class ReplVM extends BackolonVM {
         super(new Importer(new IndexResolver(), []));
     }
     *printhook(_ctx: Context, items: unknown[]): TaskGen<void> {
-        appendOutput(items.map(showValue).join(" ") + "\n", "stdout");
+        appendOutput(
+            items
+                .map((x) => (typeof x === "string" ? x : showValue(x)))
+                .join(" ") + "\n",
+            "stdout",
+        );
     }
     *inputhook(_ctx: Context, prompt?: unknown): TaskGen<string> {
-        return window.prompt(showValue(prompt ?? "")) ?? "";
+        // inline input box in the cell's output, frozen on submit like
+        // everything else; the task parks on the promise until then
+        const label =
+            typeof prompt === "string" ? prompt : showValue(prompt ?? "");
+        return yield inlineInput(label);
     }
 }
 
@@ -229,6 +238,49 @@ function appendOutput(text: string, className: string) {
     currentOutput.append(<pre class={className}>{text}</pre>);
 }
 
+/** Ask for a line of input inline in the current cell's output. */
+function inlineInput(label: string): Promise<string> {
+    return new Promise((resolve) => {
+        const field = <input class="inline-input-field" type="text" />;
+        const submit = (
+            <button class="inline-input-submit" title="Submit input (Enter)">
+                &#9166;
+            </button>
+        );
+        const row = (
+            <div class="inline-input">
+                <span class="inline-input-label">{label}</span>
+                {field}
+                {submit}
+            </div>
+        );
+        currentOutput?.append(row);
+        (field as HTMLInputElement).focus();
+        let done = false;
+        const finish = () => {
+            if (done) return;
+            done = true;
+            const answer = (field as HTMLInputElement).value;
+            // freeze it: prompt and answer as plain output text
+            row.replaceWith(
+                <pre class="stdin">
+                    {label}
+                    {answer}
+                    {"\n"}
+                </pre>,
+            );
+            resolve(answer);
+        };
+        submit.addEventListener("click", finish);
+        field.addEventListener("keydown", (event) => {
+            if ((event as KeyboardEvent).key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                finish();
+            }
+        });
+    });
+}
+
 function addActiveCell(source = "") {
     cellCount++;
     const number = cellCount;
@@ -318,6 +370,6 @@ addActiveCell(
         `## Welcome to the Backolon REPL!`,
         `## Enter runs a cell; Shift+Enter adds a line.`,
         `let greet = fn(name) "Hello, \\(name)!"`,
-        `print greet("World")`,
+        `print greet input "Your name: "`,
     ].join("\n"),
 );

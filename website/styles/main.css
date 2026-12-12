@@ -676,6 +676,29 @@ footer {
     white-space: pre-wrap;
 }
 
+.inline-input {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-family: monospace;
+    margin: 0.2rem 0;
+}
+
+.inline-input-field {
+    flex: 1;
+    font: inherit;
+    color: inherit;
+    background: var(--bg1);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.25rem 0.5rem;
+}
+
+.inline-input-field:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
 .cell-output .result {
     color: var(--accent);
 }
