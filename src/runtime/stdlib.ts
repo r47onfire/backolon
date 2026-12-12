@@ -251,47 +251,47 @@ Construct one with \`URL::("...")\`, or \`URL::("relative", base)\`.
             BackolonError: `The base class for ordinary errors.
 Catching this catches every normal Backolon error, but not [[RuntimeError]] or [[KeyboardInterrupt]], which derive directly from [[BaseBackolonError]].
 .class
-..extends [[BaseBackolonError]]`,
+..extends BaseBackolonError`,
             RuntimeError: `Something very unexpected went wrong.
 Usually a bug in the implementation, or a foreign JavaScript error that escaped into Backolon code.
 .class
-..extends [[BaseBackolonError]]`,
+..extends BaseBackolonError`,
             KeyboardInterrupt: `The user pressed the stop button.
 Raised by the host to interrupt a running task. It is not a subclass of [[BackolonError]], so ordinary error handling can safely use [[BackolonError]] as a catch-all without catching this.
 .class
-..extends [[BaseBackolonError]]`,
+..extends BaseBackolonError`,
             TypeError: `A value of the wrong type for the operation, such as calling a number or passing a non-string import specifier.
 .class
-..extends [[BackolonError]]`,
+..extends BackolonError`,
             ValueError: `A value of the right type, but invalid in some other way, such as repeating a sequence a non-integer number of times.
 .class
-..extends [[BackolonError]]`,
+..extends BackolonError`,
             NameError: `A name that is not bound in any enclosing scope, or an attribute that does not exist.
 .class
-..extends [[BackolonError]]`,
+..extends BackolonError`,
             SyntaxError: `Syntax that could not be parsed, or a form used where the grammar does not allow it.
 Raised when execution reaches the offending form, not when the file is loaded, so a syntax error in dead code won't fire.
 .class
-..extends [[BackolonError]]`,
+..extends BackolonError`,
             NotImplementedError: `A function or method that is not implemented, and there is no fallback. Typically used for "todo" stubs and abstract methods.
 Not to be confused with the [[NotImplemented]] singleton, which protocol methods return to decline an operation.
 .class
-..extends [[BackolonError]]`,
+..extends BackolonError`,
             ImportError: `The base class for errors that occur while importing a module.
 .class
-..extends [[BackolonError]]`,
+..extends BackolonError`,
             ModuleNotFoundError: `No module exists at the URL [[import]] resolved.
 .class
-..extends [[ImportError]]`,
+..extends ImportError`,
             CircularImportError: `A module tried to import itself, directly or through a chain of imports, before it finished loading.
 .class
-..extends [[ImportError]]`,
+..extends ImportError`,
             MathError: `An error in a mathematical operation.
 .class
-..extends [[ValueError]]`,
+..extends ValueError`,
             DivideByZeroError: `An operation that would produce an indeterminate form, such as division by zero, or inverting a singular matrix.
 .class
-..extends [[MathError]]`,
+..extends MathError`,
         },
     );
     // Builtins is the root of everything

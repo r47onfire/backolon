@@ -1,5 +1,6 @@
 import {
     ALL_TAGS,
+    metaNameText,
     parseDoc,
     type Doc,
     backolonGrammar,
@@ -152,8 +153,8 @@ function extractGrammar(): RuleDocs[] {
         if (!entry.doc)
             throw new Error(`grammar rule ${name} has no docstring`);
         const doc = parseDoc(entry.doc, ALL_TAGS)!;
-        const parent = doc.meta.find((m) => m.tag === "parent")?.name as
-            string | undefined;
+        const parentMeta = doc.meta.find((m) => m.tag === "parent");
+        const parent = parentMeta && metaNameText(parentMeta);
         return {
             name,
             doc,

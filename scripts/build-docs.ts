@@ -89,6 +89,9 @@ function renderSingleMeta(meta: DocMetadata, refs: RefIndex): string {
     let head = [`<strong class="tag-name">${e(meta.tag)}</strong>`];
     if (typeof meta.name === "string" && meta.name)
         head[0] += " " + renderNode(meta.name, refs);
+    else if (isArray(meta.name) && meta.name[0] === "r")
+        // a reference-valued name (parent, renamedto, extends)
+        head[0] += " " + renderNode(meta.name as DocNode, refs);
     else if (isArray(meta.name))
         // a func/macro signature: a paragraph of code nodes, one per overload
         head.push(

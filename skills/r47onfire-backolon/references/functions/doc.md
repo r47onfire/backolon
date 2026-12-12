@@ -30,6 +30,16 @@ oneWordTag(wordRegex: RegExp): DocMetadataParser
 - `wordRegex: RegExp` — default: `...`
 **Returns:** `DocMetadataParser`
 
+### `metaNameText`
+The plain-text name of a tag, whether it was stored as a string or as a
+reference node. Undefined for tags with no name (or a signature name).
+```ts
+metaNameText(meta: DocMetadata): string | undefined
+```
+**Parameters:**
+- `meta: DocMetadata`
+**Returns:** `string | undefined`
+
 ### `parseDoc`
 Parse the documentation string into Doc data
 ```ts

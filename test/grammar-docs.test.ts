@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { ALL_TAGS, backolonGrammar, parseDoc, type Doc } from "../src";
+import {
+    ALL_TAGS,
+    backolonGrammar,
+    metaNameText,
+    parseDoc,
+    type Doc,
+} from "../src";
 
 describe("doc exists", () => {
     test.each(Object.entries(backolonGrammar))("%s", (name, entry) => {
@@ -19,8 +25,8 @@ describe("parents are well-formed", () => {
                     backolonGrammar[x]!.doc!,
                     (str) => parseDoc(str, ALL_TAGS)!,
                 );
-                return parsed.meta.find((m) => m.tag === "parent")
-                    ?.name as string;
+                const parentMeta = parsed.meta.find((m) => m.tag === "parent");
+                return parentMeta && metaNameText(parentMeta);
             });
             if (!parent) break;
             expect(path).not.toContain(parent);

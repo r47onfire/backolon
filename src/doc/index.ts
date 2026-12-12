@@ -193,6 +193,33 @@ export const oneWordTag = (wordRegex = /()/): DocMetadataParser =>
     });
 
 /**
+ * Parser for a tag whose one word is a reference to another documented thing (a
+ * parent rule, a base class): the author writes the plain name -- no [[...]]
+ * needed, and scripts can still read it back with {@link metaNameText} -- and
+ * the name is stored as a reference node, so renderers link it like any other
+ * reference.
+ */
+export const refNameTag: DocMetadataParser = firstLineRegex(
+    /^\s*(\S+)/,
+    (match) => {
+        return {
+            name: ["r", match[1]!] as DocNode,
+        };
+    },
+);
+
+/**
+ * The plain-text name of a tag, whether it was stored as a string or as a
+ * reference node. Undefined for tags with no name (or a signature name).
+ */
+export const metaNameText = (meta: DocMetadata): string | undefined => {
+    if (typeof meta.name === "string") return meta.name;
+    if (isArray(meta.name) && meta.name[0] === "r")
+        return meta.name[1] as string;
+    return undefined;
+};
+
+/**
  * Metadata parsers for docstrings. A docstring is summary paragraphs, then a
  * tag tree: one top-level tag for the thing itself (func/macro per overload,
  * class, value), with everything about it -- parameters, returns, errors, base
@@ -204,7 +231,7 @@ export const ALL_TAGS: Record<string, DocMetadataParser> = {
     // this rule is just a trampoline to rename other rules into it
     renamingtrampoline: emptyTag,
     // the rule this rule nests under in the docs tree, open or closed
-    parent: oneWordTag(),
+    parent: refNameTag,
     // this rule is an operator; associativity and precedence parent nest
     operator: oneWordTag(/^(un|bin)ary$/),
     // how a run of an operator groups
@@ -212,7 +239,7 @@ export const ALL_TAGS: Record<string, DocMetadataParser> = {
     // the __dunder__ this thing relates to
     protocol: oneWordTag(),
     // the rule that this gets redirected to
-    renamedto: oneWordTag(),
+    renamedto: refNameTag,
     // one overload of a function or macro; its params/returns/throws nest
     func: entireFirstLineTag,
     macro: entireFirstLineTag,
@@ -221,7 +248,7 @@ export const ALL_TAGS: Record<string, DocMetadataParser> = {
     // a plain value; its props nest
     value: valueWithTypeTag,
     // the base class of a class
-    extends: oneWordTag(),
+    extends: refNameTag,
     // code block gets a special var injected
     injected: paramTag,
     // Param of function or macro

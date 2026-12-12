@@ -34,6 +34,16 @@ Metadata parser for the func or macro tags
 const entireFirstLineTag: DocMetadataParser
 ```
 
+### `refNameTag`
+Parser for a tag whose one word is a reference to another documented thing (a
+parent rule, a base class): the author writes the plain name -- no [[...]]
+needed, and scripts can still read it back with metaNameText -- and
+the name is stored as a reference node, so renderers link it like any other
+reference.
+```ts
+const refNameTag: DocMetadataParser
+```
+
 ### `ALL_TAGS`
 Metadata parsers for docstrings. A docstring is summary paragraphs, then a
 tag tree: one top-level tag for the thing itself (func/macro per overload,
@@ -531,14 +541,5 @@ routed to it, `__exit__` is called with the error. A truthy verdict
 suppresses the error and ends the `with` early with the verdict as its value;
 a falsy one declines, leaving the error to propagate -- possibly to be
 resumed by an outer handler, which lands execution back inside the body with
-the `with` still in effect. An error that unwinds as a throw is offered to
-`__exit__` the same way, unless the handler already presented it. On every
-other exit -- normal completion, `break`/`continue`, an unsuppressed throw --
-`__exit__` runs with `null`; non-error exits cannot be suppressed.
-```ts
-const withImpl: FormImpl
-```
-
-### `alwaysImpl`
 
 <!-- truncated -->
