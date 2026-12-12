@@ -157,18 +157,14 @@ export const throwsTag: DocMetadataParser = firstLineRegex(
 );
 
 /** Metadata parser for the func or macro tags */
-export const funcHeaderTag: DocMetadataParser = (lines, tag) => {
-    return {
-        tag,
-        name: [
-            "p",
-            ...lines[0]!
-                .split(/\s+\|\s+/)
-                .map((part) => ["c", part] as DocNode),
-        ],
-        description: parseParagraphs(lines.slice(1)),
-    };
-};
+export const entireFirstLineTag: DocMetadataParser = firstLineRegex(
+    /^\s*(.+)$/m,
+    (match) => {
+        return {
+            name: match[1],
+        };
+    },
+);
 
 /**
  * Metadata parser for a tag whose content is just a name (the extends tag): the
@@ -220,8 +216,8 @@ export const ALL_TAGS: Record<string, DocMetadataParser> = {
     // the rule that this gets redirected to
     renamedto: oneWordTag(),
     // one overload of a function or macro; its params/returns/throws nest
-    func: funcHeaderTag,
-    macro: funcHeaderTag,
+    func: entireFirstLineTag,
+    macro: entireFirstLineTag,
     // a class; its extends/props/constructor params nest
     class: simpleNameTag,
     // a plain value; its props nest

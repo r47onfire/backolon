@@ -90,26 +90,25 @@ function renderNameThing(text: string, refs: RefIndex): string {
         : `<code>${e(text)}</code>`;
 }
 
-/**
- * Dumb meta tag renderer
- */
+/** Dumb meta tag renderer */
 function renderSingleMeta(meta: DocMetadata, refs: RefIndex): string {
-    let head = `<strong>${e(meta.tag)}</strong>`;
+    let head = [`<strong class="tag-name">${e(meta.tag)}</strong>`];
     if (typeof meta.name === "string" && meta.name)
-        head += ` ${renderNameThing(meta.name, refs)}`;
+        head[0] += " " + renderNameThing(meta.name, refs);
     else if (isArray(meta.name))
         // a func/macro signature: a paragraph of code nodes, one per overload
-        head +=
+        head.push(
             " " +
-            (meta.name as DocNode[])
-                .slice(1)
-                .map((sig) => renderNode(sig as DocNode, refs))
-                .join(" | ");
-    if (meta.type) head += ` ${renderNameThing(meta.type, refs)}`;
-    if (meta.default !== undefined)
-        head += ` = <code>${e(meta.default)}</code>`;
+                (meta.name as DocNode[])
+                    .slice(1)
+                    .map((sig) => renderNode(sig as DocNode, refs))
+                    .join(" | "),
+        );
     for (const flag of meta.flags ?? [])
-        head += ` <span class="doc-chip">${e(flag)}</span>`;
+        head[0] += `<span class="doc-chip">${e(flag)}</span>`;
+    if (meta.type) head.push(`<span class="tag-annotation">type: </span>${renderNameThing(meta.type, refs)}`);
+    if (meta.default !== undefined)
+        head.push(`<span class="tag-annotation">default: </span><code>${e(meta.default)}</code>`);
     const description = (meta.description ?? [])
         .map((node) => renderNode(node, refs))
         .join("");
@@ -117,7 +116,7 @@ function renderSingleMeta(meta: DocMetadata, refs: RefIndex): string {
         .map((group) => renderSingleMeta(group, refs))
         .join("");
     return (
-        `<div class="doc-tag"><div class="doc-tag-head">${head}</div>` +
+        `<div class="doc-tag">${head.map((h) => `<div class="doc-tag-head">${h}</div>`).join("")}` +
         description +
         (children ? `<div class="doc-tag-children">${children}</div>` : "") +
         "</div>"

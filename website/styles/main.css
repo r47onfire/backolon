@@ -4,6 +4,7 @@
     --bg3: #333;
     --text1: #eee;
     --text2: #aaa;
+    --text3: #888;
     --accent: #58a6ff;
     --accent-hover: #79c0ff;
     --danger: #f85149;
@@ -264,6 +265,11 @@ nav {
 /* Doc tags: the dumb renderer's nested tag elements */
 .doc-tag {
     margin: 0.5rem 0;
+
+    & .tag-name,
+    & .tag-annotation {
+        color: var(--text3);
+    }
 }
 
 .doc-tag-children {

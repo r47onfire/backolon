@@ -28,10 +28,10 @@ Parser for a throws tag for throwing errors
 const throwsTag: DocMetadataParser
 ```
 
-### `funcHeaderTag`
+### `entireFirstLineTag`
 Metadata parser for the func or macro tags
 ```ts
-const funcHeaderTag: DocMetadataParser
+const entireFirstLineTag: DocMetadataParser
 ```
 
 ### `simpleNameTag`
