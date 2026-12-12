@@ -4,9 +4,11 @@ import {
     ARGUMENTS_SIG,
     Builtin,
     NativelyCallable,
+    ONE_ARG_SIG,
     SIGNATURE,
     type Signature,
 } from "../obj/builtin_function";
+import { Nameable } from "../obj/protocol";
 import { MacroWrapper, TailCall } from "../obj/wrapper";
 import type { Identifier } from "../utils";
 import type { Context } from "./context";
@@ -36,8 +38,12 @@ class Return extends Signal {
  *
  * A Lambda is a {@link NativelyCallable}, so `typeof lambda === "function"`.
  */
-export class Lambda extends NativelyCallable<Signature, any> {
+export class Lambda
+    extends NativelyCallable<Signature, any>
+    implements Nameable
+{
     #isInternal = false;
+    __name__: string | undefined;
 
     constructor(
         /** The form the lambda evaluates per invocation. */
@@ -110,4 +116,7 @@ export class Lambda extends NativelyCallable<Signature, any> {
     __invoke(...args: any[]): any {
         return this.vm.call(this, undefined, args, this.closureEnv);
     }
+    __set_name__ = new Builtin(function* (this: Lambda, ctx, arg) {
+        this.__name__ = arg as string;
+    }, ONE_ARG_SIG);
 }

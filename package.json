@@ -2,7 +2,7 @@
     "name": "@r47onfire/backolon",
     "version": "0.0.0",
     "private": true,
-    "sideEffects": false,
+    "sideEffects": true,
     "description": "homoiconic scripting language",
     "keywords": [],
     "author": "dragoncoder047",
@@ -41,18 +41,20 @@
         "@r47onfire/lyra": "github:r47onfire/lyra",
         "@skillit/typedoc": "^2.0.4",
         "@types/bun": "^1.4.5",
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "@types/prismjs": "^1.26.6",
+        "@webcoder49/code-input": "^2.10.1",
         "linkedom": "^0.18.15",
         "nodemon": "^3.1.14",
         "prismjs": "^1.30.0",
-        "typedoc": "^0.28.20"
+        "typedoc": "^0.28.20",
+        "vanilla": "github:dragoncoder047/vanilla"
     },
     "type": "module",
     "dependencies": {
         "@r47onfire/game-math": "github:r47onfire/game-math",
         "@r47onfire/nebula": "file:nebula",
-        "lib0": "^0.2.120",
+        "lib0": "^0.2.121",
         "sloink": "github:dragoncoder047/sloink"
     },
     "trustedDependencies": [

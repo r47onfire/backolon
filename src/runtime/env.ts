@@ -6,7 +6,12 @@ import {
     type Callable,
     type NO_ARGS_SIG,
 } from "../obj";
-import { Builtin, ONE_ARG_SIG, TWO_ARGS_SIG } from "../obj/builtin_function";
+import {
+    Builtin,
+    NativelyCallable,
+    ONE_ARG_SIG,
+    TWO_ARGS_SIG,
+} from "../obj/builtin_function";
 import type { Identifier } from "../utils";
 import { callValue } from "./call";
 import type { Context } from "./context";
@@ -164,6 +169,7 @@ export class Env implements Subscriptable, Container {
                 ctx.setEnv(this),
                 new BTypeError("backolon.variable.readonly", [name]),
             );
+        if (value instanceof NativelyCallable) value.name ??= String(name);
         res.bindings.set(name, value);
         yield* this.#runWatchers(ctx, name);
     }

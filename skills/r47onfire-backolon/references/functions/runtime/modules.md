@@ -8,14 +8,14 @@ environment, one statement at a time. A statement that changes the grammar
 (see useBuiltin) affects the parsing of every statement after it in
 the same file, but only in that file as parser state is module-scoped.
 ```ts
-loadModuleText(ctx: Context, module: Module, url: URL, text: string): TaskGen<void>
+loadModuleText(ctx: Context, module: Module, url: URL, text: string): TaskGen<any>
 ```
 **Parameters:**
 - `ctx: Context`
 - `module: Module`
 - `url: URL`
 - `text: string`
-**Returns:** `TaskGen<void>`
+**Returns:** `TaskGen<any>`
 
 ### `currentModule`
 The module the calling code lexically belongs to, if any.

@@ -13,8 +13,10 @@
         "module": "ESNext",
         "skipLibCheck": true,
         "types": ["bun", "node", "prismjs"],
-        "lib": ["esnext", "dom"]
+        "lib": ["esnext", "dom"],
+        "jsx": "react-jsx",
+        "jsxImportSource": "vanilla"
     },
-    "include": ["./**/*.ts", "./jeb/src/**/*.ts"],
+    "include": ["./**/*.ts", "./**/*.tsx"],
     "exclude": ["v1/**"]
 }

@@ -102,14 +102,17 @@ declared, closed over the environment it was defined in.
 
 A Lambda is a NativelyCallable, so `typeof lambda === "function"`.
 *extends `NativelyCallable<Signature, any>`*
+*implements `Nameable`*
 ```ts
 constructor(body: CSTNode<any>, closureEnv: Env, vm: BackolonVM, signature: Signature, doc?: string): Lambda
 ```
 **Properties:**
+- `__name__: string | undefined`
 - `body: CSTNode<any>` — The form the lambda evaluates per invocation.
 - `closureEnv: Env` — The environment the lambda was defined in.
 - `vm: BackolonVM` — The VM the lambda was defined on; enables Javascript-&gt;Backolon
 calling.
+- `__set_name__: Builtin<Signature<["arg"], never, [], never>, void>`
 - `name: string` (optional)
 - `__doc__: string | undefined`
 - `[SIGNATURE]: Signature`
@@ -168,6 +171,10 @@ scoping is the same as eval.
 - `call(f: Callable<any, any>, thisArg: any, args: any[], env: Env, module?: Module): any` — Call a callable with already-computed arguments on an ad-hoc task and
 return its value, synchronously. The module scoping is the same as
 eval.
+- `evalText(module: Module, url: URL, text: string): Promise<any>` — Evaluate source text in `module`'s environment, one statement at a time
+(so a use() mid-text affects later statements, exactly as in a module
+file), awaiting host promises as they settle. Returns the last
+statement's value.
 - `runAll(): boolean` — Step the highest-priority tasks that are not waiting on a promise. Does
 not actually return any result for a task.
 - `waitForAll(): Promise<void>` — Calls `await new Promise(r =&gt; setImmediate(r))` at least twice, in order

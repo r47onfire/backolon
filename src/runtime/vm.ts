@@ -205,6 +205,29 @@ export abstract class BackolonVM extends EventDispatcher<
         while (!task.done) task.sync();
         return task.result;
     }
+    /**
+     * Evaluate source text in `module`'s environment, one statement at a time
+     * (so a use() mid-text affects later statements, exactly as in a module
+     * file), awaiting host promises as they settle. Returns the last
+     * statement's value.
+     */
+    async evalText(module: Module, url: URL, text: string): Promise<any> {
+        // the parse memo is keyed by position in one text; a new cell is a
+        // new text, so yesterday's memo would serve stale statements
+        module.memo = {};
+        const task = new Task(this, url.href, 0);
+        task.gen = loadModuleText(
+            new Context(task, new Env(), null, null),
+            module,
+            url,
+            text,
+        );
+        while (!task.done) {
+            if (task.isRunnable()) task.step();
+            else await task.awaiting;
+        }
+        return task.result;
+    }
     /** A throwaway task evaluating one form, for {@link eval}/{@link evalAsync}. */
     #callTask(form: CSTNode<any>, env: Env, module?: Module): Task {
         const task = new Task(this, "__call__", 0);
@@ -417,9 +440,9 @@ export class Task extends EventDispatcher<TaskEvents> {
         ctx: Context,
         wrappers: readonly WrapperClass[],
     ): TaskGen<any> {
+        let currentCtx = ctx;
         try {
             let currentForm = form;
-            let currentCtx = ctx;
             for (;;) {
                 const rule =
                     currentModule(currentCtx)!.grammar[currentForm.type];
@@ -477,7 +500,12 @@ export class Task extends EventDispatcher<TaskEvents> {
                 }
             }
         } catch (e) {
-            throw upgradeError(e);
+            const error = upgradeError(e);
+            // the innermost eval frame to see the error knows the traceback
+            // it was raised with; outer frames must not overwrite it
+            if (error instanceof BaseBackolonError)
+                error.traceback ??= currentCtx.traceback;
+            throw error;
         }
     }
 }

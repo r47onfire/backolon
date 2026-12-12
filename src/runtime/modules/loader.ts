@@ -69,9 +69,10 @@ export function* loadModuleText(
     module: Module,
     url: URL,
     text: string,
-): TaskGen<void> {
+): TaskGen<any> {
     const modCtx = ctx.setEnv(module);
     let index = 0;
+    let result: any = undefined;
     for (;;) {
         // can't cache-read the grammar and memo since use() might have replaced it
         const statement = condenseCST(
@@ -86,9 +87,12 @@ export function* loadModuleText(
                 module.memo,
             ),
         );
-        yield* ctx.task.eval(statement, modCtx, []);
         // a round that consumed nothing must be the end of the file
-        if (statement.span.end <= index) return;
+        if (statement.span.end <= index) return result;
+        // an empty round (trailing newline/semicolon) has no value of its
+        // own; it must not overwrite the last real statement's
+        const value = yield* ctx.task.eval(statement, modCtx, []);
+        if (statement.children?.length) result = value;
         index = statement.span.end;
     }
 }
