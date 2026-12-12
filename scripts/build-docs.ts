@@ -4,9 +4,9 @@ import type { DocsData, MemberDocs, RuleDocs } from "./doc-extract";
 
 const e = Bun.escapeHTML;
 
-/** Anchor id for a module member, e.g. "core-builtins-import". */
+/** Anchor id for a module member, e.g. "core:builtins.import". */
 const memberId = (moduleName: string, memberName: string) =>
-    `${moduleName.replace(/[^a-z0-9]+/gi, "-")}-${memberName}`;
+    `${moduleName}.${memberName}`;
 /** Anchor id for a grammar rule, e.g. "grammar-while". */
 const ruleId = (ruleName: string) => `grammar-${ruleName}`;
 
