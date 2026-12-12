@@ -2,69 +2,54 @@
 
 ## doc
 
-### `EmptyTag`
+### `emptyTag`
 Parser for a blank tag that only serves as a flag and carries no content.
 ```ts
-const EmptyTag: DocMetadataParser
+const emptyTag: DocMetadataParser
 ```
 
-### `ParamTag`
+### `paramTag`
 Parser for a param tag (pretty common) with the form `{type} name -
 description` or `{type} [name=default] - description`
 ```ts
-const ParamTag: DocMetadataParser
+const paramTag: DocMetadataParser
 ```
 
-### `ReturnsTag`
-Parser for a returns tag (pretty common) with the form `{type} - description`
+### `valueWithTypeTag`
+Parser for a value/returns tag (pretty common) with the form `{type} - description`
 ```ts
-const ReturnsTag: DocMetadataParser
+const valueWithTypeTag: DocMetadataParser
 ```
 
-### `ThrowsTag`
+### `throwsTag`
 Parser for a throws tag for throwing errors
 ```ts
-const ThrowsTag: DocMetadataParser
+const throwsTag: DocMetadataParser
 ```
 
-### `FuncOrMacroTag`
+### `funcHeaderTag`
 Metadata parser for the func or macro tags
 ```ts
-const FuncOrMacroTag: DocMetadataParser
+const funcHeaderTag: DocMetadataParser
 ```
 
-### `NameTag`
+### `simpleNameTag`
 Metadata parser for a tag whose content is just a name (the extends tag): the
 first word is the name, and any remaining lines are the description.
 Everything else about the thing is nested tags.
 ```ts
-const NameTag: DocMetadataParser
+const simpleNameTag: DocMetadataParser
 ```
 
-### `ClassTag`
-Metadata parser for the class tag. The name is optional -- it is usually
-already known from the binding the docstring is attached to -- and everything
-else about the class (base class, properties, constructor parameters) is
-nested tags.
-```ts
-const ClassTag: DocMetadataParser
-```
-
-### `ValueTag`
-Metadata parser for the value tag: an optional `{type}` and an optional name
-(usually already known from the binding), with the value's properties as
-nested tags.
-```ts
-const ValueTag: DocMetadataParser
-```
-
-### `DocParsers`
+### `ALL_TAGS`
 Metadata parsers for docstrings. A docstring is summary paragraphs, then a
 tag tree: one top-level tag for the thing itself (func/macro per overload,
 class, value), with everything about it -- parameters, returns, errors, base
-class, properties -- as nested tags under it.
+class, properties -- as nested tags under it. Grammar rule docstrings need no
+such tag (being on a rule already says what they document); they carry
+parent/operator tags organizing them for the docs instead.
 ```ts
-const DocParsers: Record<string, DocMetadataParser>
+const ALL_TAGS: Record<string, DocMetadataParser>
 ```
 
 ## errors
@@ -545,5 +530,14 @@ const withImpl: FormImpl
 `always @(names...) ... end`: reactive watchers. Only variable names can be
 watched -- only `Env` can store watchers, and it stores them per name. The
 body runs once at registration, then again whenever any watched name is
+assigned (watchers fire on assignment, not on `let`). The watchers are
+registered after the first run, so the body's own assignments during it don't
+retrigger it. The value is the first run's value.
+```ts
+const alwaysImpl: FormImpl
+```
+
+### `fnImpl`
+`fn(params) ... end`: a Lambda over the body, closing over the current
 
 <!-- truncated -->

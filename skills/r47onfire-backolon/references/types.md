@@ -314,6 +314,11 @@ Generator<PromiseLike<any>, T, any>
 
 ### `BackolonGrammarHooks`
 **Properties:**
+- `doc: string` (optional) — Documentation for this grammar rule, in the docstring format
+parseDoc parses: summary paragraphs, then `.parent` / `.operator`
+tags organizing the rule for the docs. Surface forms are derived from the
+definition itself, not restated here. This is what `help`, completion
+popups, and the website's syntax reference read.
 - `run: Callable<Signature<["node"], Identifier, Identifier[], Identifier>, any>` (optional) — Handler to handle when this grammar node is evaluated. The single
 argument is the node being evaluated.
 - `pure: boolean` (optional) — Flag to note to a parent node that the result of evaluating this node is
@@ -398,17 +403,5 @@ NoDuplicateElements<CombinationTupleMembers<Tuple<U, L>>>
 ```
 
 ### `DropFirst`
-A tuple/array type with its first element removed.
-```ts
-T extends [any, ...(infer Rest)] ? Rest : []
-```
-
-### `Identifier`
-A variable name: either a string, or a symbol (as produced by gensym).
-
-Note that when `Identifier`s are used as object keys, you should use
-`Reflect.ownKeys()` instead of `Object.keys()` since the latter only returns
-the string properties and skips symbols.
-```ts
 
 <!-- truncated -->

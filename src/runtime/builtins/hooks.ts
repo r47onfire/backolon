@@ -2,6 +2,14 @@ import type { Callable, Signature } from "../../obj";
 
 export interface BackolonGrammarHooks {
     /**
+     * Documentation for this grammar rule, in the docstring format
+     * {@link parseDoc} parses: summary paragraphs, then `.parent` / `.operator`
+     * tags organizing the rule for the docs. Surface forms are derived from the
+     * definition itself, not restated here. This is what `help`, completion
+     * popups, and the website's syntax reference read.
+     */
+    doc?: string;
+    /**
      * Handler to handle when this grammar node is evaluated. The single
      * argument is the node being evaluated.
      */

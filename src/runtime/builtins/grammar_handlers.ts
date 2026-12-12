@@ -733,19 +733,13 @@ export const quoteImpl: FormImpl = function* (ctx, node) {
  * while anything with an unflagged node in it -- an interpolation in a string,
  * say -- is a computation and quotes to a block instead.
  */
-const isLiteralForm = (ctx: Context, form: CSTNode<any>): boolean => {
-    let literal = true;
-    traverseCST(form, (path) => {
-        if (
-            path.node.type !== null &&
-            !currentModule(ctx)!.grammar[path.node.type]?.literal
-        ) {
-            literal = false;
-            path.stop();
-        }
-    });
-    return literal;
-};
+const isLiteralForm = (ctx: Context, form: CSTNode<any>): boolean =>
+    form.children!.every(
+        (part) =>
+            (part.type === null ||
+                currentModule(ctx)!.grammar[part.type]?.literal) &&
+            isLiteralForm(ctx, part),
+    );
 
 /** A synthetic `value` form: evaluates to the value an unquote embedded. */
 export const valueImpl: FormImpl = function* (ctx, node) {

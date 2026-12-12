@@ -52,9 +52,9 @@ describe("rule ops", () => {
         const patched = applyGrammarPatches(backolonGrammar, [
             {
                 op: "addRule",
-                name: "yes",
+                name: "yup",
                 entry: {
-                    def: op("boolean", "yes"),
+                    def: op("boolean", "yup"),
                     run: makeFormFunc(function* () {
                         return true;
                     }),
@@ -65,11 +65,11 @@ describe("rule ops", () => {
                 op: "addAlt",
                 rule: "atom",
                 target: { rule: "boolean" },
-                body: rule("yes"),
+                body: rule("yup"),
             },
         ]);
-        expect(evalWith(patched, "yes")).toBe(true);
-        expect(typesIn(parseWith(backolonGrammar, "yes"))).not.toContain(
+        expect(evalWith(patched, "yup")).toBe(true);
+        expect(typesIn(parseWith(backolonGrammar, "yup"))).not.toContain(
             "boolean",
         );
     });

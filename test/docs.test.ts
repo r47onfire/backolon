@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { DocParsers, objectEntries, parseDoc } from "../src";
+import { ALL_TAGS, objectEntries, parseDoc } from "../src";
 import { evalIn, makeVMWithBuiltins } from "./utils";
 
 const items = objectEntries(makeVMWithBuiltins().modules).flatMap(
@@ -21,10 +21,10 @@ const items = objectEntries(makeVMWithBuiltins().modules).flatMap(
 const ok = items.filter(([, doc]) => doc);
 const todo = items.filter(([, doc]) => !doc);
 test.each(ok)("%s", (name, doc) => {
-    console.log(JSON.stringify(parseDoc(doc, DocParsers)));
+    console.log(JSON.stringify(parseDoc(doc, ALL_TAGS)));
 });
 test.todo.each(todo)("%s", (name, doc) => {
-    parseDoc(doc, DocParsers);
+    parseDoc(doc, ALL_TAGS);
 });
 
 test("a lambda's first literal string is its docstring", () => {

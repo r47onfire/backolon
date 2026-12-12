@@ -18,6 +18,18 @@ firstLineRegex(regex: RegExp, process: (match: RegExpExecArray) => Omit<DocMetad
   return the partial DocMetadata.
 **Returns:** `DocMetadataParser` — The new parser
 
+### `oneWordTag`
+Metadata parser for the parent tag on a grammar rule: the name of the rule
+this one nests under in the documentation's semantic tree, plus whether this
+rule's own entry starts open or closed there. It means nothing at runtime; it
+only organizes the docs.
+```ts
+oneWordTag(wordRegex: RegExp): DocMetadataParser
+```
+**Parameters:**
+- `wordRegex: RegExp` — default: `...`
+**Returns:** `DocMetadataParser`
+
 ### `parseDoc`
 Parse the documentation string into Doc data
 ```ts

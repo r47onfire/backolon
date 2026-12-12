@@ -49,7 +49,7 @@ export type DocMetadataParser = (
 ) => Omit<DocMetadata, "groups">;
 
 /** Parser for a blank tag that only serves as a flag and carries no content. */
-export const EmptyTag: DocMetadataParser = (lines, tag) => {
+export const emptyTag: DocMetadataParser = (lines, tag) => {
     if (lines.length)
         throw new Error(
             `${stringify(tag)} tag is just a flag and should have no content (received ${stringify(lines)})`,
@@ -101,7 +101,7 @@ export const firstLineRegex = (
  * Parser for a param tag (pretty common) with the form `{type} name -
  * description` or `{type} [name=default] - description`
  */
-export const ParamTag: DocMetadataParser = firstLineRegex(
+export const paramTag: DocMetadataParser = firstLineRegex(
     /^\s*(?:\{([^}]*)\}\s*)?(?:\[([^\]=]+)=([^\]]*)\]|([^\s-]+))\s*(-\s*)?/,
     (match) => {
         const { 1: type, 2: name, 4: name2, 3: default_ } = match;
@@ -132,8 +132,8 @@ export const ParamTag: DocMetadataParser = firstLineRegex(
     },
 );
 
-/** Parser for a returns tag (pretty common) with the form `{type} - description` */
-export const ReturnsTag: DocMetadataParser = firstLineRegex(
+/** Parser for a value/returns tag (pretty common) with the form `{type} - description` */
+export const valueWithTypeTag: DocMetadataParser = firstLineRegex(
     /^\s*(?:\{([^}]*)\}\s*)?\s*(-\s*)?/,
     (match) => {
         return {
@@ -143,7 +143,7 @@ export const ReturnsTag: DocMetadataParser = firstLineRegex(
 );
 
 /** Parser for a throws tag for throwing errors */
-export const ThrowsTag: DocMetadataParser = firstLineRegex(
+export const throwsTag: DocMetadataParser = firstLineRegex(
     /^\s*(\S+)\s*(-\s*)?/,
     (match) => {
         return {
@@ -154,7 +154,7 @@ export const ThrowsTag: DocMetadataParser = firstLineRegex(
 );
 
 /** Metadata parser for the func or macro tags */
-export const FuncOrMacroTag: DocMetadataParser = (lines, tag) => {
+export const funcHeaderTag: DocMetadataParser = (lines, tag) => {
     return {
         tag,
         name: [
@@ -172,8 +172,8 @@ export const FuncOrMacroTag: DocMetadataParser = (lines, tag) => {
  * first word is the name, and any remaining lines are the description.
  * Everything else about the thing is nested tags.
  */
-export const NameTag: DocMetadataParser = firstLineRegex(
-    /^\s*(\S+)\s*(-\s*)?/,
+export const simpleNameTag: DocMetadataParser = firstLineRegex(
+    /^\s*(\S*)\s*(-\s*)?/,
     (match) => {
         return {
             name: match[1],
@@ -182,31 +182,17 @@ export const NameTag: DocMetadataParser = firstLineRegex(
 );
 
 /**
- * Metadata parser for the class tag. The name is optional -- it is usually
- * already known from the binding the docstring is attached to -- and everything
- * else about the class (base class, properties, constructor parameters) is
- * nested tags.
+ * Metadata parser for the parent tag on a grammar rule: the name of the rule
+ * this one nests under in the documentation's semantic tree, plus whether this
+ * rule's own entry starts open or closed there. It means nothing at runtime; it
+ * only organizes the docs.
  */
-export const ClassTag: DocMetadataParser = firstLineRegex(
-    /^\s*(\S+)?\s*(-\s*)?/,
+export const oneWordTag = (wordRegex = /()/): DocMetadataParser => firstLineRegex(
+    /^\s*(\S+)/,
     (match) => {
+        if (!wordRegex.test(match[1]!)) throw new Error("invalid word");
         return {
             name: match[1],
-        };
-    },
-);
-
-/**
- * Metadata parser for the value tag: an optional `{type}` and an optional name
- * (usually already known from the binding), with the value's properties as
- * nested tags.
- */
-export const ValueTag: DocMetadataParser = firstLineRegex(
-    /^\s*(?:\{([^}]*)\}\s*)?(\S+)?\s*(-\s*)?/,
-    (match) => {
-        return {
-            type: match[1],
-            name: match[2],
         };
     },
 );
@@ -215,34 +201,48 @@ export const ValueTag: DocMetadataParser = firstLineRegex(
  * Metadata parsers for docstrings. A docstring is summary paragraphs, then a
  * tag tree: one top-level tag for the thing itself (func/macro per overload,
  * class, value), with everything about it -- parameters, returns, errors, base
- * class, properties -- as nested tags under it.
+ * class, properties -- as nested tags under it. Grammar rule docstrings need no
+ * such tag (being on a rule already says what they document); they carry
+ * parent/operator tags organizing them for the docs instead.
  */
-export const DocParsers: Record<string, DocMetadataParser> = {
+export const ALL_TAGS: Record<string, DocMetadataParser> = {
+    // this rule is just a trampoline to rename other rules into it
+    renamingtrampoline: emptyTag,
+    // the rule this rule nests under in the docs tree, open or closed
+    parent: oneWordTag(),
+    // this rule is an operator; associativity and precedence parent nest
+    operator: oneWordTag(/^(un|bin)ary$/),
+    // how a run of an operator groups
+    associativity: oneWordTag(/^(left|right|none|chain|strongRight)$/),
+    // the __dunder__ this thing relates to
+    protocol: oneWordTag(),
+    // the rule that this gets redirected to
+    renamedto: oneWordTag(),
     // one overload of a function or macro; its params/returns/throws nest
-    func: FuncOrMacroTag,
-    macro: FuncOrMacroTag,
+    func: funcHeaderTag,
+    macro: funcHeaderTag,
     // a class; its extends/props/constructor params nest
-    class: ClassTag,
+    class: simpleNameTag,
     // a plain value; its props nest
-    value: ValueTag,
+    value: valueWithTypeTag,
     // the base class of a class
-    extends: NameTag,
+    extends: simpleNameTag,
     // code block gets a special var injected
-    injected: ParamTag,
+    injected: paramTag,
     // Param of function or macro
-    param: ParamTag,
+    param: paramTag,
     // .option on a parameter
-    option: ParamTag,
+    option: paramTag,
     // param that is a variable name gets assigned this value
-    receives: ReturnsTag,
+    receives: valueWithTypeTag,
     // Property (for object types)
-    prop: ParamTag,
+    prop: paramTag,
     // errors thrown
-    throws: ThrowsTag,
+    throws: throwsTag,
     // Returns value
-    returns: ReturnsTag,
+    returns: valueWithTypeTag,
     // present if the function is marked as pure
-    pure: EmptyTag,
+    pure: emptyTag,
 };
 
 /** Parsed documentation data for something (e.g. builtin function, lambda) */
