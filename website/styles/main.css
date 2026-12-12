@@ -15,6 +15,7 @@
     --kind-syntax: #dcdc63;
     --kind-value: #63dc6d;
     --kind-class: #63a6dc;
+    --sqrt3: 1.73205081;
 }
 
 body {
@@ -320,7 +321,9 @@ nav {
            width for it too: its badge then lines up with a non-leaf
            sibling's badge, which sits after that sibling's arrow */
         & > a.nav-entry {
-            margin-left: calc(var(--sidebar-indent) + var(--dropdown-width) + 1.5px);
+            margin-left: calc(
+                var(--sidebar-indent) + var(--dropdown-width) + 1.5px
+            );
         }
     }
 
@@ -341,10 +344,11 @@ nav {
             left: 0.25em;
             top: 50%;
             transform: translateY(-50%);
-            border-left: 0.45em solid currentColor;
-            border-top: 0.3em solid transparent;
-            border-bottom: 0.3em solid transparent;
-            transition: all ease-in-out 0.5s;
+            --size: 0.7em;
+            border-left: var(--size) solid currentColor;
+            border-top: calc(var(--size) / var(--sqrt3)) solid transparent;
+            border-bottom: calc(var(--size) / var(--sqrt3)) solid transparent;
+            transition: all ease-in-out 0.2s;
         }
 
         /* a nav-entry in a summary sits beside the details arrow instead
