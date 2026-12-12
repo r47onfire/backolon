@@ -140,7 +140,7 @@ function renderMember(
     refs: RefIndex,
 ): string {
     return [
-        `<div class="api-item" id="${memberId(moduleName, member.name)}">`,
+        `<div class="api-item ${memberKind(member.doc)}" id="${memberId(moduleName, member.name)}">`,
         `<h3 class="api-signature"><code>${e(member.name)}</code></h3>`,
         renderBody(member.doc, refs),
         renderAllMeta(member.doc, refs),
@@ -157,7 +157,7 @@ function renderRule(rule: RuleDocs, refs: RefIndex): string {
               .join(" | ")}</div>`
         : "";
     return [
-        `<div class="api-item" id="${ruleId(rule.name)}">`,
+        `<div class="api-item syntax" id="${ruleId(rule.name)}">`,
         `<h3 class="api-signature"><code>${e(rule.name)}</code></h3>`,
         renderBody(rule.doc, refs),
         terminal,

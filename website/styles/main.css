@@ -11,6 +11,10 @@
     --warning: #e7d03f;
     --success: #3fb950;
     --border: #404040;
+    --kind-function: #dc63cc;
+    --kind-syntax: #dcdc63;
+    --kind-value: #63dc6d;
+    --kind-class: #63a6dc;
 }
 
 body {
@@ -296,7 +300,24 @@ nav {
     font-size: 0.9em;
 
     & details {
-        padding: 0 0 0 0.75rem;
+        padding: 0;
+        /* the global details rule is width: 100%, which with the child
+           indent below would overflow the sidebar */
+        width: auto;
+
+        /* children sit indented past the summary's arrow, so leaf entries
+           line up under their parent's text instead of dedenting to the
+           arrow's edge */
+        & > :not(summary) {
+            margin-left: var(--sidebar-indent, 1.2em);
+        }
+
+        /* a leaf entry has no arrow of its own, so reserve the arrow's
+           width for it too: its badge then lines up with a non-leaf
+           sibling's badge, which sits after that sibling's arrow */
+        & > a.nav-entry {
+            margin-left: calc(var(--sidebar-indent, 1.2em) + 1em);
+        }
     }
 
     & summary {
@@ -331,6 +352,22 @@ nav {
     background-color: var(--bg3);
     border-left: 3px solid var(--accent);
     border-radius: 4px;
+
+    &.function {
+        border-left-color: var(--kind-function);
+    }
+
+    &.syntax {
+        border-left-color: var(--kind-syntax);
+    }
+
+    &.value {
+        border-left-color: var(--kind-value);
+    }
+
+    &.class {
+        border-left-color: var(--kind-class);
+    }
 
     & [id] {
         scroll-margin-top: 2rem;
@@ -398,22 +435,22 @@ details {
 
     &.function::before {
         content: "F";
-        background-color: #dc63cc;
+        background-color: var(--kind-function);
     }
 
     &.syntax::before {
         content: "S";
-        background-color: #dcdc63;
+        background-color: var(--kind-syntax);
     }
 
     &.value::before {
         content: "V";
-        background-color: #63dc6d;
+        background-color: var(--kind-value);
     }
 
     &.class::before {
         content: "C";
-        background-color: #63a6dc;
+        background-color: var(--kind-class);
     }
 }
 
