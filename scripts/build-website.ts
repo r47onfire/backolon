@@ -3,6 +3,7 @@ import { parseHTML } from "linkedom";
 import plugin from "../src/plugin";
 import { build } from "./build-common.js";
 import { docsToHTML } from "./build-docs";
+import { highlightToHTML } from "../src/highlight";
 import { compileAllBackolonDocs } from "./doc-extract";
 
 await build({
@@ -58,6 +59,6 @@ await build({
 console.log("Web Build OK");
 
 function backolonHighlighting(el: HTMLElement) {
-    const backolonElements = el.querySelectorAll("code.language-backolon");
-    console.log([...backolonElements].map((e) => e.textContent));
+    for (const code of el.querySelectorAll("code.language-backolon"))
+        code.innerHTML = highlightToHTML(code.textContent ?? "");
 }

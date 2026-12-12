@@ -1,18 +1,19 @@
 import { CSTNode, nothing, parseToCST } from "@r47onfire/nebula";
 import { condenseCST } from "@r47onfire/nebula/compile";
 import { describe, expect, test } from "bun:test";
+import { last } from "lib0/array";
 import {
     backolonGrammar,
     Block,
     BTypeError,
     Builtin,
+    callValue,
     Context,
     Signature,
     SignatureParam,
     StackEntryKind,
     Task,
     TaskGen,
-    callValue,
 } from "../src";
 import { makeBareVM } from "./utils";
 
@@ -39,8 +40,7 @@ const exprOf = (src: string): CSTNode<any> => parseProgram(src).children[0]!;
 
 /** The text of a node's innermost trailing leaf (a name, a number) */
 const leafText = (n: CSTNode<any>): string => {
-    while (n.children && n.children.length > 0)
-        n = n.children[n.children.length - 1]!;
+    while (n.children && n.children.length > 0) n = last(n.children);
     return n.text!;
 };
 

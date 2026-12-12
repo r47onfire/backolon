@@ -1,4 +1,5 @@
 import { CSTNode, Span } from "@r47onfire/nebula";
+import { last } from "lib0/array";
 import { id } from "lib0/function";
 import { BTypeError } from "../errors/classes";
 import { StackEntryKind } from "../errors/compress";
@@ -422,6 +423,6 @@ export function* doargs<P extends Signature>(
 const keyOf = (form: CSTNode<any>): Identifier => {
     let node = form;
     while (node.text === null && node.children.length > 0)
-        node = node.children[node.children.length - 1]!;
+        node = last(node.children);
     return node.text as Identifier;
 };

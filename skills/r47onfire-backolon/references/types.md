@@ -75,6 +75,15 @@ keyof BackolonErrorArgs
 - `PARAMETER` = `3`
 - `CONTROL_FLOW` = `4`
 
+## highlight
+
+### `HighlightSpan`
+A span of source with a highlight tag from the grammar's tag combinators.
+**Properties:**
+- `begin: number`
+- `end: number`
+- `tag: string`
+
 ## obj
 
 ### `BuiltinFunc`
@@ -369,14 +378,5 @@ imported.
 
 ### `PatchOp`
 A recorded grammar patch, as declared by a module (see
-Module.patches): Nebula's patch operations over Backolon's
-grammar-entry metadata.
-```ts
-NebulaPatchOp<string, BackolonGrammarHooks>
-```
-
-## utils
-
-### `Tuple`
 
 <!-- truncated -->

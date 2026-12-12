@@ -1,0 +1,80 @@
+import { parseToCST, type CSTNode, type Grammar } from "@r47onfire/nebula";
+import { last } from "lib0/array";
+import { backolonGrammar } from "./runtime/builtins/grammar";
+
+/** A span of source with a highlight tag from the grammar's tag combinators. */
+export interface HighlightSpan {
+    begin: number;
+    end: number;
+    tag: string;
+}
+
+/**
+ * Syntax-highlight Backolon source by parsing it and collecting the CST nodes
+ * the grammar tagged (keyword, string, comment, ...). Spans nest or are
+ * disjoint, never partially overlap -- they come from a tree -- and untagged
+ * gaps between them are whitespace or unparseable text, so this also works on
+ * incomplete code, e.g. in the REPL. Pass a patched grammar to highlight code
+ * written against it.
+ */
+export const highlightSpans = (
+    source: string,
+    grammar: Grammar<keyof typeof backolonGrammar> = backolonGrammar,
+): HighlightSpan[] => {
+    const cst = parseToCST(
+        source + "\n0", // dummy value to ensure trailing comments get consumed
+        new URL("highlight:"),
+        0,
+        "exprs",
+        grammar,
+        "exprs",
+    );
+    const spans: HighlightSpan[] = [];
+    const walk = (node: CSTNode<keyof typeof backolonGrammar>) => {
+        if (node.tag && node.span.begin < source.length)
+            spans.push({
+                begin: node.span.begin,
+                end: Math.min(node.span.end, source.length),
+                tag: node.tag,
+            });
+        node.children.forEach(walk);
+    };
+    walk(cst);
+    // outermost first where spans share a start, so renderers can nest them
+    spans.sort((a, b) => a.begin - b.begin || b.end - a.end);
+    return spans;
+};
+
+const escapeHTML = (s: string) =>
+    s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+
+/**
+ * Highlight Backolon source as HTML: each tagged span becomes `<span
+ * class="token TAG">`, the class convention Prism themes style, so the existing
+ * theme covers most tags and the rest can be themed in CSS.
+ */
+export const highlightToHTML = (
+    source: string,
+    grammar?: Grammar<keyof typeof backolonGrammar>,
+): string => {
+    let html = "";
+    let pos = 0;
+    const open: HighlightSpan[] = [];
+    const closeTo = (index: number) => {
+        while (open.length && last(open).end <= index) {
+            const span = open.pop()!;
+            html += escapeHTML(source.slice(pos, span.end)) + "</span>";
+            pos = span.end;
+        }
+    };
+    for (const span of highlightSpans(source, grammar)) {
+        closeTo(span.begin);
+        html += escapeHTML(source.slice(pos, span.begin));
+        html += `<span class="token ${span.tag}">`;
+        open.push(span);
+        pos = span.begin;
+    }
+    closeTo(source.length);
+    html += escapeHTML(source.slice(pos));
+    return html;
+};

@@ -127,6 +127,17 @@ pre {
     }
 }
 
+/* Backolon highlight tags the Prism theme has no color for */
+.token {
+    &.escape {
+        color: #f8c555;
+    }
+
+    &.quoted {
+        background-color: #dd99ee22;
+    }
+}
+
 .feature-grid {
     display: grid;
     gap: 2rem;
