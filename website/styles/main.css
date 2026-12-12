@@ -300,7 +300,8 @@ nav {
     font-size: 0.9em;
     overflow: scroll;
     white-space: nowrap;
-    --sidebar-indent: 1em;
+    --sidebar-indent: 1rem;
+    --dropdown-width: 1rem;
 
     & details {
         padding: 0;
@@ -313,28 +314,38 @@ nav {
            arrow's edge */
         & > :not(summary) {
             margin-left: var(--sidebar-indent);
-
-            &:not(details) {
-                display: list-item;
-                list-style: outside disclosure-closed;
-
-                /* Make the marker transparent so it takes up space but doesn't show. */
-                &::marker {
-                    color: transparent;
-                }
-            }
         }
 
         /* a leaf entry has no arrow of its own, so reserve the arrow's
            width for it too: its badge then lines up with a non-leaf
            sibling's badge, which sits after that sibling's arrow */
         & > a.nav-entry {
-            margin-left: calc(var(--sidebar-indent) + 1em);
+            margin-left: calc(var(--sidebar-indent) + var(--dropdown-width) + 1.5px);
         }
     }
 
     & summary {
         cursor: pointer;
+        /* our own (animated!) arrow! */
+        list-style: none;
+        position: relative;
+        padding-left: var(--dropdown-width);
+
+        &::-webkit-details-marker {
+            display: none;
+        }
+
+        &::before {
+            content: " ";
+            position: absolute;
+            left: 0.25em;
+            top: 50%;
+            transform: translateY(-50%);
+            border-left: 0.45em solid currentColor;
+            border-top: 0.3em solid transparent;
+            border-bottom: 0.3em solid transparent;
+            transition: all ease-in-out 0.5s;
+        }
 
         /* a nav-entry in a summary sits beside the details arrow instead
            of dropping to its own line; entries elsewhere stay block, one
@@ -342,6 +353,10 @@ nav {
         & .nav-entry {
             display: inline;
         }
+    }
+
+    & details[open] > summary::before {
+        transform: translateY(-50%) rotate(90deg);
     }
 
     & h2 {
