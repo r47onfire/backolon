@@ -261,6 +261,26 @@ nav {
     word-wrap: break-word !important;
 }
 
+/* Doc tags: the dumb renderer's nested tag elements */
+.doc-tag {
+    margin: 0.5rem 0;
+}
+
+.doc-tag-children {
+    margin-left: 1rem;
+    padding-left: 1rem;
+    border-left: 2px solid var(--border);
+}
+
+.doc-chip {
+    background-color: var(--bg1);
+    border: 1px solid var(--border);
+    border-radius: 999999999999999999999;
+    padding: 0 0.5rem;
+    font-size: 1em;
+    color: var(--text1);
+}
+
 /* Docs Navigation */
 .sidebar {
     position: sticky;
@@ -275,15 +295,18 @@ nav {
 
     & summary {
         cursor: pointer;
+
+        /* a nav-entry in a summary sits beside the details arrow instead
+           of dropping to its own line; entries elsewhere stay block, one
+           per line */
+        & .nav-entry {
+            display: inline;
+        }
     }
 
     & h2 {
         font-size: 1.1rem;
     }
-}
-
-.api-item {
-    scroll-margin-top: 1rem;
 }
 
 /* API Documentation */
@@ -296,6 +319,7 @@ nav {
 }
 
 .api-item {
+    scroll-margin-top: 1rem;
     margin: 1.5rem 0;
     padding: 1rem;
     background-color: var(--bg3);

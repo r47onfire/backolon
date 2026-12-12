@@ -409,8 +409,8 @@ The value is the taken branch's value, or null when no branch is taken.
         doc: `Repeats the body while the condition is truthy.
 The loop's value is the last body value, the break value, or null if the body never ran.
 .parent block_expr
-.injected \`break(value)\` - exits the loop with the given value
-.injected \`continue()\` - skips the rest of this iteration and goes to the next loop`,
+.injected break(value) - exits the loop with the given value
+.injected continue() - skips the rest of this iteration and goes to the next loop`,
         def: ssep(
             rule("blank"),
             kw("keyword", "while"),
@@ -427,8 +427,8 @@ The loop's value is the last body value, the break value, or null if the body ne
 Works with anything that has a [[Symbol.iterator#https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Symbol/iterator]] hook.
 The left side is a pattern each item is destructured into.
 .parent block_expr
-.injected \`break(value)\` - exits the loop with the given value
-.injected \`continue()\` - skips the rest of this iteration and goes to the next loop`,
+.injected break(value) - exits the loop with the given value
+.injected continue() - skips the rest of this iteration and goes to the next loop`,
         def: ssep(
             rule("blank"),
             kw("keyword", "for"),
@@ -472,7 +472,7 @@ The left side is a pattern each item is destructured into.
 The guard expression looks like \`name = class\`; if the error thrown is an instance of \`class\`, then the value will be bound to \`name\` within the handler block.
 The name binding is optional.
 .parent trycatch
-.injected \`resume(value)\` - Resumes the error value with a `,
+.injected resume(value) - Resumes the error value with a `,
         def: seq(
             rule("blank"),
             kw("keyword", "catch"),
@@ -529,7 +529,7 @@ The value given as the manager has \`__enter__()\` called before the body and \`
 Parameters may have defaults (\`name = value\`), be rest (\`...name\`) or keyword-rest (\`...:name\`), be macro (\`\\\`name\`, receiving the unevaluated form) or block (\`^name\`) parameters, or declare enum options (\`name: [options]\`).
 If the body's first element is a pure literal string, it is the function's docstring.
 .parent block_expr
-.injected \`return(value)\` - returns from the call immediately with the given value.`,
+.injected return(value) - returns from the call immediately with the given value.`,
         def: ssep(
             rule("blank"),
             kw("keyword", "fn"),
