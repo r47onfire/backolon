@@ -268,7 +268,16 @@ function addActiveCell(source = "") {
         );
         const output = <div class="cell-output" />;
         cell.classList.remove("active");
-        runButton.remove();
+
+        // stop button
+        let stop = false;
+        const stopButton = (
+            <button class="cell-stop" title="Interrupt running code">
+                &#9632; Stop
+            </button>
+        );
+        stopButton.addEventListener("click", () => (stop = true));
+        runButton.replaceWith(stopButton);
         input.replaceWith(locked);
         cell.append(output);
 
@@ -276,13 +285,15 @@ function addActiveCell(source = "") {
         const url = new URL(`repl:cell-${number}`);
         sources.set(url.href, text);
         try {
-            const result = await vm.evalText(replModule, url, text);
+            const result = await vm.evalText(replModule, url, text, () => stop);
             if (result !== undefined)
                 appendOutput(`=> ${showValue(result)}\n`, "result");
         } catch (error) {
             output.append(<ErrorView error={error} />);
+            console.error(error);
         } finally {
             currentOutput = undefined;
+            stopButton.remove();
         }
         if (!output.childNodes.length) output.remove();
         addActiveCell();

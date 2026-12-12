@@ -62,4 +62,14 @@ describe("evalText (REPL cells)", () => {
             await vm.evalText(mod, new URL("repl:cell-2"), "f.__name__"),
         ).toBe("f");
     });
+
+    test("a runaway loop can be interrupted", () => {
+        const vm = makeVMWithBuiltins();
+        const mod = vm.createAndCacheModule(new URL("repl:main"), null);
+        let stop = false;
+        setTimeout(() => (stop = true), 50);
+        expect(
+            vm.evalText(mod, new URL("repl:cell-1"), "while true", () => stop),
+        ).rejects.toThrow();
+    });
 });

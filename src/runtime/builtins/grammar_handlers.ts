@@ -309,10 +309,12 @@ export const nameDestructure: DestructureImpl = function* (
 ) {
     const name = leafText(node);
     if (create) {
-        yield* ctx.env.addG(name, value, ctx);
-    } else {
-        yield* new NameRef(ctx.env, name).set(ctx, value);
+        // declare as null, then assign normally through a Ref, so a
+        // declaration gets everything an assignment gets (__set_name__,
+        // callable naming, watchers)
+        yield* ctx.env.addG(name, null, ctx);
     }
+    yield* new NameRef(ctx.env, name).set(ctx, value);
 };
 
 /**

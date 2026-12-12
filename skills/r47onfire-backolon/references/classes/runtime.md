@@ -171,7 +171,7 @@ scoping is the same as eval.
 - `call(f: Callable<any, any>, thisArg: any, args: any[], env: Env, module?: Module): any` — Call a callable with already-computed arguments on an ad-hoc task and
 return its value, synchronously. The module scoping is the same as
 eval.
-- `evalText(module: Module, url: URL, text: string): Promise<any>` — Evaluate source text in `module`'s environment, one statement at a time
+- `evalText(module: Module, url: URL, text: string, shouldStop?: () => boolean): Promise<any>` — Evaluate source text in `module`'s environment, one statement at a time
 (so a use() mid-text affects later statements, exactly as in a module
 file), awaiting host promises as they settle. Returns the last
 statement's value.
@@ -209,6 +209,10 @@ constructor(vm: BackolonVM, id: string, priority: number): Task
 - `id: string`
 - `priority: number`
 - `done: boolean` — Whether the task's generator has returned or thrown.
+- `cooperative: boolean` — Cooperative tasks yield a resolved promise every few thousand evals, so
+the host driving them (the REPL) stays responsive and can interrupt a
+runaway loop. Off by default: synchronous drivers treat any yield as an
+async error.
 - `result: any` — The task's return value, once it has finished.
 - `awaiting: Promise<void> | undefined` — Resolves once the promise the task is currently parked on has settled;
 `undefined` while the task is not parked (which only occurs if you're
@@ -221,6 +225,7 @@ next promise or finishes. Finishing records result and emits the
 task's `finish` event with the return value; an error escaping the
 generator emits `error` and is rethrown. Does nothing if the task is done
 or still parked on a promise.
+- `interrupt(error: unknown): void` — Throw `error` into the generator at its next step.
 - `sync(): void` — Throw an error _into_ the generator, if the generator is supposed to be
 sync and yielded instead.
 - `eval(form: CSTNode<any>, ctx: Context, wrappers: readonly WrapperClass[]): TaskGen<any>` — Evaluate a form: call its grammar entry's run handler through

@@ -1,6 +1,11 @@
 import { EventDispatcher, insertionSort } from "@r47onfire/game-math";
 import { CSTNode } from "@r47onfire/nebula";
-import { BaseBackolonError, BTypeError, RuntimeError } from "../errors/classes";
+import {
+    BaseBackolonError,
+    BTypeError,
+    KeyboardInterrupt,
+    RuntimeError,
+} from "../errors/classes";
 import { StackEntryKind } from "../errors/compress";
 import { type Callable, type WrapperClass } from "../obj/protocol";
 import { isWrapper, TailCall } from "../obj/wrapper";
@@ -211,11 +216,20 @@ export abstract class BackolonVM extends EventDispatcher<
      * file), awaiting host promises as they settle. Returns the last
      * statement's value.
      */
-    async evalText(module: Module, url: URL, text: string): Promise<any> {
+    async evalText(
+        module: Module,
+        url: URL,
+        text: string,
+        shouldStop?: () => boolean,
+    ): Promise<any> {
         // the parse memo is keyed by position in one text; a new cell is a
         // new text, so yesterday's memo would serve stale statements
         module.memo = {};
         const task = new Task(this, url.href, 0);
+        // cooperative: the task yields to the host periodically, so a
+        // `while true` cell cannot freeze the page, and shouldStop can
+        // interrupt it with a KeyboardInterrupt at the next yield
+        task.cooperative = true;
         task.gen = loadModuleText(
             new Context(task, new Env(), null, null),
             module,
@@ -223,8 +237,11 @@ export abstract class BackolonVM extends EventDispatcher<
             text,
         );
         while (!task.done) {
+            if (shouldStop?.()) task.interrupt(new KeyboardInterrupt());
             if (task.isRunnable()) task.step();
             else await task.awaiting;
+            // let the host breathe between slices
+            await new Promise((resolve) => setTimeout(resolve, 0));
         }
         return task.result;
     }
@@ -343,6 +360,14 @@ export class Task extends EventDispatcher<TaskEvents> {
     }
     /** Whether the task's generator has returned or thrown. */
     done = false;
+    /**
+     * Cooperative tasks yield a resolved promise every few thousand evals, so
+     * the host driving them (the REPL) stays responsive and can interrupt a
+     * runaway loop. Off by default: synchronous drivers treat any yield as an
+     * async error.
+     */
+    cooperative = false;
+    #evalsSinceYield = 0;
     /** The task's return value, once it has finished. */
     result: any = undefined;
     /**
@@ -397,13 +422,18 @@ export class Task extends EventDispatcher<TaskEvents> {
             this.#park(outcome.value);
         }
     }
+    /** Throw `error` into the generator at its next step. */
+    interrupt(error: unknown) {
+        if (this.done) return;
+        this.#resumeStatus = ResumeStatus.ERROR_VALUE;
+        this.#resumeValue = error;
+    }
     /**
      * Throw an error _into_ the generator, if the generator is supposed to be
      * sync and yielded instead.
      */
     sync() {
-        this.#resumeStatus = ResumeStatus.ERROR_VALUE;
-        this.#resumeValue = new RuntimeError("backolon.eval.async");
+        this.interrupt(new RuntimeError("backolon.eval.async"));
         this.step();
     }
     /** Park the task on a yielded promise until it settles. */
@@ -440,6 +470,10 @@ export class Task extends EventDispatcher<TaskEvents> {
         ctx: Context,
         wrappers: readonly WrapperClass[],
     ): TaskGen<any> {
+        if (this.cooperative && ++this.#evalsSinceYield >= 5000) {
+            this.#evalsSinceYield = 0;
+            yield Promise.resolve();
+        }
         let currentCtx = ctx;
         try {
             let currentForm = form;
