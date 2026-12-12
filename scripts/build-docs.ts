@@ -106,9 +106,14 @@ function renderSingleMeta(meta: DocMetadata, refs: RefIndex): string {
         );
     for (const flag of meta.flags ?? [])
         head[0] += `<span class="doc-chip">${e(flag)}</span>`;
-    if (meta.type) head.push(`<span class="tag-annotation">type: </span>${renderNameThing(meta.type, refs)}`);
+    if (meta.type)
+        head.push(
+            `<span class="tag-annotation">type: </span>${renderNameThing(meta.type, refs)}`,
+        );
     if (meta.default !== undefined)
-        head.push(`<span class="tag-annotation">default: </span><code>${e(meta.default)}</code>`);
+        head.push(
+            `<span class="tag-annotation">default: </span><code>${e(meta.default)}</code>`,
+        );
     const description = (meta.description ?? [])
         .map((node) => renderNode(node, refs))
         .join("");

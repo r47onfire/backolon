@@ -298,6 +298,9 @@ nav {
     max-height: 100vh;
     overflow-y: auto;
     font-size: 0.9em;
+    overflow: scroll;
+    white-space: nowrap;
+    --sidebar-indent: 1em;
 
     & details {
         padding: 0;
@@ -309,14 +312,24 @@ nav {
            line up under their parent's text instead of dedenting to the
            arrow's edge */
         & > :not(summary) {
-            margin-left: var(--sidebar-indent, 1.2em);
+            margin-left: var(--sidebar-indent);
+
+            &:not(details) {
+                display: list-item;
+                list-style: outside disclosure-closed;
+
+                /* Make the marker transparent so it takes up space but doesn't show. */
+                &::marker {
+                    color: transparent;
+                }
+            }
         }
 
         /* a leaf entry has no arrow of its own, so reserve the arrow's
            width for it too: its badge then lines up with a non-leaf
            sibling's badge, which sits after that sibling's arrow */
         & > a.nav-entry {
-            margin-left: calc(var(--sidebar-indent, 1.2em) + 1em);
+            margin-left: calc(var(--sidebar-indent) + 1em);
         }
     }
 
