@@ -321,9 +321,7 @@ nav {
            width for it too: its badge then lines up with a non-leaf
            sibling's badge, which sits after that sibling's arrow */
         & > a.nav-entry {
-            margin-left: calc(
-                var(--sidebar-indent) + var(--dropdown-width) + 1.5px
-            );
+            margin-left: calc(var(--sidebar-indent) + var(--dropdown-width));
         }
     }
 
@@ -356,6 +354,9 @@ nav {
            per line */
         & .nav-entry {
             display: inline;
+            /* .nav-entry's margin would offset the badge from where the leaf
+               alignment math expects it */
+            margin: 0;
         }
     }
 
