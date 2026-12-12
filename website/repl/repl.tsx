@@ -211,7 +211,13 @@ codeInput.registerTemplate(
         false,
         true,
         false,
-        [new Indent(true, 4)],
+        [
+            // blank out the instructions so the calculated height is 0
+            new Indent(true, 4, undefined, true, {
+                tabForIndentation: "",
+                tabForNavigation: "",
+            }),
+        ],
     ),
 );
 
@@ -310,10 +316,8 @@ function addActiveCell(source = "") {
 addActiveCell(
     [
         `## Welcome to the Backolon REPL!`,
-        `## Enter runs a cell and locks it; Shift+Enter adds a line.`,
-        `## Cells share one module: bindings persist between them.`,
+        `## Enter runs a cell; Shift+Enter adds a line.`,
         `let greet = fn(name) "Hello, \\(name)!"`,
-        `print greet("world")`,
-        `[1, 2, 3] |*> it * it`,
+        `print greet("World")`,
     ].join("\n"),
 );

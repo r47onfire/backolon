@@ -639,20 +639,9 @@ footer {
     color: inherit;
 }
 
-/* the Indent plugin's "Tab and Shift-Tab..." banner is HUGE, so get rid of it */
-.cell .code-input_keyboard-navigation-instructions {
-    display: none !important;
-}
-
-/* ...but code-input still reserves 3em of top padding for the hidden
-   banner when keyboard-focused, and draws a thick white focus outline
+/* code-input draws a thick white focus outline
    (code-input:has(textarea:focus):not(.code-input_mouse-focused) --
-   match that selector to outrank it) */
-.cell code-input textarea,
-.cell code-input pre code {
-    padding-top: var(--padding-top, 0.8rem) !important;
-}
-
+   match that selector to outrank it); the cell border shows focus instead */
 .cell code-input:has(textarea:focus):not(.code-input_mouse-focused) {
     outline: none !important;
 }
