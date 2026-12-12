@@ -262,6 +262,29 @@ nav {
 }
 
 /* Docs Navigation */
+.sidebar {
+    position: sticky;
+    top: 0;
+    max-height: 100vh;
+    overflow-y: auto;
+    font-size: 0.9em;
+
+    & details {
+        padding: 0 0 0 0.75rem;
+    }
+
+    & summary {
+        cursor: pointer;
+    }
+
+    & h2 {
+        font-size: 1.1rem;
+    }
+}
+
+.api-item {
+    scroll-margin-top: 1rem;
+}
 
 /* API Documentation */
 .api-section {
@@ -356,6 +379,11 @@ details {
     &.value::before {
         content: "V";
         background-color: #63dc6d;
+    }
+
+    &.class::before {
+        content: "C";
+        background-color: #63a6dc;
     }
 }
 

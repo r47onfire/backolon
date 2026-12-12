@@ -1,22 +1,27 @@
 import { expect, test } from "bun:test";
-import { ALL_TAGS, objectEntries, parseDoc } from "../src";
+import { ALL_TAGS, Module, objectEntries, parseDoc } from "../src";
 import { evalIn, makeVMWithBuiltins } from "./utils";
 
 const items = objectEntries(makeVMWithBuiltins().modules).flatMap(
-    ([modname, mod]) => [
-        ...(mod?.bindings
-            ?.entries()
-            .flatMap(([itemname, item]) =>
-                /^__.+__$/.test(String(itemname))
-                    ? []
-                    : ([
-                          [
-                              String(modname) + "." + String(itemname),
-                              item?.__doc__ ?? mod.docs.get(itemname),
-                          ],
-                      ] as const),
-            ) ?? []),
-    ],
+    ([modname, mod]) =>
+        mod instanceof Module
+            ? [
+                  ...(mod.bindings
+                      .entries()
+                      .flatMap(([itemname, item]) =>
+                          /^__.+__$/.test(String(itemname))
+                              ? []
+                              : ([
+                                    [
+                                        String(modname) +
+                                            "." +
+                                            String(itemname),
+                                        item?.__doc__ ?? mod.docs.get(itemname),
+                                    ],
+                                ] as const),
+                      ) ?? []),
+              ]
+            : [],
 );
 const ok = items.filter(([, doc]) => doc);
 const todo = items.filter(([, doc]) => !doc);
