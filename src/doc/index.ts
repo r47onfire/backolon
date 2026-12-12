@@ -29,9 +29,9 @@ export type DocNode =
 /** Documentation metadata tags, from header */
 export interface DocMetadata {
     tag: string;
-    type?: string;
+    type?: DocNode;
     name?: DocNode;
-    default?: string;
+    default?: DocNode;
     flags?: string[];
     groups?: DocMetadata[];
     description?: DocNode[];
@@ -74,7 +74,10 @@ export const firstLineRegex = (
     regex: RegExp,
     process: (
         match: RegExpExecArray,
-    ) => Omit<DocMetadata, "tag" | "groups" | "description">,
+    ) => Omit<DocMetadata, "tag" | "groups" | "description" | "type" | "default"> & {
+        type?: string;
+        default?: string;
+    },
 ): DocMetadataParser => {
     return (lines, tag) => {
         const firstLine = lines[0] ?? "",
@@ -87,12 +90,21 @@ export const firstLineRegex = (
                     : `${stringify(tag)} tag requires content`,
             );
         const e = firstLine.slice(match[0].length);
+        const { type, default: default_, ...rest } = process(match);
+        // type and default are code expressions: parse their inline markup
+        // here, once, so renderers just render the node -- a [[ref]] in one
+        // links because the author wrote it, not because a word in it
+        // happens to name something documented
+        const code = (s: string | undefined): DocNode | undefined =>
+            s === undefined ? undefined : ["c", ...parseInline(s)];
         return {
             tag,
             description: parseParagraphs(
                 e.length ? [e].concat(restLines) : restLines,
             ),
-            ...process(match),
+            ...rest,
+            type: code(type),
+            default: code(default_),
         };
     };
 };
@@ -166,20 +178,6 @@ export const entireFirstLineTag: DocMetadataParser = firstLineRegex(
 );
 
 /**
- * Metadata parser for a tag whose content is just a name (the extends tag): the
- * first word is the name, and any remaining lines are the description.
- * Everything else about the thing is nested tags.
- */
-export const simpleNameTag: DocMetadataParser = firstLineRegex(
-    /^\s*(\S*)\s*(-\s*)?/,
-    (match) => {
-        return {
-            name: match[1],
-        };
-    },
-);
-
-/**
  * Metadata parser for the parent tag on a grammar rule: the name of the rule
  * this one nests under in the documentation's semantic tree, plus whether this
  * rule's own entry starts open or closed there. It means nothing at runtime; it
@@ -218,11 +216,11 @@ export const ALL_TAGS: Record<string, DocMetadataParser> = {
     func: entireFirstLineTag,
     macro: entireFirstLineTag,
     // a class; its extends/props/constructor params nest
-    class: simpleNameTag,
+    class: emptyTag,
     // a plain value; its props nest
     value: valueWithTypeTag,
     // the base class of a class
-    extends: simpleNameTag,
+    extends: oneWordTag(),
     // code block gets a special var injected
     injected: paramTag,
     // Param of function or macro

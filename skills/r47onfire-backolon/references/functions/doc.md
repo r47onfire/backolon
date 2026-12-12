@@ -9,12 +9,12 @@ the callback, and all remaining lines (including the rest of the first line
 if the regex didn't match all of it) are passed to parseParagraphs to
 form the tag description.
 ```ts
-firstLineRegex(regex: RegExp, process: (match: RegExpExecArray) => Omit<DocMetadata, "tag" | "groups" | "description">): DocMetadataParser
+firstLineRegex(regex: RegExp, process: (match: RegExpExecArray) => Omit<DocMetadata, "tag" | "default" | "groups" | "description" | "type"> & { type?: string; default?: string }): DocMetadataParser
 ```
 **Parameters:**
 - `regex: RegExp` — Regex to match on the first line. It should be anchored to the
   start using `^`.
-- `process: (match: RegExpExecArray) => Omit<DocMetadata, "tag" | "groups" | "description">` — The callback that will be called on a successful match and
+- `process: (match: RegExpExecArray) => Omit<DocMetadata, "tag" | "default" | "groups" | "description" | "type"> & { type?: string; default?: string }` — The callback that will be called on a successful match and
   return the partial DocMetadata.
 **Returns:** `DocMetadataParser` — The new parser
 

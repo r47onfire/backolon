@@ -21,9 +21,9 @@ string | ["i", ...DocNode[]] | ["b", ...DocNode[]] | ["p", ...DocNode[]] | ["c",
 Documentation metadata tags, from header
 **Properties:**
 - `tag: string`
-- `type: string` (optional)
+- `type: DocNode` (optional)
 - `name: DocNode` (optional)
-- `default: string` (optional)
+- `default: DocNode` (optional)
 - `flags: string[]` (optional)
 - `groups: DocMetadata[]` (optional)
 - `description: DocNode[]` (optional)

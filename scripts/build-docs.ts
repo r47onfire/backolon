@@ -68,9 +68,8 @@ function renderNode(node: DocNode, refs: RefIndex): string {
             ];
             const href = refs.resolve(display, group, path ?? display);
             if (!href) return `<code>${e(display)}</code>`;
-            return `<a href="${e(href)}"${
-                /^https?:/.test(href) ? ' target="_blank"' : ""
-            }><code>${e(display)}</code></a>`;
+            return `<a href="${e(href)}"${/^https?:/.test(href) ? ' target="_blank"' : ""
+                }><code>${e(display)}</code></a>`;
         }
     }
 }
@@ -78,41 +77,29 @@ function renderNode(node: DocNode, refs: RefIndex): string {
 const renderBody = (doc: Doc, refs: RefIndex) =>
     doc.body.map((node) => renderNode(node, refs)).join("");
 
-/**
- * A name or type from a tag, in monospace, linked when it names a documented
- * member or rule. The renderer does not know what the tag means; it only knows
- * a name that resolves is worth linking.
- */
-function renderNameThing(text: string, refs: RefIndex): string {
-    return `<code>${text.replaceAll(/\w+/g, (match: string) => {
-        const href = refs.resolve(match, undefined, match);
-        return href ? `<a href="${e(href)}">${e(match)}</a>` : e(match);
-    })}</code>`;
-}
-
 /** Dumb meta tag renderer */
 function renderSingleMeta(meta: DocMetadata, refs: RefIndex): string {
     let head = [`<strong class="tag-name">${e(meta.tag)}</strong>`];
     if (typeof meta.name === "string" && meta.name)
-        head[0] += " " + renderNameThing(meta.name, refs);
+        head[0] += " " + renderNode(meta.name, refs);
     else if (isArray(meta.name))
         // a func/macro signature: a paragraph of code nodes, one per overload
         head.push(
             " " +
-                (meta.name as DocNode[])
-                    .slice(1)
-                    .map((sig) => renderNode(sig as DocNode, refs))
-                    .join(" | "),
+            (meta.name as DocNode[])
+                .slice(1)
+                .map((sig) => renderNode(sig as DocNode, refs))
+                .join(" | "),
         );
     for (const flag of meta.flags ?? [])
         head[0] += `<span class="doc-chip">${e(flag)}</span>`;
     if (meta.type)
         head.push(
-            `<span class="tag-annotation">type: </span>${renderNameThing(meta.type, refs)}`,
+            `<span class="tag-annotation">type: </span>${renderNode(meta.type, refs)}`,
         );
     if (meta.default !== undefined)
         head.push(
-            `<span class="tag-annotation">default: </span><code>${e(meta.default)}</code>`,
+            `<span class="tag-annotation">default: </span>${renderNode(meta.default, refs)}`,
         );
     const description = (meta.description ?? [])
         .map((node) => renderNode(node, refs))
@@ -158,8 +145,8 @@ function renderRule(rule: RuleDocs, refs: RefIndex): string {
     // text, read off its definition
     const terminal = rule.terminal
         ? `<div class="api-info">Matches ${rule.terminal
-              .map((t) => `<code>${e(JSON.stringify(t).slice(1, -1))}</code>`)
-              .join(" | ")}</div>`
+            .map((t) => `<code>${e(JSON.stringify(t).slice(1, -1))}</code>`)
+            .join(" | ")}</div>`
         : "";
     return [
         `<div class="api-item syntax" id="${ruleId(rule.name)}">`,

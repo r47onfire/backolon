@@ -74,11 +74,11 @@ If the specifier is a string, it is resolved against the current module's URL, s
 Modules are cached, so importing the same module twice returns the same module object, and its body only runs once.
 Importing never changes the importing module's grammar -- that is [[use]]'s job.
 .func import(spec)
-..param {string | URL} spec - where to load the module from. a string is resolved against the current module's URL, a URL object is used as-is
+..param {string | [[URL]]} spec - where to load the module from. a string is resolved against the current module's URL, a URL object is used as-is
 ..returns {Module} the loaded module
-..throws TypeError - the specifier is neither a string nor a URL
-..throws ModuleNotFoundError - no module exists at the resolved URL
-..throws CircularImportError - the module imports itself, directly or through a chain of imports, before it has finished loading`,
+..throws [[TypeError]] - the specifier is neither a string nor a URL
+..throws [[ModuleNotFoundError]] - no module exists at the resolved URL
+..throws [[CircularImportError]] - the module imports itself, directly or through a chain of imports, before it has finished loading`,
 );
 
 /**
@@ -106,8 +106,8 @@ From the next statement onward, the current module parses with the patched gramm
 .func use(module)
 ..param {Module} module - the module whose grammar patches to apply, usually the result of [[import]]
 ..returns {Module} the same module that was passed in
-..throws TypeError - if the argument is not a module
-..throws RuntimeError - if the current module is frozen (precompiled)`,
+..throws [[TypeError]] - if the argument is not a module
+..throws [[RuntimeError]] - if the current module is frozen (precompiled)`,
 );
 
 /**
@@ -251,47 +251,47 @@ Construct one with \`URL::("...")\`, or \`URL::("relative", base)\`.
             BackolonError: `The base class for ordinary errors.
 Catching this catches every normal Backolon error, but not [[RuntimeError]] or [[KeyboardInterrupt]], which derive directly from [[BaseBackolonError]].
 .class
-..extends BaseBackolonError`,
+..extends [[BaseBackolonError]]`,
             RuntimeError: `Something very unexpected went wrong.
 Usually a bug in the implementation, or a foreign JavaScript error that escaped into Backolon code.
 .class
-..extends BaseBackolonError`,
+..extends [[BaseBackolonError]]`,
             KeyboardInterrupt: `The user pressed the stop button.
 Raised by the host to interrupt a running task. It is not a subclass of [[BackolonError]], so ordinary error handling can safely use [[BackolonError]] as a catch-all without catching this.
 .class
-..extends BaseBackolonError`,
+..extends [[BaseBackolonError]]`,
             TypeError: `A value of the wrong type for the operation, such as calling a number or passing a non-string import specifier.
 .class
-..extends BackolonError`,
+..extends [[BackolonError]]`,
             ValueError: `A value of the right type, but invalid in some other way, such as repeating a sequence a non-integer number of times.
 .class
-..extends BackolonError`,
+..extends [[BackolonError]]`,
             NameError: `A name that is not bound in any enclosing scope, or an attribute that does not exist.
 .class
-..extends BackolonError`,
+..extends [[BackolonError]]`,
             SyntaxError: `Syntax that could not be parsed, or a form used where the grammar does not allow it.
 Raised when execution reaches the offending form, not when the file is loaded, so a syntax error in dead code won't fire.
 .class
-..extends BackolonError`,
+..extends [[BackolonError]]`,
             NotImplementedError: `A function or method that is not implemented, and there is no fallback. Typically used for "todo" stubs and abstract methods.
 Not to be confused with the [[NotImplemented]] singleton, which protocol methods return to decline an operation.
 .class
-..extends BackolonError`,
+..extends [[BackolonError]]`,
             ImportError: `The base class for errors that occur while importing a module.
 .class
-..extends BackolonError`,
+..extends [[BackolonError]]`,
             ModuleNotFoundError: `No module exists at the URL [[import]] resolved.
 .class
-..extends ImportError`,
+..extends [[ImportError]]`,
             CircularImportError: `A module tried to import itself, directly or through a chain of imports, before it finished loading.
 .class
-..extends ImportError`,
+..extends [[ImportError]]`,
             MathError: `An error in a mathematical operation.
 .class
-..extends ValueError`,
+..extends [[ValueError]]`,
             DivideByZeroError: `An operation that would produce an indeterminate form, such as division by zero, or inverting a singular matrix.
 .class
-..extends MathError`,
+..extends [[MathError]]`,
         },
     );
     // Builtins is the root of everything
@@ -343,7 +343,7 @@ Importing a module adds it here; the builtins module and this module are already
 .value {string}`,
             features: `A set of trait names describing this implementation and its host: the implementation, runtime, platform, and architecture, omitting whatever the host does not report.
 Test for a trait with \`in\` or \`has\`, as in \`sys.features has "linux"\`.
-.value {Set<string>}`,
+.value {[[Set#grammar:rich_collection]]<string>}`,
         },
     );
 };
