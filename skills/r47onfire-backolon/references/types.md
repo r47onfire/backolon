@@ -341,6 +341,15 @@ builtins/destructure.ts) on each subpattern with the corresponding part
 of the value. A node with no destructure handler is treated as a single
 target: it is resolved to a reference and the whole value is written
 through it.
+- `capture: Callable<Signature<["node"], never, [], never>, any>` (optional) — Handler to read the current value of this node as an assignment target,
+shaped like the target. It's the mirror image of `destructure`, used by
+old-assignment (`&lt;-`) to capture what a target held before the
+assignment. A composite pattern captures each subpattern (by calling
+`captureOldValue` in builtins/destructure.ts) and assembles the results
+into the pattern's shape; a node with no capture handler is a single
+location, read through its reference.
+
+The single parameter is the target expression being read.
 
 ## runtime/modules
 
@@ -377,31 +386,5 @@ R["length"] extends N ? R : _TupleOf<T, N, [T, ...R]>
 ```
 
 ### `Writable`
-`T` with all `readonly` modifiers removed.
-```ts
-{ -readonly [P in keyof T]: T[P] }
-```
-
-### `WrapUnionMembers`
-```ts
-T extends unknown ? [T] : never
-```
-
-### `CombinationTupleMembers`
-```ts
-T extends [] ? T : T extends [infer F, ...(infer R)] ? [...WrapUnionMembers<F>, ...CombinationTupleMembers<R>] : never
-```
-
-### `NoDuplicateElements`
-```ts
-T extends [] ? [] : T extends [infer F, ...(infer R)] ? F extends R[number] ? never : [F, ...NoDuplicateElements<R>] : never
-```
-
-### `UnionPermutations`
-```ts
-NoDuplicateElements<CombinationTupleMembers<Tuple<U, L>>>
-```
-
-### `DropFirst`
 
 <!-- truncated -->

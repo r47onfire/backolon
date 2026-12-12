@@ -13,10 +13,14 @@ describe("parents are well-formed", () => {
     const parseCache = new Map<string, Doc>();
     test.each(Object.entries(backolonGrammar))("%s", (name, entry) => {
         const path = [name];
-        for(;;) {
+        for (;;) {
             const parent = parentCache.getOrInsertComputed(path[0]!, (x) => {
-                const parsed = parseCache.getOrInsertComputed(backolonGrammar[x]!.doc!, (str) => parseDoc(str, ALL_TAGS)!);
-                return parsed.meta.find(m => m.tag === "parent")?.name as string;
+                const parsed = parseCache.getOrInsertComputed(
+                    backolonGrammar[x]!.doc!,
+                    (str) => parseDoc(str, ALL_TAGS)!,
+                );
+                return parsed.meta.find((m) => m.tag === "parent")
+                    ?.name as string;
             });
             if (!parent) break;
             expect(path).not.toContain(parent);

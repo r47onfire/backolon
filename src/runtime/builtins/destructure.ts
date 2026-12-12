@@ -41,6 +41,30 @@ export function* destructure(
 }
 
 /**
+ * Read the current value of an assignment target, shaped like the target: the
+ * mirror image of {@link destructure}. If the target's grammar entry has a
+ * `capture` hook, the hook assembles the shape from its subpatterns' captures;
+ * any other target is a single location, read through its reference.
+ */
+export function* captureOldValue(
+    ctx: Context,
+    assignmentTarget: CSTNode<any>,
+): TaskGen<any> {
+    const rule = currentModule(ctx)!.grammar[assignmentTarget.type];
+    if (rule?.capture !== undefined) {
+        return yield* callValue(
+            ctx,
+            rule.capture,
+            rule,
+            [assignmentTarget],
+            true,
+        );
+    }
+    const ref = yield* nodeToRef(ctx, assignmentTarget);
+    return yield* callValue(ctx, ref.__get__, ref, []);
+}
+
+/**
  * Assign a right-hand side form to a target form (a plain assignment, in either
  * direction). This is the one place the two assignment mechanisms meet: a
  * target whose grammar entry has a `destructure` hook is a composite pattern,

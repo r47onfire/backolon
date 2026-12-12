@@ -46,7 +46,11 @@ import {
     type TryCatchHandler,
 } from "../trycatch";
 import type { TaskGen } from "../vm";
-import { assignOrDestructure, destructure } from "./destructure";
+import {
+    assignOrDestructure,
+    captureOldValue,
+    destructure,
+} from "./destructure";
 import { BackolonGrammarHooks } from "./hooks";
 
 function* forceToCSTNode(ctx: Context, node: any): TaskGen<CSTNode<any>> {
@@ -276,6 +280,22 @@ export const makeDestructureFunc = (
 export const nameValue: FormImpl = function* (ctx, node) {
     return new RefWrapper(new NameRef(ctx.env, leafText(node)));
 };
+
+type CaptureImpl = (ctx: Context, node: CSTNode<any>) => TaskGen<any>;
+
+/**
+ * Build a capture handler from its implementation, the way
+ * {@link makeDestructureFunc} builds a destructure handler.
+ */
+export const makeCaptureFunc = (
+    impl: CaptureImpl,
+): BackolonGrammarHooks["capture"] =>
+    new Builtin<Signature<["node"], never, [], never>, any>(function* (
+        ctx,
+        node,
+    ) {
+        return yield* impl(ctx, yield* forceToCSTNode(ctx, node));
+    }, FORM_SIG);
 
 /** Destructuring into a name: declare it, or write through its reference. */
 export const nameDestructure: DestructureImpl = function* (
@@ -572,6 +592,27 @@ export const collectionDestructure: DestructureImpl = function* (
 };
 
 /**
+ * Capturing a collection pattern's current value, shaped like the pattern: a
+ * list of the subpatterns' captures, or an object of them by key for a map
+ * pattern. The mirror image of {@link collectionDestructure}.
+ */
+export const collectionCapture: CaptureImpl = function* (ctx, node) {
+    const children = node.children!;
+    if (children.some((item) => item.type === "kw")) {
+        const obj: Record<string, any> = {};
+        for (const item of children) {
+            if (item.type !== "kw") continue;
+            const { 0: keyNode, 1: subpattern } = item.children!;
+            obj[leafText(keyNode!)] = yield* captureOldValue(ctx, subpattern!);
+        }
+        return obj;
+    }
+    const arr: any[] = [];
+    for (const item of children) arr.push(yield* captureOldValue(ctx, item));
+    return arr;
+};
+
+/**
  * An assignment operator's implementation. `op` is "=" for a plain assignment,
  * "&&" or "||" for a short-circuiting one, or a binary operator's name ("add",
  * "mul", ...) for a compound one.
@@ -613,6 +654,21 @@ const assignmentFactory = (op: string): FormImpl =>
 export const makeAugmentedAssignment = (
     op: string,
 ): BackolonGrammarHooks["run"] => makeFormFunc(assignmentFactory(op));
+
+/**
+ * Old-assignment (`target <- value`): assign like `=`, but evaluate to what the
+ * target held before -- for a destructuring pattern, a value shaped like the
+ * pattern with the old values substituted in. The old value is captured before
+ * the right side is evaluated, so a right side that assigns the target itself
+ * does not disturb it. The target's parts are resolved once for the capture and
+ * again for the assignment.
+ */
+export const oldAssignmentImpl: FormImpl = function* (ctx, node) {
+    const { 0: targetNode, 1: valueNode } = node.children!;
+    const old = yield* captureOldValue(ctx, targetNode!);
+    yield* assignOrDestructure(ctx, targetNode!, valueNode!);
+    return old;
+};
 
 /**
  * A binary operator node's implementation: both operands are evaluated, then

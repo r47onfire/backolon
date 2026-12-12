@@ -934,6 +934,39 @@ describe("references", () => {
     testTest(test, "assign_rev puts the value on the left", (vm) => {
         expectEval(vm, "42 -> x\nx", 42, [], { x: 0 });
     });
+    testTest(test, "old-assignment evaluates to the old value", (vm) => {
+        expectEval(vm, "[x <- 5, x]", [1, 5], [], { x: 1 });
+        const obj: Record<string, any> = { y: 0 };
+        expectEval(vm, "[obj.y <- 3, obj.y]", [0, 3], [], { obj });
+        expect(obj.y).toBe(3);
+        // the old value is captured before the right side runs
+        expectEval(vm, "[x <- (x = 5), x]", [1, 5], [], { x: 1 });
+    });
+    testTest(
+        test,
+        "old-assignment into a pattern evaluates to the old shape",
+        (vm) => {
+            // the swap idiom: old values in the pattern's shape, then swapped
+            expectEval(vm, "[[a, b] <- [b, a], a, b]", [[1, 2], 2, 1], [], {
+                a: 1,
+                b: 2,
+            });
+            expectEval(
+                vm,
+                "[[x: a, y: b] <- [x: 10, y: 20], a, b]",
+                [{ x: 1, y: 2 }, 10, 20],
+                [],
+                { a: 1, b: 2 },
+            );
+            expectEval(
+                vm,
+                "[[a, [b, c]] <- [7, [8, 9]], a, b, c]",
+                [[1, [2, 3]], 7, 8, 9],
+                [],
+                { a: 1, b: 2, c: 3 },
+            );
+        },
+    );
     testTest(test, "compound assignment on a name", (vm) => {
         expectEval(vm, "x += 5\nx", 15, [], { x: 10 });
     });

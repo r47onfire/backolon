@@ -16,7 +16,8 @@ const paramTag: DocMetadataParser
 ```
 
 ### `valueWithTypeTag`
-Parser for a value/returns tag (pretty common) with the form `{type} - description`
+Parser for a value/returns tag (pretty common) with the form `{type} -
+description`
 ```ts
 const valueWithTypeTag: DocMetadataParser
 ```
@@ -308,6 +309,25 @@ pattern.
 const collectionDestructure: DestructureImpl
 ```
 
+### `collectionCapture`
+Capturing a collection pattern's current value, shaped like the pattern: a
+list of the subpatterns' captures, or an object of them by key for a map
+pattern. The mirror image of collectionDestructure.
+```ts
+const collectionCapture: CaptureImpl
+```
+
+### `oldAssignmentImpl`
+Old-assignment (`target &lt;- value`): assign like `=`, but evaluate to what the
+target held before -- for a destructuring pattern, a value shaped like the
+pattern with the old values substituted in. The old value is captured before
+the right side is evaluated, so a right side that assigns the target itself
+does not disturb it. The target's parts are resolved once for the capture and
+again for the assignment.
+```ts
+const oldAssignmentImpl: FormImpl
+```
+
 ### `comparisonImpl`
 A comparison chain: each adjacent pair is compared in turn, with each operand
 evaluated exactly once; the chain is the Boolean conjunction of its links.
@@ -520,24 +540,5 @@ a falsy one declines, leaving the error to propagate -- possibly to be
 resumed by an outer handler, which lands execution back inside the body with
 the `with` still in effect. An error that unwinds as a throw is offered to
 `__exit__` the same way, unless the handler already presented it. On every
-other exit -- normal completion, `break`/`continue`, an unsuppressed throw --
-`__exit__` runs with `null`; non-error exits cannot be suppressed.
-```ts
-const withImpl: FormImpl
-```
-
-### `alwaysImpl`
-`always @(names...) ... end`: reactive watchers. Only variable names can be
-watched -- only `Env` can store watchers, and it stores them per name. The
-body runs once at registration, then again whenever any watched name is
-assigned (watchers fire on assignment, not on `let`). The watchers are
-registered after the first run, so the body's own assignments during it don't
-retrigger it. The value is the first run's value.
-```ts
-const alwaysImpl: FormImpl
-```
-
-### `fnImpl`
-`fn(params) ... end`: a Lambda over the body, closing over the current
 
 <!-- truncated -->

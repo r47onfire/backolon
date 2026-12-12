@@ -132,7 +132,10 @@ export const paramTag: DocMetadataParser = firstLineRegex(
     },
 );
 
-/** Parser for a value/returns tag (pretty common) with the form `{type} - description` */
+/**
+ * Parser for a value/returns tag (pretty common) with the form `{type} -
+ * description`
+ */
 export const valueWithTypeTag: DocMetadataParser = firstLineRegex(
     /^\s*(?:\{([^}]*)\}\s*)?\s*(-\s*)?/,
     (match) => {
@@ -187,15 +190,13 @@ export const simpleNameTag: DocMetadataParser = firstLineRegex(
  * rule's own entry starts open or closed there. It means nothing at runtime; it
  * only organizes the docs.
  */
-export const oneWordTag = (wordRegex = /()/): DocMetadataParser => firstLineRegex(
-    /^\s*(\S+)/,
-    (match) => {
+export const oneWordTag = (wordRegex = /()/): DocMetadataParser =>
+    firstLineRegex(/^\s*(\S+)/, (match) => {
         if (!wordRegex.test(match[1]!)) throw new Error("invalid word");
         return {
             name: match[1],
         };
-    },
-);
+    });
 
 /**
  * Metadata parsers for docstrings. A docstring is summary paragraphs, then a

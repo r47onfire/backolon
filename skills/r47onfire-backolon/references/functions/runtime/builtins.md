@@ -22,6 +22,19 @@ destructure(ctx: Context, assignmentTarget: CSTNode<any>, assignedValue: any, cr
   declares name leaves in `env` instead of writing through them.
 **Returns:** `TaskGen<any>`
 
+### `captureOldValue`
+Read the current value of an assignment target, shaped like the target: the
+mirror image of destructure. If the target's grammar entry has a
+`capture` hook, the hook assembles the shape from its subpatterns' captures;
+any other target is a single location, read through its reference.
+```ts
+captureOldValue(ctx: Context, assignmentTarget: CSTNode<any>): TaskGen<any>
+```
+**Parameters:**
+- `ctx: Context`
+- `assignmentTarget: CSTNode<any>`
+**Returns:** `TaskGen<any>`
+
 ### `assignOrDestructure`
 Assign a right-hand side form to a target form (a plain assignment, in either
 direction). This is the one place the two assignment mechanisms meet: a
@@ -125,6 +138,16 @@ makeDestructureFunc(impl: DestructureImpl): Callable<Signature<["node", "value",
 **Parameters:**
 - `impl: DestructureImpl`
 **Returns:** `Callable<Signature<["node", "value", "create"], never, [], never>, any> | undefined`
+
+### `makeCaptureFunc`
+Build a capture handler from its implementation, the way
+makeDestructureFunc builds a destructure handler.
+```ts
+makeCaptureFunc(impl: CaptureImpl): Callable<Signature<["node"], never, [], never>, any> | undefined
+```
+**Parameters:**
+- `impl: CaptureImpl`
+**Returns:** `Callable<Signature<["node"], never, [], never>, any> | undefined`
 
 ### `makeAugmentedAssignment`
 A ready run handler for an assignment operator node.

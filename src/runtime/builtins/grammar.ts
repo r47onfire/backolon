@@ -45,6 +45,7 @@ import {
     bodyExprsImpl,
     callImpl,
     cascadeImpl,
+    collectionCapture,
     collectionDestructure,
     collectionValue,
     comparisonImpl,
@@ -68,6 +69,7 @@ import {
     letBlockImpl,
     letLoopImpl,
     makeAugmentedAssignment,
+    makeCaptureFunc,
     makeBinaryMethod,
     makeDestructureFunc,
     makeFormFunc,
@@ -81,6 +83,7 @@ import {
     normalPredicateImpl,
     notImpl,
     numberValue,
+    oldAssignmentImpl,
     optionImpl,
     posImpl,
     quasiquoteImpl,
@@ -1025,7 +1028,7 @@ The left side may be a destructuring pattern.
 .protocol set
 .parent assign_op`,
         def: op("operator", "<-"),
-        run: makeAugmentedAssignment("="),
+        run: makeFormFunc(oldAssignmentImpl),
     },
     normal_assign: {
         doc: `Assignment evaluating to the new value being assigned.
@@ -2244,6 +2247,7 @@ see [[rich_collection]]
         ),
         run: makeFormFunc(collectionValue),
         destructure: makeDestructureFunc(collectionDestructure),
+        capture: makeCaptureFunc(collectionCapture),
     },
     ws_comma: {
         doc: `[[comma]] with surrounding whitespace.
