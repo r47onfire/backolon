@@ -65,8 +65,10 @@ parseHeaderAndSummary(lines: string[], parsers: Record<string, DocMetadataParser
 ### `parseInline`
 Parses the inline markup of a single line into DocNodes. Supports
 `**bold**`, `*italic*`, `` `code` ``, and `[[reference]]`s (optionally
-`[[display#path]]` or `[[display#group:path]]`); a backslash escapes the
-following character so it is treated as literal text.
+`[[display#path]]`, where path is a full dotted anchor like
+`core:builtins.__grammar__.while`, or a URL); a backslash escapes the
+following character so it is treated as literal text. If the URL needs to
+include `]]` then it should be percent-encoded as `%5D%5D`.
 ```ts
 parseInline(s: string): DocNode[]
 ```

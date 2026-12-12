@@ -1,4 +1,4 @@
-import packageJSON from "../../package.json" with { type: "json" };
+import type { Documented } from "../doc";
 import {
     BackolonError,
     BaseBackolonError,
@@ -15,13 +15,13 @@ import {
     RuntimeError,
     ValueError,
 } from "../errors/classes";
-import type { Documented } from "../doc";
 import { Builtin, ONE_ARG_SIG, Signature } from "../obj/builtin_function";
 import { NotImplemented } from "../obj/not_implemented";
 import { bool, type Callable } from "../obj/protocol";
 import { Identifier, objectEntries, Writable } from "../utils";
-import { Module, currentModule } from "./modules/module";
+import { currentModule, Module } from "./modules/module";
 import { handleError } from "./trycatch";
+import { getVersion } from "./version.macro" with { type: "macro" };
 import type { BackolonVM } from "./vm";
 
 export const moduleHelper = <T extends Identifier>(
@@ -300,7 +300,7 @@ Not to be confused with the [[NotImplemented]] singleton, which protocol methods
 };
 
 /** The version of this Backolon implementation. */
-const VERSION = packageJSON.version;
+const VERSION = getVersion();
 
 const byteorder =
     new Uint8Array(new Uint16Array([0x0102]).buffer)[0] === 0x02
@@ -343,7 +343,7 @@ Importing a module adds it here; the builtins module and this module are already
 .value {string}`,
             features: `A set of trait names describing this implementation and its host: the implementation, runtime, platform, and architecture, omitting whatever the host does not report.
 Test for a trait with \`in\` or \`has\`, as in \`sys.features has "linux"\`.
-.value {[[Set#grammar:rich_collection]]<string>}`,
+.value {[[Set#core:builtins.__grammar__.rich_collection]]<string>}`,
         },
     );
 };

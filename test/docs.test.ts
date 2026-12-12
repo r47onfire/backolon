@@ -26,7 +26,7 @@ const items = objectEntries(makeVMWithBuiltins().modules).flatMap(
 const ok = items.filter(([, doc]) => doc);
 const todo = items.filter(([, doc]) => !doc);
 test.each(ok)("%s", (name, doc) => {
-    console.log(JSON.stringify(parseDoc(doc, ALL_TAGS)));
+    parseDoc(doc, ALL_TAGS);
 });
 test.todo.each(todo)("%s", (name, doc) => {
     parseDoc(doc, ALL_TAGS);

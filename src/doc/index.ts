@@ -24,7 +24,7 @@ export type DocNode =
     | ["o", ...DocNode[]]
     | ["l", index: number | null, ...DocNode[]]
     | ["r", code: string]
-    | ["r", display: string, group: string | undefined, path: string];
+    | ["r", display: string, path: string];
 
 /** Documentation metadata tags, from header */
 export interface DocMetadata {
@@ -396,8 +396,10 @@ export const parseHeaderAndSummary = (
 /**
  * Parses the inline markup of a single line into {@link DocNode}s. Supports
  * `**bold**`, `*italic*`, `` `code` ``, and `[[reference]]`s (optionally
- * `[[display#path]]` or `[[display#group:path]]`); a backslash escapes the
- * following character so it is treated as literal text.
+ * `[[display#path]]`, where path is a full dotted anchor like
+ * `core:builtins.__grammar__.while`, or a URL); a backslash escapes the
+ * following character so it is treated as literal text. If the URL needs to
+ * include `]]` then it should be percent-encoded as `%5D%5D`.
  */
 export const parseInline = (s: string): DocNode[] => {
     const root = [0] as any as DocNode[];
@@ -428,32 +430,14 @@ export const parseInline = (s: string): DocNode[] => {
             continue;
         }
         // [[ref]]
-        // [[ref#link]]
-        // [[ref#group:link]]
+        // [[display#path]]
         if (s.startsWith("[[", i)) {
             const j = s.indexOf("]]", i);
             if (j !== -1) {
                 const full = s.slice(i + 2, j);
-                const match = /^(.+?)#(?:(.+?):)?(.+)$/.exec(full);
-                if (!match) {
-                    last(stack).push(["r", full]);
-                } else {
-                    if (/^https?$/.test(match[2]!)) {
-                        last(stack).push([
-                            "r",
-                            match[1]!,
-                            ,
-                            match[2]! + ":" + match[3]!,
-                        ]);
-                    } else {
-                        last(stack).push([
-                            "r",
-                            match[1]!,
-                            match[2]!,
-                            match[3]!,
-                        ]);
-                    }
-                }
+                const match = /^(.+?)#(.+)$/.exec(full);
+                if (!match) last(stack).push(["r", full]);
+                else last(stack).push(["r", match[1]!, match[2]!]);
                 i = j + 2;
                 continue;
             }

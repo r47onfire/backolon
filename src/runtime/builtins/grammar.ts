@@ -1805,7 +1805,7 @@ See [[quote]].
     },
     rich_collection: {
         doc: `Rich collection.
-Transforms a list or object into a [[Set]] or [[Map]] respectively.
+Transforms a list or object into a [[Set#core:builtins.__grammar__.rich_collection]] or [[Map#core:builtins.__grammar__.rich_collection]] respectively.
 .parent func_prefix_op`,
         def: op("operator", "%"),
         run: makeFormFunc(richCollectionImpl),
@@ -1905,13 +1905,13 @@ Reads the value it points at.
     },
     sym: {
         doc: `Turn the name into an interned symbol.
-See [[Symbol.for]].
+See [[Symbol.for#https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Symbol/for]].
 .parent member_prefix_op`,
         def: op("operator", ":"),
     },
     unique_sym: {
         doc: `Turns the name into an non-interned symbol.
-See [[Symbol()]], as opposed to [[sym]].
+See [[Symbol()#https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Symbol/Symbol]], as opposed to [[sym]].
 .parent member_prefix_op`,
         def: op("operator", "::"),
     },

@@ -7,33 +7,42 @@ const e = Bun.escapeHTML;
 /** Anchor id for a module member, e.g. "core:builtins.import". */
 const memberId = (moduleName: string, memberName: string) =>
     `${moduleName}.${memberName}`;
-/** Anchor id for a grammar rule, e.g. "grammar-while". */
-const ruleId = (ruleName: string) => `grammar-${ruleName}`;
+/**
+ * Anchor id for a grammar rule: the grammar lives under the builtins module,
+ * e.g. "core:builtins.**grammar**.while".
+ */
+const ruleId = (ruleName: string) => `core:builtins.__grammar__.${ruleName}`;
 
 /**
- * Resolves [[references]] in docstrings to anchors: a bare name finds a module
- * member first, then a grammar rule; [[display#group:path]] names the group
- * explicitly ("grammar" or a module name).
+ * Resolves [[references]] in docstrings to anchors. Everything documented has a
+ * universally unique dotted path (module.member, or
+ * core:builtins.**grammar**.rule for grammar rules), so a reference is either a
+ * bare name -- module member first, then grammar rule -- or the full path after
+ * a #: [[display#core:builtins.**grammar**.while]].
  */
 class RefIndex {
     #byName = new Map<string, string>();
+    #anchors = new Set<string>();
     constructor(docs: DocsData) {
-        for (const rule of docs.grammar)
+        for (const rule of docs.grammar) {
             this.#byName.set(rule.name, `#${ruleId(rule.name)}`);
-        for (const mod of docs.modules)
-            for (const member of mod.members)
+            this.#anchors.add(ruleId(rule.name));
+        }
+        for (const mod of docs.modules) {
+            this.#anchors.add(mod.name);
+            for (const member of mod.members) {
                 this.#byName.set(
                     member.name,
                     `#${memberId(mod.name, member.name)}`,
                 );
+                this.#anchors.add(memberId(mod.name, member.name));
+            }
+        }
+        this.#anchors.add("core:builtins.__grammar__");
     }
-    resolve(
-        group: string | undefined,
-        path: string,
-    ): [href: string, target?: string | undefined] {
+    resolve(path: string): [href: string, target?: string | undefined] {
         if (/^https?:/.test(path)) return [path, "_blank"];
-        if (group === "grammar") return [`#${ruleId(path)}`];
-        if (group) return [`#${memberId(group, path)}`];
+        if (this.#anchors.has(path)) return [`#${path}`];
         if (!this.#byName.has(path)) throw new Error("Unknown name " + path);
         return [this.#byName.get(path)!];
     }
@@ -63,12 +72,8 @@ function renderNode(node: DocNode, refs: RefIndex): string {
             return `<li${index !== undefined ? ` value="${index}"` : ""}>${simple(items)}</li>`;
         }
         case "r": {
-            const [display, group, path] = rest as [
-                string,
-                string | undefined,
-                string | undefined,
-            ];
-            const [href, target] = refs.resolve(group, path ?? display);
+            const [display, path] = rest as [string, string | undefined];
+            const [href, target] = refs.resolve(path ?? display);
             if (!href)
                 return `<a class="redlink"><code>${e(display)}</code></a>`;
             return `<a href="${e(href)}"${target ? ` target="${e(target)}"` : ""}><code>${e(display)}</code></a>`;
@@ -182,8 +187,7 @@ function renderRuleTree(rules: RuleDocs[]): string {
 
 export function docsToHTML(docs: DocsData) {
     const refs = new RefIndex(docs);
-    const moduleAnchor = (name: string) =>
-        `module-${name.replace(/[^a-z0-9]+/gi, "-")}`;
+    const moduleAnchor = (name: string) => name;
     // the grammar is builtin, so it nests under the builtins module
     const grammarIn = (modName: string) => modName === "core:builtins";
 
@@ -193,7 +197,7 @@ export function docsToHTML(docs: DocsData) {
         for (const member of mod.members)
             sidebar += `<a class="nav-entry ${memberKind(member.doc)}" href="#${memberId(mod.name, member.name)}">${e(member.name)}</a>`;
         if (grammarIn(mod.name)) {
-            sidebar += `<details open><summary><a href="#grammar">Grammar</a></summary>`;
+            sidebar += `<details open><summary><a href="#core:builtins.__grammar__">Grammar</a></summary>`;
             sidebar += renderRuleTree(docs.grammar);
             sidebar += "</details>";
         }
@@ -206,7 +210,7 @@ export function docsToHTML(docs: DocsData) {
         for (const member of mod.members)
             html += renderMember(mod.name, member, refs);
         if (grammarIn(mod.name)) {
-            html += `<h3 id="grammar">Grammar</h3>`;
+            html += `<h3 id="core:builtins.__grammar__">Grammar</h3>`;
             for (const rule of docs.grammar) html += renderRule(rule, refs);
         }
         html += "</section>";

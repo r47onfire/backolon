@@ -16,7 +16,7 @@ test("all resolve", async () => {
         sidebar.indexOf("Grammar"),
     );
     expect(html.indexOf("core:builtins")).toBeLessThan(
-        html.indexOf('id="grammar"'),
+        html.indexOf('id="core:builtins.__grammar__"'),
     );
     for (const el of parseHTML(sidebar + html).document.querySelectorAll(
         "[href]",
@@ -27,5 +27,5 @@ test("all resolve", async () => {
     }
     // every rule and member is a scroll target exactly once
     for (const rule of docs.grammar)
-        expect(ids).toContain(`grammar-${rule.name}`);
+        expect(ids).toContain(`core:builtins.__grammar__.${rule.name}`);
 });

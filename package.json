@@ -35,7 +35,7 @@
         "type": "git",
         "url": "https://github.com/r47onfire/backolon.git"
     },
-    "homepage": "https://r47onfire.github.io/backolon",
+    "homepage": "https://backolon.js.org/",
     "devDependencies": {
         "@gitlab-org/jsfuzz": "gitlab:gitlab-org/security-products/analyzers/fuzzers/jsfuzz",
         "@r47onfire/lyra": "github:r47onfire/lyra",
