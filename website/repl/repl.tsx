@@ -155,7 +155,7 @@ function ErrorView({ error }: { error: unknown }) {
         return (
             <div class="error">
                 <span class="error-name">Error</span>:{" "}
-                {String((error as any)?.message ?? error)}
+                {String((error as any)?.stack ?? error)}
             </div>
         );
     let message: string;
@@ -169,7 +169,13 @@ function ErrorView({ error }: { error: unknown }) {
     const frames = compressStackTree(LinkedList_toArray(error.traceback));
     return (
         <div class="error">
-            <span class="error-name">{error.name}</span>: {message}
+            <span class="error-name">
+                {vm.builtins.bindings
+                    .entries()
+                    .find(([, value]) => error.constructor === value)![0] ??
+                    error.name}
+            </span>
+            : {message}
             {frames.length > 0 ? (
                 <ul class="traceback">
                     {frames.map((node) => (
@@ -187,7 +193,7 @@ function ErrorView({ error }: { error: unknown }) {
             ) : error.cause !== undefined ? (
                 <div class="error-cause">
                     <span class="error-cause-label">caused by:</span>{" "}
-                    {String((error.cause as any)?.message ?? error.cause)}
+                    {String((error.cause as any)?.stack ?? error.cause)}
                 </div>
             ) : (
                 ""
@@ -377,12 +383,19 @@ function addActiveCell(source = "") {
             cancelCurrentInput?.();
         };
         stopButton.addEventListener("click", requestStop);
-        cell.addEventListener("keydown", (event) => {
-            if (event.ctrlKey && event.key === "c" && !event.shiftKey) {
+        // Global ^C handler (but also don't intercept copy on windows)
+        const ctrlC = (event: KeyboardEvent) => {
+            if (
+                event.ctrlKey &&
+                event.key === "c" &&
+                !event.shiftKey &&
+                !window.getSelection()?.toString()
+            ) {
                 event.preventDefault();
                 requestStop();
             }
-        });
+        };
+        window.addEventListener("keydown", ctrlC);
         runButton.replaceWith(stopButton);
         input.replaceWith(locked);
         cell.append(output);
@@ -396,8 +409,9 @@ function addActiveCell(source = "") {
                 appendOutput(`=> ${showValue(result)}\n`, "result");
         } catch (error) {
             output.append(<ErrorView error={error} />);
-            console.error(error);
+            console.log({ error });
         } finally {
+            window.removeEventListener("keydown", ctrlC);
             currentOutput = undefined;
             stopButton.remove();
         }
@@ -406,7 +420,7 @@ function addActiveCell(source = "") {
     };
     runButton.addEventListener("click", run);
     cell.addEventListener("keydown", (event) => {
-        if (event.key === "Enter" && !event.shiftKey) {
+        if (event.key === "Enter" && event.shiftKey) {
             event.preventDefault();
             run();
         }
@@ -416,8 +430,8 @@ function addActiveCell(source = "") {
 addActiveCell(
     [
         `## Welcome to the Backolon REPL!`,
-        `## Enter runs a cell; Shift+Enter adds a line.`,
+        `## Enter adds a line; Shift+Enter runs a cell.`,
         `let greet = fn(name) "Hello, \\(name)!"`,
-        `print greet input "Your name: "`,
+        `input "Your name: " |> greet it |> print it`,
     ].join("\n"),
 );

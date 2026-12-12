@@ -22,7 +22,7 @@
         "build:website": "bun run clean-docs && bun run build --minify && bun typedoc && bun run scripts/build-website.ts",
         "dev": "bun run --parallel \"dev:*\"",
         "dev:serve": "python3 -m http.server -d docs",
-        "dev:watch": "bun nodemon -e js,json,ts,css,md,html,bk -i docs -w src -w website -w scripts --exec \"bun run build:website\"",
+        "dev:watch": "bun nodemon -e js,json,ts,tsx,css,md,html,bk -i docs -w src -w website -w scripts --exec \"bun run build:website\"",
         "fuzz": "bun run build-for-fuzzer && ./scripts/fuzz.sh",
         "test": "BUN_JSC_useTailCalls=0 bun test",
         "test:watch": "bun run test --watch",
