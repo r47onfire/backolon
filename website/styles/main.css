@@ -686,6 +686,8 @@ footer {
 
 .inline-input-field {
     flex: 1;
+    resize: none;
+    overflow: hidden;
     font: inherit;
     color: inherit;
     background: var(--bg1);
@@ -697,6 +699,14 @@ footer {
 .inline-input-field:focus {
     outline: none;
     border-color: var(--accent);
+}
+
+.cell-output .stdout {
+    color: var(--text1);
+}
+
+.cell-output .stdin {
+    color: var(--success);
 }
 
 .cell-output .result {

@@ -14,6 +14,7 @@ import {
     highlightToHTML,
     Importer,
     IndexResolver,
+    KeyboardInterrupt,
     Lambda,
     Module,
     StackEntryKind,
@@ -26,6 +27,8 @@ import {
 // from use()) persist across cells like a notebook kernel.
 
 let currentOutput: HTMLElement | undefined;
+/** Cancels the inline input currently waiting, if any (Stop / Ctrl-C). */
+let cancelCurrentInput: (() => void) | undefined;
 
 class ReplVM extends BackolonVM {
     constructor() {
@@ -238,10 +241,13 @@ function appendOutput(text: string, className: string) {
     currentOutput.append(<pre class={className}>{text}</pre>);
 }
 
-/** Ask for a line of input inline in the current cell's output. */
-function inlineInput(label: string): Promise<string> {
-    return new Promise((resolve) => {
-        const field = <input class="inline-input-field" type="text" />;
+/** Ask for input inline in the current cell's output. */
+function inlineInput(label: string): Promise<string | null> {
+    return new Promise((resolve, reject) => {
+        // a textarea, not an input: Shift+Enter must be able to add lines
+        const field = (
+            <textarea class="inline-input-field" rows="1"></textarea>
+        ) as HTMLTextAreaElement;
         const submit = (
             <button class="inline-input-submit" title="Submit input (Enter)">
                 &#9166;
@@ -249,33 +255,63 @@ function inlineInput(label: string): Promise<string> {
         );
         const row = (
             <div class="inline-input">
-                <span class="inline-input-label">{label}</span>
+                <span class="stdout">{label}</span>
                 {field}
                 {submit}
             </div>
         );
         currentOutput?.append(row);
-        (field as HTMLInputElement).focus();
+        field.focus();
         let done = false;
+        const freeze = (answer: string) => {
+            row.replaceWith(
+                <pre>
+                    <span class="stdout">{label}</span>
+                    <span class="stdin">
+                        {answer}
+                        {"\n"}
+                    </span>
+                </pre>,
+            );
+        };
         const finish = () => {
             if (done) return;
             done = true;
-            const answer = (field as HTMLInputElement).value;
-            // freeze it: prompt and answer as plain output text
-            row.replaceWith(
-                <pre class="stdin">
-                    {label}
-                    {answer}
-                    {"\n"}
-                </pre>,
-            );
-            resolve(answer);
+            cancelCurrentInput = undefined;
+            freeze(field.value);
+            resolve(field.value);
         };
+        const interrupt = () => {
+            if (done) return;
+            done = true;
+            cancelCurrentInput = undefined;
+            freeze(field.value + "^C");
+            reject(new KeyboardInterrupt());
+        };
+        const eof = () => {
+            if (done) return;
+            done = true;
+            cancelCurrentInput = undefined;
+            freeze(field.value + "^D");
+            resolve(null);
+        };
+        cancelCurrentInput = interrupt;
         submit.addEventListener("click", finish);
+        field.addEventListener("input", () => {
+            field.style.height = "auto";
+            field.style.height = field.scrollHeight + "px";
+        });
         field.addEventListener("keydown", (event) => {
-            if ((event as KeyboardEvent).key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
+            const e = event as KeyboardEvent;
+            if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
                 finish();
+            } else if (e.ctrlKey && e.key === "c") {
+                e.preventDefault();
+                interrupt();
+            } else if (e.ctrlKey && e.key === "d") {
+                e.preventDefault();
+                eof();
             }
         });
     });
@@ -334,7 +370,19 @@ function addActiveCell(source = "") {
                 &#9632; Stop
             </button>
         );
-        stopButton.addEventListener("click", () => (stop = true));
+        const requestStop = () => {
+            stop = true;
+            // if parked on an input box, cancel it now: shouldStop alone
+            // would only be noticed after the input is submitted
+            cancelCurrentInput?.();
+        };
+        stopButton.addEventListener("click", requestStop);
+        cell.addEventListener("keydown", (event) => {
+            if (event.ctrlKey && event.key === "c" && !event.shiftKey) {
+                event.preventDefault();
+                requestStop();
+            }
+        });
         runButton.replaceWith(stopButton);
         input.replaceWith(locked);
         cell.append(output);
