@@ -151,7 +151,6 @@ export const throwsTag: DocMetadataParser = firstLineRegex(
     (match) => {
         return {
             type: match[1],
-            flags: ["error"],
         };
     },
 );

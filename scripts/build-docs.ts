@@ -84,10 +84,10 @@ const renderBody = (doc: Doc, refs: RefIndex) =>
  * a name that resolves is worth linking.
  */
 function renderNameThing(text: string, refs: RefIndex): string {
-    const href = refs.resolve(text, undefined, text);
-    return href
-        ? `<a href="${e(href)}"><code>${e(text)}</code></a>`
-        : `<code>${e(text)}</code>`;
+    return `<code>${text.replaceAll(/\w+/g, (match: string) => {
+        const href = refs.resolve(match, undefined, match);
+        return href ? `<a href="${e(href)}">${e(match)}</a>` : e(match);
+    })}</code>`;
 }
 
 /** Dumb meta tag renderer */
