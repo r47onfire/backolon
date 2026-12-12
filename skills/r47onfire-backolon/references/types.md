@@ -312,6 +312,14 @@ Generator<PromiseLike<any>, T, any>
 
 ## runtime/builtins
 
+### `CapturedTarget`
+A resolved assignment target: a single reference, or a tree of them shaped
+like a destructuring pattern (a list for a list pattern, an object by key for
+a map pattern).
+```ts
+Ref | CapturedTarget[] | { [key: string]: CapturedTarget }
+```
+
 ### `BackolonGrammarHooks`
 **Properties:**
 - `doc: string` (optional) — Documentation for this grammar rule, in the docstring format
@@ -341,15 +349,17 @@ builtins/destructure.ts) on each subpattern with the corresponding part
 of the value. A node with no destructure handler is treated as a single
 target: it is resolved to a reference and the whole value is written
 through it.
-- `capture: Callable<Signature<["node"], never, [], never>, any>` (optional) — Handler to read the current value of this node as an assignment target,
-shaped like the target. It's the mirror image of `destructure`, used by
-old-assignment (`&lt;-`) to capture what a target held before the
-assignment. A composite pattern captures each subpattern (by calling
-`captureOldValue` in builtins/destructure.ts) and assembles the results
-into the pattern's shape; a node with no capture handler is a single
-location, read through its reference.
+- `capture: Callable<Signature<["node"], never, [], never>, any>` (optional) — Handler to resolve this node as an assignment target into a tree of
+references shaped like the target. It's the mirror image of
+`destructure`, used by old-assignment (`&lt;-`) so the target is resolved
+once, read for its old value, and written through the same references. A
+composite pattern captures each subpattern (by calling `captureTarget` in
+builtins/destructure.ts) and assembles the results into the pattern's
+shape -- a list of captures for a list pattern, an object of captures by
+key for a map pattern. A node with no capture handler is a single
+location, resolved to its reference.
 
-The single parameter is the target expression being read.
+The single parameter is the target expression being resolved.
 
 ## runtime/modules
 
@@ -368,23 +378,5 @@ NebulaPatchOp<string, BackolonGrammarHooks>
 ## utils
 
 ### `Tuple`
-A tuple of exactly `N` elements of type `T` (or a plain `T[]` when `N` is a
-general `number`).
-```ts
-N extends N ? number extends N ? T[] : _TupleOf<T, N, []> : never
-```
-
-### `_TupleOf`
-Recursive builder for Tuple: prepends `T` until `R` has `N` elements.
-```ts
-R["length"] extends N ? R : _TupleOf<T, N, [T, ...R]>
-```
-
-### `AnyTuple`
-```ts
-{ [I in keyof T]: E }
-```
-
-### `Writable`
 
 <!-- truncated -->

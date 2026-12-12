@@ -47,15 +47,17 @@ export interface BackolonGrammarHooks {
         any
     >;
     /**
-     * Handler to read the current value of this node as an assignment target,
-     * shaped like the target. It's the mirror image of `destructure`, used by
-     * old-assignment (`<-`) to capture what a target held before the
-     * assignment. A composite pattern captures each subpattern (by calling
-     * `captureOldValue` in builtins/destructure.ts) and assembles the results
-     * into the pattern's shape; a node with no capture handler is a single
-     * location, read through its reference.
+     * Handler to resolve this node as an assignment target into a tree of
+     * references shaped like the target. It's the mirror image of
+     * `destructure`, used by old-assignment (`<-`) so the target is resolved
+     * once, read for its old value, and written through the same references. A
+     * composite pattern captures each subpattern (by calling `captureTarget` in
+     * builtins/destructure.ts) and assembles the results into the pattern's
+     * shape -- a list of captures for a list pattern, an object of captures by
+     * key for a map pattern. A node with no capture handler is a single
+     * location, resolved to its reference.
      *
-     * The single parameter is the target expression being read.
+     * The single parameter is the target expression being resolved.
      */
     capture?: Callable<Signature<["node"], never, [], never>, any>;
 }

@@ -48,8 +48,11 @@ import {
 import type { TaskGen } from "../vm";
 import {
     assignOrDestructure,
-    captureOldValue,
+    captureTarget,
     destructure,
+    readCaptured,
+    writeCaptured,
+    type CapturedTarget,
 } from "./destructure";
 import { BackolonGrammarHooks } from "./hooks";
 
@@ -592,23 +595,26 @@ export const collectionDestructure: DestructureImpl = function* (
 };
 
 /**
- * Capturing a collection pattern's current value, shaped like the pattern: a
- * list of the subpatterns' captures, or an object of them by key for a map
- * pattern. The mirror image of {@link collectionDestructure}.
+ * Capturing a collection pattern as a tree of references shaped like the
+ * pattern: a list of the subpatterns' captures, or an object of them by key for
+ * a map pattern. The mirror image of {@link collectionDestructure}.
  */
 export const collectionCapture: CaptureImpl = function* (ctx, node) {
     const children = node.children!;
     if (children.some((item) => item.type === "kw")) {
-        const obj: Record<string, any> = {};
-        for (const item of children) {
+        const obj: Record<string, CapturedTarget> = {};
+        for (let i = 0; i < children.length; i++) {
+            const item = children[i]!;
             if (item.type !== "kw") continue;
             const { 0: keyNode, 1: subpattern } = item.children!;
-            obj[leafText(keyNode!)] = yield* captureOldValue(ctx, subpattern!);
+            obj[leafText(keyNode!)] = yield* captureTarget(ctx, subpattern!);
         }
         return obj;
     }
-    const arr: any[] = [];
-    for (const item of children) arr.push(yield* captureOldValue(ctx, item));
+    const arr: CapturedTarget[] = [];
+    for (let i = 0; i < children.length; i++) {
+        arr.push(yield* captureTarget(ctx, children[i]!));
+    }
     return arr;
 };
 
@@ -658,15 +664,25 @@ export const makeAugmentedAssignment = (
 /**
  * Old-assignment (`target <- value`): assign like `=`, but evaluate to what the
  * target held before -- for a destructuring pattern, a value shaped like the
- * pattern with the old values substituted in. The old value is captured before
- * the right side is evaluated, so a right side that assigns the target itself
- * does not disturb it. The target's parts are resolved once for the capture and
- * again for the assignment.
+ * pattern with the old values substituted in. The target is resolved once into
+ * a tree of references, read, and then written through the same references, so
+ * nothing written once is evaluated twice. The old value is read before the
+ * right side is evaluated, so a right side that assigns the target itself does
+ * not disturb it.
  */
 export const oldAssignmentImpl: FormImpl = function* (ctx, node) {
     const { 0: targetNode, 1: valueNode } = node.children!;
-    const old = yield* captureOldValue(ctx, targetNode!);
-    yield* assignOrDestructure(ctx, targetNode!, valueNode!);
+    const captured = yield* captureTarget(ctx, targetNode!);
+    const old = yield* readCaptured(ctx, captured);
+    if (captured instanceof Ref) {
+        // a single location: write through __set__ with the form, exactly
+        // like a plain assignment, so a lazy assign override still applies
+        const ref = captured as Ref;
+        yield* callValue(ctx, ref.__set__, ref, [valueNode!], false);
+    } else {
+        const value = yield* ctx.task.eval(valueNode!, ctx, []);
+        yield* writeCaptured(ctx, captured, value);
+    }
     return old;
 };
 

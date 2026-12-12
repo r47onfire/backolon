@@ -310,9 +310,9 @@ const collectionDestructure: DestructureImpl
 ```
 
 ### `collectionCapture`
-Capturing a collection pattern's current value, shaped like the pattern: a
-list of the subpatterns' captures, or an object of them by key for a map
-pattern. The mirror image of collectionDestructure.
+Capturing a collection pattern as a tree of references shaped like the
+pattern: a list of the subpatterns' captures, or an object of them by key for
+a map pattern. The mirror image of collectionDestructure.
 ```ts
 const collectionCapture: CaptureImpl
 ```
@@ -320,10 +320,11 @@ const collectionCapture: CaptureImpl
 ### `oldAssignmentImpl`
 Old-assignment (`target &lt;- value`): assign like `=`, but evaluate to what the
 target held before -- for a destructuring pattern, a value shaped like the
-pattern with the old values substituted in. The old value is captured before
-the right side is evaluated, so a right side that assigns the target itself
-does not disturb it. The target's parts are resolved once for the capture and
-again for the assignment.
+pattern with the old values substituted in. The target is resolved once into
+a tree of references, read, and then written through the same references, so
+nothing written once is evaluated twice. The old value is read before the
+right side is evaluated, so a right side that assigns the target itself does
+not disturb it.
 ```ts
 const oldAssignmentImpl: FormImpl
 ```
@@ -539,6 +540,5 @@ suppresses the error and ends the `with` early with the verdict as its value;
 a falsy one declines, leaving the error to propagate -- possibly to be
 resumed by an outer handler, which lands execution back inside the body with
 the `with` still in effect. An error that unwinds as a throw is offered to
-`__exit__` the same way, unless the handler already presented it. On every
 
 <!-- truncated -->

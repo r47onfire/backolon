@@ -1,8 +1,13 @@
 import type { CSTNode } from "@r47onfire/nebula";
+import { isArray } from "lib0/array";
 import { type Context } from "..";
+import { BTypeError } from "../../errors/classes";
 import { directAssign, nodeToRef } from "../../obj/protocol";
+import { AttrRef, Ref } from "../../obj/ref";
+import { objectEntries } from "../../utils";
 import { callValue } from "../call";
 import { currentModule } from "../modules/module";
+import { handleError } from "../trycatch";
 import { type TaskGen } from "../vm";
 
 /**
@@ -41,15 +46,24 @@ export function* destructure(
 }
 
 /**
- * Read the current value of an assignment target, shaped like the target: the
- * mirror image of {@link destructure}. If the target's grammar entry has a
- * `capture` hook, the hook assembles the shape from its subpatterns' captures;
- * any other target is a single location, read through its reference.
+ * A resolved assignment target: a single reference, or a tree of them shaped
+ * like a destructuring pattern (a list for a list pattern, an object by key for
+ * a map pattern).
  */
-export function* captureOldValue(
+export type CapturedTarget =
+    Ref | CapturedTarget[] | { [key: string]: CapturedTarget };
+
+/**
+ * Resolve an assignment target into a {@link CapturedTarget}, evaluating the
+ * target's parts exactly once: the mirror image of {@link destructure}. If the
+ * target's grammar entry has a `capture` hook, the hook assembles the tree from
+ * its subpatterns' captures; any other target is a single location, resolved to
+ * its reference.
+ */
+export function* captureTarget(
     ctx: Context,
     assignmentTarget: CSTNode<any>,
-): TaskGen<any> {
+): TaskGen<CapturedTarget> {
     const rule = currentModule(ctx)!.grammar[assignmentTarget.type];
     if (rule?.capture !== undefined) {
         return yield* callValue(
@@ -60,8 +74,68 @@ export function* captureOldValue(
             true,
         );
     }
-    const ref = yield* nodeToRef(ctx, assignmentTarget);
-    return yield* callValue(ctx, ref.__get__, ref, []);
+    return yield* nodeToRef(ctx, assignmentTarget);
+}
+
+/** Read a captured target's current value, shaped like the target. */
+export function* readCaptured(
+    ctx: Context,
+    captured: CapturedTarget,
+): TaskGen<any> {
+    if (captured instanceof Ref) {
+        const ref = captured as Ref;
+        return yield* callValue(ctx, ref.__get__, ref, []);
+    }
+    if (isArray(captured)) {
+        const arr: any[] = [];
+        for (let i = 0; i < captured.length; i++)
+            arr.push(yield* readCaptured(ctx, captured[i]!));
+        return arr;
+    }
+    const obj: Record<string, any> = {};
+    const entries = objectEntries(captured as Record<string, any>);
+    for (let i = 0; i < entries.length; i++) {
+        const { 0: key, 1: value } = entries[i]!;
+        obj[key] = yield* readCaptured(ctx, value);
+    }
+    return obj;
+}
+
+/**
+ * Write an already-evaluated value through a captured target, distributing it
+ * over the tree the way {@link destructure} distributes over a pattern.
+ */
+export function* writeCaptured(
+    ctx: Context,
+    captured: CapturedTarget,
+    value: any,
+): TaskGen<void> {
+    if (captured instanceof Ref) {
+        yield* (captured as Ref).set(ctx, value);
+        return;
+    }
+    const mismatch = () =>
+        handleError(
+            ctx,
+            new BTypeError("backolon.variable.destructure_mismatch", [value]),
+        );
+    if (isArray(captured)) {
+        if (!isArray(value)) return yield* mismatch();
+        for (let i = 0; i < captured.length; i++)
+            yield* writeCaptured(ctx, captured[i]!, value[i]);
+        return;
+    }
+    if (value === null || typeof value !== "object") return yield* mismatch();
+    const entries = objectEntries(captured as Record<string, any>);
+    for (let i = 0; i < entries.length; i++) {
+        const { 0: key, 1: item } = entries[i]!;
+        const ref = new AttrRef(value, key);
+        yield* writeCaptured(
+            ctx,
+            item,
+            yield* callValue(ctx, ref.__get__, ref, []),
+        );
+    }
 }
 
 /**

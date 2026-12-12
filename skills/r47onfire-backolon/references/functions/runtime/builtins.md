@@ -22,18 +22,41 @@ destructure(ctx: Context, assignmentTarget: CSTNode<any>, assignedValue: any, cr
   declares name leaves in `env` instead of writing through them.
 **Returns:** `TaskGen<any>`
 
-### `captureOldValue`
-Read the current value of an assignment target, shaped like the target: the
-mirror image of destructure. If the target's grammar entry has a
-`capture` hook, the hook assembles the shape from its subpatterns' captures;
-any other target is a single location, read through its reference.
+### `captureTarget`
+Resolve an assignment target into a CapturedTarget, evaluating the
+target's parts exactly once: the mirror image of destructure. If the
+target's grammar entry has a `capture` hook, the hook assembles the tree from
+its subpatterns' captures; any other target is a single location, resolved to
+its reference.
 ```ts
-captureOldValue(ctx: Context, assignmentTarget: CSTNode<any>): TaskGen<any>
+captureTarget(ctx: Context, assignmentTarget: CSTNode<any>): TaskGen<CapturedTarget>
 ```
 **Parameters:**
 - `ctx: Context`
 - `assignmentTarget: CSTNode<any>`
+**Returns:** `TaskGen<CapturedTarget>`
+
+### `readCaptured`
+Read a captured target's current value, shaped like the target.
+```ts
+readCaptured(ctx: Context, captured: CapturedTarget): TaskGen<any>
+```
+**Parameters:**
+- `ctx: Context`
+- `captured: CapturedTarget`
 **Returns:** `TaskGen<any>`
+
+### `writeCaptured`
+Write an already-evaluated value through a captured target, distributing it
+over the tree the way destructure distributes over a pattern.
+```ts
+writeCaptured(ctx: Context, captured: CapturedTarget, value: any): TaskGen<void>
+```
+**Parameters:**
+- `ctx: Context`
+- `captured: CapturedTarget`
+- `value: any`
+**Returns:** `TaskGen<void>`
 
 ### `assignOrDestructure`
 Assign a right-hand side form to a target form (a plain assignment, in either

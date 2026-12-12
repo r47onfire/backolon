@@ -967,6 +967,24 @@ describe("references", () => {
             );
         },
     );
+    testTest(test, "old-assignment evaluates the target only once", (vm) => {
+        const tick = mockBuiltin();
+        const arr = [10, 20];
+        expect(
+            vm.evalStr("[arr.(tick()) <- 99, arr]", { arr, tick: tick.fn }),
+        ).toEqual([20, [10, 99]]);
+        expect(tick.count).toBe(1);
+        const tick2 = mockBuiltin();
+        const arr2 = [10, 20];
+        expect(
+            vm.evalStr("[[arr2.(tick()), b] <- [99, 2], arr2, b]", {
+                arr2,
+                b: 0,
+                tick: tick2.fn,
+            }),
+        ).toEqual([[20, 0], [10, 99], 2]);
+        expect(tick2.count).toBe(1);
+    });
     testTest(test, "compound assignment on a name", (vm) => {
         expectEval(vm, "x += 5\nx", 15, [], { x: 10 });
     });
