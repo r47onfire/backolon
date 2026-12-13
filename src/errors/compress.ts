@@ -7,7 +7,7 @@ import {
 import { locationsEqual, Span } from "@r47onfire/nebula";
 import { Identifier } from "../utils";
 
-export const enum StackEntryKind {
+export enum StackEntryKind {
     SYNTAX,
     FUNCTION,
     MACRO_EXPANSION_RESULT,
