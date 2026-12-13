@@ -131,13 +131,30 @@ function frameLabel(node: Extract<StackTreeNode, { leaf: true }>) {
 // (every cell's source) lives in the URL hash, fflate-compressed, so a
 // link shares the notebook.
 
+function numberLines(html: string): string {
+    const open: string[] = [];
+    return html
+        .split("\n")
+        .map((line) => {
+            const reopened = open.join("");
+            for (const tag of line.match(/<span[^>]*>|<\/span>/g) ?? []) {
+                if (tag === "</span>") open.pop();
+                else open.push(tag);
+            }
+            return `<span class="code-line">${reopened}${line}${"</span>".repeat(open.length)}</span>`;
+        })
+        .join("");
+}
+
 codeInput.registerTemplate(
     "backolon",
     new codeInput.Template(
         (codeElement: HTMLElement) => {
-            codeElement.innerHTML = highlightToHTML(
-                codeElement.textContent ?? "",
-                replModule.grammar,
+            codeElement.innerHTML = numberLines(
+                highlightToHTML(
+                    codeElement.textContent ?? "",
+                    replModule.grammar,
+                ),
             );
         },
         false,
@@ -473,7 +490,11 @@ function inlineInput(label: string): Promise<string | null> {
     return new Promise((resolve, reject) => {
         // a textarea, not an input: Shift+Enter must be able to add lines
         const field = (
-            <textarea class="inline-input-field" rows="1" placeholder="Shift+Enter for multiple lines"></textarea>
+            <textarea
+                class="inline-input-field"
+                rows="1"
+                placeholder="Shift+Enter for multiple lines"
+            ></textarea>
         ) as HTMLTextAreaElement;
         const submit = (
             <button class="inline-input-submit" title="Submit input (Enter)">
