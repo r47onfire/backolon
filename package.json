@@ -19,11 +19,12 @@
     "scripts": {
         "build": "bun run clean-dist && bun run scripts/build.ts",
         "build-for-fuzzer": "bun run scripts/build-for-fuzzer.ts",
+        "fuzz": "bun run build-for-fuzzer && mkdir -p test/fuzz/inputs && bun jsfuzz dist/fuzzer_main.js test/fuzz/inputs --only-ascii true",
+        "clean-fuzz": "find test/fuzz/inputs -mindepth 1 -maxdepth 1 -type f ! -name .gitignore -delete",
         "build:website": "bun run clean-docs && bun run build --minify && bun typedoc && bun run scripts/build-website.ts",
         "dev": "bun run --parallel \"dev:*\"",
         "dev:serve": "python3 -m http.server -d docs",
         "dev:watch": "bun nodemon -e js,json,ts,tsx,css,md,html,bk -i docs -w src -w website -w scripts --exec \"bun run build:website\"",
-        "fuzz": "bun run build-for-fuzzer && mkdir -p test/fuzz/inputs && bun jsfuzz dist/fuzzer_main.js test/fuzz/inputs --only-ascii true",
         "manualfuzz": "bun run build-for-fuzzer && bun run test/fuzz/manualfuzz.ts",
         "test": "BUN_JSC_useTailCalls=0 bun test",
         "test:watch": "bun run test --watch",

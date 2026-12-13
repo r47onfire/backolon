@@ -1,8 +1,9 @@
 import { LinkedList_toArray } from "@r47onfire/game-math";
 import { format } from "@r47onfire/lyra";
 import codeInput from "@webcoder49/code-input";
+import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
 import Indent from "@webcoder49/code-input/plugins/indent.mjs";
-import { isArray } from "lib0/array";
+import { isArray, last } from "lib0/array";
 import { max } from "lib0/math";
 import {
     BackolonVM,
@@ -213,10 +214,11 @@ function ErrorView({ error }: { error: unknown }) {
 }
 
 // ---------------------------------------------------------------------------
-// Cells: one active input at the bottom, like a normal REPL. Enter (or the
-// Run button) runs it and locks it into the history above -- highlighted,
-// read-only, output attached -- and a fresh empty cell takes its place.
-// Shift+Enter is a newline, so cells can hold multiple lines.
+// Cells: notebook-style. Every cell stays editable and can be re-run;
+// Shift+Enter (or Run) runs it, output attaches below, and running the
+// last cell appends a fresh one. Enter is a newline. The whole session
+// (every cell's source) lives in the URL hash, fflate-compressed, so a
+// link shares the notebook.
 
 codeInput.registerTemplate(
     "backolon",
@@ -324,22 +326,60 @@ function inlineInput(label: string): Promise<string | null> {
     });
 }
 
-function addActiveCell(source = "") {
+const cells: { input: HTMLTextAreaElement }[] = [];
+
+const toBase64Url = (bytes: Uint8Array) =>
+    bytes
+        .toBase64()
+        .replaceAll("+", "-")
+        .replaceAll("/", "_")
+        .replace(/=+$/, "");
+const fromBase64Url = (text: string) =>
+    Uint8Array.fromBase64(text.replaceAll("-", "+").replaceAll("_", "/"));
+
+/** Put every cell's source in the hash, so the URL shares the session. */
+function saveToHash() {
+    const sources = cells.map((c) => c.input.value);
+    const packed = toBase64Url(deflateSync(strToU8(JSON.stringify(sources))));
+    history.replaceState(null, "", `#${packed}`);
+}
+
+function loadFromHash(): string[] | undefined {
+    if (!location.hash || location.hash === "#") return undefined;
+    try {
+        const parsed = JSON.parse(
+            strFromU8(inflateSync(fromBase64Url(location.hash.slice(1)))),
+        );
+        if (isArray(parsed) && parsed.every((x) => typeof x === "string"))
+            return parsed;
+    } catch (e: any) {
+        return [[
+            "##[[",
+            "Error loading from URL hash:",
+            String(e?.stack ?? e),
+            "##]]"
+        ].join("\n")];
+    }
+    return undefined;
+}
+
+function addCell(source = "", focus = true) {
     cellCount++;
     const number = cellCount;
     const input = (
         <code-input
             class="code-input_autogrow_height"
             template="backolon"
-            placeholder="Type Backolon here; Enter runs it"
+            placeholder="Type Backolon here; Shift+Enter runs it"
         ></code-input>
     ) as HTMLTextAreaElement;
     input.value = source;
     const runButton = (
-        <button class="cell-run" title="Run cell (Enter)">
+        <button class="cell-run" title="Run cell (Shift+Enter)">
             &#9654; Run
         </button>
     );
+    const output = <div class="cell-output" />;
     const cell = (
         <section class="cell active">
             <div class="cell-toolbar">
@@ -347,30 +387,23 @@ function addActiveCell(source = "") {
                 {runButton}
             </div>
             {input}
+            {output}
         </section>
     );
     notebook.append(cell);
-    input.focus?.();
+    const entry = { input };
+    cells.push(entry);
+    if (focus) input.focus?.();
+    input.addEventListener("input", saveToHash);
 
-    let ran = false;
+    let running = false;
     const run = async () => {
-        if (ran) return;
-        ran = true;
+        if (running) return;
+        running = true;
         const text: string = input.value;
-        // Lock the cell: swap the editor for highlighted, read-only code.
-        const locked = (
-            <pre class="cell-source">
-                <code class="language-backolon"></code>
-            </pre>
-        );
-        locked.querySelector("code")!.innerHTML = highlightToHTML(
-            text,
-            replModule.grammar,
-        );
-        const output = <div class="cell-output" />;
-        cell.classList.remove("active");
+        output.replaceChildren();
+        saveToHash();
 
-        // stop button
         let stop = false;
         const stopButton = (
             <button class="cell-stop" title="Interrupt running code">
@@ -398,8 +431,6 @@ function addActiveCell(source = "") {
         };
         window.addEventListener("keydown", ctrlC);
         runButton.replaceWith(stopButton);
-        input.replaceWith(locked);
-        cell.append(output);
 
         currentOutput = output;
         const url = new URL(`repl:cell-${number}`);
@@ -414,12 +445,16 @@ function addActiveCell(source = "") {
         } finally {
             window.removeEventListener("keydown", ctrlC);
             currentOutput = undefined;
-            stopButton.remove();
+            stopButton.replaceWith(runButton);
+            running = false;
         }
-        if (!output.childNodes.length) output.remove();
-        addActiveCell();
+        // running the last cell appends a fresh one, notebook-style
+        if (last(cells) === entry) addCell();
     };
     runButton.addEventListener("click", run);
+    // capture phase: code-input's own keydown handler on the textarea
+    // would otherwise insert the newline before this runs, so running a
+    // cell with the cursor mid-line would edit the source first
     cell.addEventListener(
         "keydown",
         (event) => {
@@ -431,13 +466,20 @@ function addActiveCell(source = "") {
         },
         true,
     );
+    return entry;
 }
 
-addActiveCell(
-    [
-        `## Welcome to the Backolon REPL!`,
-        `## Enter adds a line; Shift+Enter runs a cell.`,
-        `let greet = fn(name) "Hello, \\(name)!"`,
-        `input "Your name: " |> greet it |> print it`,
-    ].join("\n"),
-);
+const shared = loadFromHash();
+if (shared?.length) {
+    for (const source of shared) addCell(source, false);
+    last(cells)?.input.focus?.();
+} else {
+    addCell(
+        [
+            `## Welcome to the Backolon REPL!`,
+            `## Enter adds a line; Shift+Enter runs a cell.`,
+            `let greet = fn(name) "Hello, \\(name)!"`,
+            `input "Your name: " |> greet it |> print it`,
+        ].join("\n"),
+    );
+}
