@@ -680,6 +680,13 @@ footer {
     font-size: 0.9em;
 }
 
+.shared-output-note {
+    color: var(--text2);
+    font-style: italic;
+    font-size: 0.85em;
+    margin-bottom: 0.4rem;
+}
+
 .cell-output pre {
     background: none;
     border: none;

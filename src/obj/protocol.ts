@@ -143,7 +143,7 @@ export function* bool(ctx: Context, value: any): TaskGen<boolean> {
 }
 
 export function* length(ctx: Context, value: any): TaskGen<number> {
-    const method = value.__len__;
+    const method = value?.__len__;
     if (!method)
         return yield* handleError(
             ctx,

@@ -12,7 +12,7 @@ import {
     Task,
     ValueError,
 } from "../src";
-import { drive, makeBareVM } from "./utils";
+import { drive, makeBareVM, makeVMWithBuiltins } from "./utils";
 
 const vm = makeBareVM();
 const task = new Task(vm, "test", 0);
@@ -447,4 +447,9 @@ describe("totalOrdering", () => {
         expect(eq(a, b)).toBeFalse();
         expect(calls).toEqual(["sub.__eq__"]);
     });
+});
+
+test("length of undefined does not panic", () => {
+    const vm = makeVMWithBuiltins();
+    expect(() => vm.evalStr("#8 .8")).toThrow("backolon.eval.no_length");
 });

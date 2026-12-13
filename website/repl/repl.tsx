@@ -326,7 +326,7 @@ function inlineInput(label: string): Promise<string | null> {
     });
 }
 
-const cells: { input: HTMLTextAreaElement }[] = [];
+const cells: { input: HTMLTextAreaElement; output: HTMLElement }[] = [];
 
 const toBase64Url = (bytes: Uint8Array) =>
     bytes
@@ -339,31 +339,81 @@ const fromBase64Url = (text: string) =>
 
 /** Put every cell's source in the hash, so the URL shares the session. */
 function saveToHash() {
-    const sources = cells.map((c) => c.input.value);
-    const packed = toBase64Url(deflateSync(strToU8(JSON.stringify(sources))));
+    const session = cells.map((c) => ({
+        source: c.input.value,
+        // the output as rendered, so a shared session shows what the
+        // author saw; restored output is marked as shared, not run here
+        output: (() => {
+            const clone = c.output.cloneNode(true) as HTMLElement;
+            clone.querySelector(".shared-output-note")?.remove();
+            return clone.innerHTML || undefined;
+        })(),
+    }));
+    const packed = toBase64Url(deflateSync(strToU8(JSON.stringify(session))));
     history.replaceState(null, "", `#${packed}`);
 }
 
-function loadFromHash(): string[] | undefined {
+/**
+ * Restored output comes from the URL, so it is untrusted HTML: keep only the
+ * tags and the class attribute our own output rendering produces.
+ */
+function sanitizeOutput(html: string): DocumentFragment {
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    const allowed = new Set(["PRE", "DIV", "SPAN", "BR"]);
+    const walk = (node: Node) => {
+        for (const child of [...node.childNodes]) {
+            if (child instanceof Element) {
+                if (!allowed.has(child.tagName)) {
+                    child.replaceWith(...child.childNodes);
+                    continue;
+                }
+                for (const attr of [...child.attributes])
+                    if (attr.name !== "class") child.removeAttribute(attr.name);
+            }
+            walk(child);
+        }
+    };
+    walk(template.content);
+    return template.content;
+}
+
+type SharedCell = { source: string; output?: string };
+
+function loadFromHash(): SharedCell[] | undefined {
     if (!location.hash || location.hash === "#") return undefined;
     try {
         const parsed = JSON.parse(
             strFromU8(inflateSync(fromBase64Url(location.hash.slice(1)))),
         );
         if (isArray(parsed) && parsed.every((x) => typeof x === "string"))
+            return parsed.map((source) => ({ source }));
+        if (
+            isArray(parsed) &&
+            parsed.every(
+                (x) =>
+                    x &&
+                    typeof x.source === "string" &&
+                    (x.output === undefined || typeof x.output === "string"),
+            )
+        )
             return parsed;
     } catch (e: any) {
-        return [[
-            "##[[",
-            "Error loading from URL hash:",
-            String(e?.stack ?? e),
-            "##]]"
-        ].join("\n")];
+        return [
+            {
+                source: [
+                    "##[[",
+                    "Error loading from URL hash:",
+                    String(e?.stack ?? e),
+                    "##]]",
+                ].join("\n"),
+            },
+        ];
     }
     return undefined;
 }
 
-function addCell(source = "", focus = true) {
+function addCell(source = "", focus = true, sharedOutput?: string) {
     cellCount++;
     const number = cellCount;
     const input = (
@@ -391,8 +441,14 @@ function addCell(source = "", focus = true) {
         </section>
     );
     notebook.append(cell);
-    const entry = { input };
+    const entry = { input, output };
     cells.push(entry);
+    if (sharedOutput) {
+        output.append(
+            <div class="shared-output-note">shared output</div>,
+            sanitizeOutput(sharedOutput),
+        );
+    }
     if (focus) input.focus?.();
     input.addEventListener("input", saveToHash);
 
@@ -447,6 +503,7 @@ function addCell(source = "", focus = true) {
             currentOutput = undefined;
             stopButton.replaceWith(runButton);
             running = false;
+            saveToHash();
         }
         // running the last cell appends a fresh one, notebook-style
         if (last(cells) === entry) addCell();
@@ -471,7 +528,7 @@ function addCell(source = "", focus = true) {
 
 const shared = loadFromHash();
 if (shared?.length) {
-    for (const source of shared) addCell(source, false);
+    for (const { source, output } of shared) addCell(source, false, output);
     last(cells)?.input.focus?.();
 } else {
     addCell(
