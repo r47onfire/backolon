@@ -87,6 +87,13 @@ const RichFrameView = ({ frame }: { frame: RichFrame }): HTMLElement => {
         );
     return (
         <li class="frame">
+            {frame.kind !== undefined ? (
+                <span class="doc-chip frame-kind">
+                    {StackEntryKind[frame.kind]?.toLowerCase().replaceAll("_", " ")}
+                </span>
+            ) : (
+                ""
+            )}{" "}
             <span class="frame-location">at </span>
             <span class="frame-name">{frame.label}</span>{" "}
             <span class="frame-location">

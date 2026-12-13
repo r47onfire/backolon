@@ -32,19 +32,23 @@ const importButton = makeImportButton({
         saveToHash(cells);
     },
 });
-const verbositySlider = (
-    <input
-        type="range"
-        min={StackEntryKind.SYNTAX}
-        max={StackEntryKind.CONTROL_FLOW}
-        step="1"
-        value={String(globalPreferences.errorVerbosity)}
-        title="Traceback verbosity"
-    />
-) as HTMLInputElement;
-verbositySlider.addEventListener("input", () => {
+const verbositySelect = (
+    <select title="Traceback verbosity">
+        {Object.values(StackEntryKind)
+            .filter((kind): kind is StackEntryKind => typeof kind === "number")
+            .map((kind) => (
+                <option
+                    value={String(kind)}
+                    selected={kind === globalPreferences.errorVerbosity}
+                >
+                    up to {StackEntryKind[kind].toLowerCase().replaceAll("_", " ")}
+                </option>
+            ))}
+    </select>
+) as HTMLSelectElement;
+verbositySelect.addEventListener("change", () => {
     updatePreferences((p) => {
-        p.errorVerbosity = Number(verbositySlider.value);
+        p.errorVerbosity = Number(verbositySelect.value);
         return p;
     });
 });
@@ -53,7 +57,7 @@ notebook.before(
         {exportButton}
         {importButton}
         <label class="verbosity-label">
-            Traceback verbosity: {verbositySlider}
+            Traceback verbosity: {verbositySelect}
         </label>
     </div>,
 );
