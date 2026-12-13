@@ -62,7 +62,11 @@ class ReplVM extends BackolonVM {
 }
 
 const vm = new ReplVM();
-const replModule = vm.createAndCacheModule(new URL("repl:main"), null);
+let replModule: Module;
+function initializeModule() {
+    replModule = vm.createAndCacheModule(new URL("repl:main"), null);
+}
+initializeModule();
 
 /** Source of every cell run, by the URL its code ran under, for tracebacks. */
 const sources = new Map<string, string>();
@@ -143,7 +147,6 @@ codeInput.registerTemplate(
 );
 
 const notebook = document.querySelector("#notebook")!;
-let cellCount = 0;
 
 /**
  * One cell output, in nbformat shape (the .ipynb JSON format): stream text, an
@@ -202,9 +205,7 @@ function appendOutput(text: string, className: string) {
     });
 }
 
-/**
- * Consecutive streams share one <pre>
- */
+/** Consecutive streams share one <pre> */
 function renderOutputs(outputs: CellOutput[]): HTMLElement[] {
     const rendered: HTMLElement[] = [];
     let streamPre: HTMLElement | undefined;
@@ -672,8 +673,7 @@ function loadFromHash(): NotebookCell[] | undefined {
 }
 
 function addCell(source = "", focus = true, shared?: NotebookCell) {
-    cellCount++;
-    const number = cellCount;
+    const number = cells.length + 1;
     const input = (
         <code-input
             class="code-input_autogrow_height"
@@ -827,6 +827,17 @@ exportButton.addEventListener("click", () => {
 });
 const importButton = <button class="notebook-button">Import</button>;
 importButton.addEventListener("click", () => {
+    const isDefault =
+        cells.length === 1 &&
+        cells[0]!.input.value === defaultSource &&
+        cells[0]!.outputs.length === 0;
+    if (
+        !isDefault &&
+        !confirm(
+            "Importing replaces your current cells and resets the environment. Continue?",
+        )
+    )
+        return;
     const picker = document.createElement("input");
     picker.type = "file";
     picker.accept = ".bknb,.ipynb,application/json";
@@ -837,6 +848,8 @@ importButton.addEventListener("click", () => {
         if (!imported?.length) return;
         notebook.replaceChildren();
         cells.length = 0;
+        sources.clear();
+        initializeModule();
         for (const cell of imported) addCell(cell.source.join(""), false, cell);
         saveToHash();
     });
@@ -849,17 +862,17 @@ notebook.before(
     </div>,
 );
 
+const defaultSource = [
+    `## Welcome to the Backolon REPL!`,
+    `## Enter adds a line; Shift+Enter runs a cell.`,
+    `let greet = fn(name) "Hello, \\(name)!"`,
+    `input "Your name: " |> greet it |> print it`,
+].join("\n");
+
 const shared = loadFromHash();
 if (shared?.length) {
     for (const cell of shared) addCell(cell.source.join(""), false, cell);
     last(cells)?.input.focus?.();
 } else {
-    addCell(
-        [
-            `## Welcome to the Backolon REPL!`,
-            `## Enter adds a line; Shift+Enter runs a cell.`,
-            `let greet = fn(name) "Hello, \\(name)!"`,
-            `input "Your name: " |> greet it |> print it`,
-        ].join("\n"),
-    );
+    addCell(defaultSource);
 }
