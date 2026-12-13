@@ -1,17 +1,14 @@
 import { last } from "lib0/array";
+import { StackEntryKind } from "../../src";
 import { addCell, cells, notebook } from "./cells";
 import { initializeModule, sources } from "./kernel";
+import { globalPreferences, updatePreferences } from "./preferences";
 import {
     loadFromHash,
     makeExportButton,
     makeImportButton,
     saveToHash,
 } from "./sharing";
-import { globalPreferences, updatePreferences } from "./preferences";
-
-// Glue and startup: toolbar assembly, the default cell, and booting from
-// the URL hash. The pieces live in kernel.ts, errors.tsx,
-// notebook-format.ts, sharing.tsx, and cells.tsx.
 
 const defaultSource = [
     `## Welcome to the Backolon REPL!`,
@@ -38,8 +35,8 @@ const importButton = makeImportButton({
 const verbositySlider = (
     <input
         type="range"
-        min="0"
-        max="4"
+        min={StackEntryKind.SYNTAX}
+        max={StackEntryKind.CONTROL_FLOW}
         step="1"
         value={String(globalPreferences.errorVerbosity)}
         title="Traceback verbosity"
