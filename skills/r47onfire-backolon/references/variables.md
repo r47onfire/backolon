@@ -244,11 +244,13 @@ statements), which differ only in how much they parse.
 const exprsImpl: Callable<Signature<["node"], Identifier, Identifier[], Identifier>, any> | undefined
 ```
 
+### `regexValue`
+A regex literal: an invalid pattern is a syntax error, not a panic.
+```ts
+const regexValue: FormImpl
+```
+
 ### `nameValue`
-A name evaluates to a wrapper around a reference to the variable. Evaluation
-reads the wrapper for any caller that did not whitelist wrappers, so the read
--- including the error for a name that does not exist -- happens in the
-reference's `__get__`, not here.
 ```ts
 const nameValue: FormImpl
 ```
@@ -541,5 +543,6 @@ routed to it, `__exit__` is called with the error. A truthy verdict
 suppresses the error and ends the `with` early with the verdict as its value;
 a falsy one declines, leaving the error to propagate -- possibly to be
 resumed by an outer handler, which lands execution back inside the body with
+the `with` still in effect. An error that unwinds as a throw is offered to
 
 <!-- truncated -->

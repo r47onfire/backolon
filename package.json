@@ -23,7 +23,7 @@
         "dev": "bun run --parallel \"dev:*\"",
         "dev:serve": "python3 -m http.server -d docs",
         "dev:watch": "bun nodemon -e js,json,ts,tsx,css,md,html,bk -i docs -w src -w website -w scripts --exec \"bun run build:website\"",
-        "fuzz": "bun run build-for-fuzzer && mkdir -p test/fuzz/inputs && bun jsfuzz test/fuzz/fuzzer_main.cjs test/fuzz/inputs --only-ascii true",
+        "fuzz": "bun run build-for-fuzzer && mkdir -p test/fuzz/inputs && bun jsfuzz dist/fuzzer_main.js test/fuzz/inputs --only-ascii true",
         "manualfuzz": "bun run build-for-fuzzer && bun run test/fuzz/manualfuzz.ts",
         "test": "BUN_JSC_useTailCalls=0 bun test",
         "test:watch": "bun run test --watch",

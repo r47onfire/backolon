@@ -77,6 +77,7 @@ import {
     mapPipeImpl,
     nameDestructure,
     nameValue,
+    regexValue,
     needleInHaystackImpl,
     negateImpl,
     normalPipeImpl,
@@ -2168,12 +2169,7 @@ Same syntax and flags as Javascript.
                 regex(/[gimsuvy]*/), // cSpell: ignore gimsuvy
             ),
         ),
-        run: makeFormFunc(function* (ctx, node) {
-            return new RegExp(
-                node.children![0]!.text!,
-                node.children![1]!.text!,
-            );
-        }),
+        run: makeFormFunc(regexValue),
     },
     boolean: {
         doc: `A boolean literal.

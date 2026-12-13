@@ -280,6 +280,26 @@ export const makeDestructureFunc = (
  * -- including the error for a name that does not exist -- happens in the
  * reference's `__get__`, not here.
  */
+/** A regex literal: an invalid pattern is a syntax error, not a panic. */
+export const regexValue: FormImpl = function* (ctx, node) {
+    const pattern = node.children![0]!.text!;
+    const flags = node.children![1]!.text!;
+    try {
+        return new RegExp(pattern, flags);
+    } catch (e) {
+        return yield* handleError(
+            ctx,
+            new BSyntaxError(
+                "backolon.regex.invalid",
+                [pattern, flags, (e as Error).message],
+                undefined,
+                [],
+                { cause: e },
+            ),
+        );
+    }
+};
+
 export const nameValue: FormImpl = function* (ctx, node) {
     return new RefWrapper(new NameRef(ctx.env, leafText(node)));
 };

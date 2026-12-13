@@ -50,6 +50,7 @@ export type BackolonErrorArgs = {
     "backolon.eval.not_implemented_truthiness": [];
     "backolon.eval.not_deletable": [obj: any];
     "backolon.string.unknown_escape": [esc: any];
+    "backolon.regex.invalid": [pattern: string, flags: string, reason: string];
     "backolon.import.main_cycle": [];
     "backolon.import.circular": [culprits: Module[]];
     "backolon.import.unresolvable": [url: URL];
@@ -142,6 +143,7 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
         "invalid interpretation of NotImplemented in a boolean context",
     "backolon.eval.not_deletable": "a {0|type} reference cannot be deleted",
     "backolon.string.unknown_escape": "unknown escape {0}",
+    "backolon.regex.invalid": "invalid regular expression /{0}/{1}: {2}",
     "backolon.import.main_cycle": "main module imported itself",
     "backolon.import.circular":
         "circular import from {0|map{.href}|join{ <- }}",
