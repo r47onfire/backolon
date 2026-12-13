@@ -810,7 +810,7 @@ function addCell(source = "", focus = true, shared?: NotebookCell) {
     cell.addEventListener(
         "keydown",
         (event) => {
-            if (event.key === "Enter" && event.shiftKey) {
+            if (event.key === "Enter" && event.ctrlKey) {
                 event.preventDefault();
                 event.stopPropagation();
                 run();
@@ -873,7 +873,7 @@ notebook.before(
 
 const defaultSource = [
     `## Welcome to the Backolon REPL!`,
-    `## Enter adds a line; Shift+Enter runs a cell.`,
+    `## Enter adds a line; Ctrl+Enter runs a cell.`,
     `let greet = fn(name) "Hello, \\(name)!"`,
     `input "Your name: " |> greet it |> print it`,
 ].join("\n");
