@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { NameError } from "../src";
+import { BTypeError, NameError } from "../src";
 import { makeVMWithBuiltins } from "./utils";
 
 describe("evalText (REPL cells)", () => {
@@ -32,9 +32,27 @@ describe("evalText (REPL cells)", () => {
         expect(frame?.leaf).toBe(true);
         if (frame?.leaf) {
             expect(frame.location.file.href).toBe("repl:cell-1");
-            // the frame points at the call site, on the second line
-            expect(frame.location.startLine).toBe(1);
+            // innermost frame is where it was raised, in the body...
+            expect(frame.location.startLine).toBe(0);
         }
+        // ...then the lambda frame at the call site, on the second line
+        const outer = (caught as NameError).traceback?.next?.value;
+        expect(outer?.leaf).toBe(true);
+        if (outer?.leaf) expect(outer.location.startLine).toBe(1);
+    });
+
+    test("a top-level error still gets a traceback entry", async () => {
+        const vm = makeVMWithBuiltins();
+        const mod = vm.createAndCacheModule(new URL("repl:main"), null);
+        let caught: unknown;
+        try {
+            await vm.evalText(mod, new URL("repl:cell-1"), '"hi" 1');
+        } catch (e) {
+            caught = e;
+        }
+        const frame = (caught as BTypeError).traceback?.value;
+        expect(frame?.leaf).toBe(true);
+        if (frame?.leaf) expect(frame.location.startLine).toBe(0);
     });
 
     test("trailing sep does not overwrite the result", async () => {
