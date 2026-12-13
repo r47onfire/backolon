@@ -448,8 +448,3 @@ describe("totalOrdering", () => {
         expect(calls).toEqual(["sub.__eq__"]);
     });
 });
-
-test("length of undefined does not panic", () => {
-    const vm = makeVMWithBuiltins();
-    expect(() => vm.evalStr("#8 .8")).toThrow("backolon.eval.no_length");
-});

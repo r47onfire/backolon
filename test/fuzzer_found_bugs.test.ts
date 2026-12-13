@@ -19,3 +19,7 @@ testTest(test, "member access through undefined does not panic", (vm) => {
         "backolon.eval.no_attribute",
     );
 });
+test("length of undefined does not panic", () => {
+    const vm = makeVMWithBuiltins();
+    expect(() => vm.evalStr("#8 .8")).toThrow("backolon.eval.no_length");
+});
