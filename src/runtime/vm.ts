@@ -517,7 +517,7 @@ export class Task extends EventDispatcher<TaskEvents> {
                 let x = yield* callValue(
                     currentCtx.addTraceback(
                         currentForm.type ?? undefined,
-                        form.span,
+                        currentForm.span,
                         StackEntryKind.CONTROL_FLOW,
                     ),
                     rule.run,
