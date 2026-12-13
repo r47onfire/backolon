@@ -581,6 +581,31 @@ footer {
 }
 
 /* REPL notebook */
+.notebook-toolbar {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.notebook-button {
+    background-color: var(--bg3);
+    color: var(--text1);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.2rem 0.6rem;
+    cursor: pointer;
+    font-family: monospace;
+    font-size: 0.85em;
+}
+
+.traceback-text {
+    background: none;
+    border: none;
+    margin: 0.4rem 0 0 1rem;
+    padding: 0;
+    font-size: 0.9em;
+    white-space: pre-wrap;
+}
 #notebook {
     display: flex;
     flex-direction: column;

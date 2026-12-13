@@ -1,8 +1,8 @@
 import { LinkedList_toArray } from "@r47onfire/game-math";
 import { format } from "@r47onfire/lyra";
 import codeInput from "@webcoder49/code-input";
-import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
 import Indent from "@webcoder49/code-input/plugins/indent.mjs";
+import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
 import { isArray, last } from "lib0/array";
 import { max } from "lib0/math";
 import {
@@ -27,7 +27,9 @@ import {
 // The VM: one module shared by every cell, so bindings (and grammar patches
 // from use()) persist across cells like a notebook kernel.
 
-let currentOutput: HTMLElement | undefined;
+let currentOutputHTML: HTMLElement | undefined;
+/** Structured outputs of the cell currently running, for serialization. */
+let currentOutputList: CellOutput[] | undefined;
 /** Cancels the inline input currently waiting, if any (Stop / Ctrl-C). */
 let cancelCurrentInput: (() => void) | undefined;
 
@@ -245,9 +247,146 @@ codeInput.registerTemplate(
 const notebook = document.querySelector("#notebook")!;
 let cellCount = 0;
 
+/**
+ * One cell output, in nbformat shape (the .ipynb JSON format): stream text, an
+ * execute_result, or an error with a traceback. The notebook serializes to this
+ * -- in the URL hash and in .bknb files -- never to HTML, so restoring a
+ * session renders text, not untrusted markup.
+ */
+type CellOutput =
+    | { output_type: "stream"; name: "stdout" | "stdin"; text: string[] }
+    | {
+          output_type: "execute_result";
+          execution_count: number;
+          data: { "text/plain": string[] };
+      }
+    | {
+          output_type: "error";
+          ename: string;
+          evalue: string;
+          traceback: string[];
+      };
+
+const splitLines = (text: string): string[] =>
+    text.split(/(?<=\n)/).filter((line) => line.length > 0);
+
 function appendOutput(text: string, className: string) {
-    if (!currentOutput) return;
-    currentOutput.append(<pre class={className}>{text}</pre>);
+    if (!currentOutputHTML) return;
+    currentOutputHTML.append(<pre class={className}>{text}</pre>);
+    currentOutputList?.push({
+        output_type: "stream",
+        name: className === "stdin" ? "stdin" : "stdout",
+        text: splitLines(text),
+    });
+}
+
+function renderOutput(output: CellOutput): HTMLElement {
+    switch (output.output_type) {
+        case "stream":
+            return <pre class={output.name}>{output.text.join("")}</pre>;
+        case "execute_result":
+            return (
+                <pre class="result">
+                    {"=> "}
+                    {output.data["text/plain"].join("")}
+                    {"\n"}
+                </pre>
+            );
+        case "error":
+            return (
+                <div class="error">
+                    <span class="error-name">{output.ename}</span>:{" "}
+                    {output.evalue}
+                    {output.traceback.length > 0 ? (
+                        <pre class="traceback-text">
+                            {output.traceback.join("")}
+                        </pre>
+                    ) : (
+                        ""
+                    )}
+                </div>
+            );
+    }
+}
+
+/** Flatten a compressed stack tree to traceback lines, nbformat-style. */
+function tracebackLines(nodes: StackTreeNode[], indent = ""): string[] {
+    const lines: string[] = [];
+    for (const node of nodes) {
+        if (!node.leaf) {
+            lines.push(`${indent}repeated ${node.count} times:\n`);
+            lines.push(...tracebackLines(node.children, indent + "  "));
+            continue;
+        }
+        const { location } = node;
+        lines.push(
+            `${indent}at ${frameLabel(node)} ${location.file.href}:${location.startLine + 1}:${location.startCol + 1}\n`,
+        );
+        const line = sources.get(location.file.href)?.split("\n")[
+            location.startLine
+        ];
+        if (line !== undefined) {
+            const caret =
+                " ".repeat(location.startCol) +
+                "^".repeat(
+                    max(
+                        1,
+                        (location.endLine === location.startLine
+                            ? location.endCol
+                            : line.length) - location.startCol,
+                    ),
+                );
+            lines.push(`${indent}${line}\n${indent}${caret}\n`);
+        }
+    }
+    return lines;
+}
+
+function errorOutput(error: unknown): CellOutput {
+    if (!(error instanceof BaseBackolonError))
+        return {
+            output_type: "error",
+            ename: "Error",
+            evalue: String(error),
+            traceback: splitLines(String((error as any)?.stack ?? "")),
+        };
+    let message: string;
+    try {
+        message = format(`{${error.message}}`, error.offense, {
+            catalog: english,
+        });
+    } catch {
+        message = error.message ?? "";
+    }
+    const traceback = tracebackLines(
+        compressStackTree(LinkedList_toArray(error.traceback)),
+    );
+    if (error.cause !== undefined) {
+        const cause = errorOutput(error.cause);
+        if (cause.output_type === "error")
+            traceback.push(
+                `caused by: ${cause.ename}: ${cause.evalue}\n`,
+                ...cause.traceback,
+            );
+    }
+    for (const child of error.children) {
+        const childOutput = errorOutput(child);
+        if (childOutput.output_type === "error")
+            traceback.push(
+                `${childOutput.ename}: ${childOutput.evalue}\n`,
+                ...childOutput.traceback,
+            );
+    }
+    return {
+        output_type: "error",
+        ename:
+            vm.builtins.bindings
+                .entries()
+                .find(([, value]) => error.constructor === value)?.[0]
+                ?.toString() ?? error.name,
+        evalue: message,
+        traceback,
+    };
 }
 
 /** Ask for input inline in the current cell's output. */
@@ -269,10 +408,15 @@ function inlineInput(label: string): Promise<string | null> {
                 {submit}
             </div>
         );
-        currentOutput?.append(row);
+        currentOutputHTML?.append(row);
         field.focus();
         let done = false;
         const freeze = (answer: string) => {
+            currentOutputList?.push({
+                output_type: "stream",
+                name: "stdin",
+                text: splitLines(label + answer + "\n"),
+            });
             row.replaceWith(
                 <pre>
                     <span class="stdout">{label}</span>
@@ -326,7 +470,89 @@ function inlineInput(label: string): Promise<string | null> {
     });
 }
 
-const cells: { input: HTMLTextAreaElement; output: HTMLElement }[] = [];
+type NotebookCell = {
+    cell_type: "code";
+    execution_count: number | null;
+    source: string[];
+    outputs: CellOutput[];
+};
+type Notebook = {
+    nbformat: 4;
+    nbformat_minor: 5;
+    metadata: { language_info: { name: string } };
+    cells: NotebookCell[];
+};
+
+const cells: {
+    input: HTMLTextAreaElement;
+    output: HTMLElement;
+    outputs: CellOutput[];
+    executionCount: number | null;
+}[] = [];
+
+function serializeNotebook(): Notebook {
+    return {
+        nbformat: 4,
+        nbformat_minor: 5,
+        metadata: { language_info: { name: "backolon" } },
+        cells: cells.map((c) => ({
+            cell_type: "code",
+            execution_count: c.executionCount,
+            source: splitLines(c.input.value),
+            outputs: c.outputs,
+        })),
+    };
+}
+
+const isCellOutput = (x: any): x is CellOutput =>
+    x &&
+    ((x.output_type === "stream" &&
+        (x.name === "stdout" || x.name === "stdin") &&
+        isArray(x.text)) ||
+        (x.output_type === "execute_result" &&
+            isArray(x.data?.["text/plain"])) ||
+        (x.output_type === "error" &&
+            typeof x.ename === "string" &&
+            typeof x.evalue === "string" &&
+            isArray(x.traceback)));
+
+function parseNotebook(parsed: any): NotebookCell[] | undefined {
+    // nbformat notebook (hash or .bknb file)
+    if (isArray(parsed?.cells))
+        return parsed.cells
+            .filter((c: any) => c?.cell_type === "code")
+            .map((c: any) => ({
+                cell_type: "code" as const,
+                execution_count:
+                    typeof c.execution_count === "number"
+                        ? c.execution_count
+                        : null,
+                source: isArray(c.source) ? c.source : [String(c.source ?? "")],
+                outputs: isArray(c.outputs)
+                    ? c.outputs.filter(isCellOutput)
+                    : [],
+            }));
+    // older hash formats: bare sources, or {source, output} with HTML
+    // output, which is dropped rather than rendered
+    if (isArray(parsed) && parsed.every((x) => typeof x === "string"))
+        return parsed.map((source) => ({
+            cell_type: "code" as const,
+            execution_count: null,
+            source: splitLines(source),
+            outputs: [],
+        }));
+    if (
+        isArray(parsed) &&
+        parsed.every((x) => x && typeof x.source === "string")
+    )
+        return parsed.map((x) => ({
+            cell_type: "code" as const,
+            execution_count: null,
+            source: splitLines(x.source),
+            outputs: [],
+        }));
+    return undefined;
+}
 
 const toBase64Url = (bytes: Uint8Array) =>
     bytes
@@ -337,83 +563,40 @@ const toBase64Url = (bytes: Uint8Array) =>
 const fromBase64Url = (text: string) =>
     Uint8Array.fromBase64(text.replaceAll("-", "+").replaceAll("_", "/"));
 
-/** Put every cell's source in the hash, so the URL shares the session. */
+/** Put the notebook JSON in the hash, so the URL shares the session. */
 function saveToHash() {
-    const session = cells.map((c) => ({
-        source: c.input.value,
-        // the output as rendered, so a shared session shows what the
-        // author saw; restored output is marked as shared, not run here
-        output: (() => {
-            const clone = c.output.cloneNode(true) as HTMLElement;
-            clone.querySelector(".shared-output-note")?.remove();
-            return clone.innerHTML || undefined;
-        })(),
-    }));
-    const packed = toBase64Url(deflateSync(strToU8(JSON.stringify(session))));
+    const packed = toBase64Url(
+        deflateSync(strToU8(JSON.stringify(serializeNotebook()))),
+    );
     history.replaceState(null, "", `#${packed}`);
 }
 
-/**
- * Restored output comes from the URL, so it is untrusted HTML: keep only the
- * tags and the class attribute our own output rendering produces.
- */
-function sanitizeOutput(html: string): DocumentFragment {
-    const template = document.createElement("template");
-    template.innerHTML = html;
-    const allowed = new Set(["PRE", "DIV", "SPAN", "BR"]);
-    const walk = (node: Node) => {
-        for (const child of [...node.childNodes]) {
-            if (child instanceof Element) {
-                if (!allowed.has(child.tagName)) {
-                    child.replaceWith(...child.childNodes);
-                    continue;
-                }
-                for (const attr of [...child.attributes])
-                    if (attr.name !== "class") child.removeAttribute(attr.name);
-            }
-            walk(child);
-        }
-    };
-    walk(template.content);
-    return template.content;
-}
-
-type SharedCell = { source: string; output?: string };
-
-function loadFromHash(): SharedCell[] | undefined {
+function loadFromHash(): NotebookCell[] | undefined {
     if (!location.hash || location.hash === "#") return undefined;
     try {
-        const parsed = JSON.parse(
-            strFromU8(inflateSync(fromBase64Url(location.hash.slice(1)))),
+        return parseNotebook(
+            JSON.parse(
+                strFromU8(inflateSync(fromBase64Url(location.hash.slice(1)))),
+            ),
         );
-        if (isArray(parsed) && parsed.every((x) => typeof x === "string"))
-            return parsed.map((source) => ({ source }));
-        if (
-            isArray(parsed) &&
-            parsed.every(
-                (x) =>
-                    x &&
-                    typeof x.source === "string" &&
-                    (x.output === undefined || typeof x.output === "string"),
-            )
-        )
-            return parsed;
     } catch (e: any) {
         return [
             {
+                cell_type: "code",
+                execution_count: null,
                 source: [
-                    "##[[",
-                    "Error loading from URL hash:",
+                    "##[[\n",
+                    "Error loading from URL hash:\n",
                     String(e?.stack ?? e),
-                    "##]]",
-                ].join("\n"),
+                    "\n##]]",
+                ],
+                outputs: [],
             },
         ];
     }
-    return undefined;
 }
 
-function addCell(source = "", focus = true, sharedOutput?: string) {
+function addCell(source = "", focus = true, shared?: NotebookCell) {
     cellCount++;
     const number = cellCount;
     const input = (
@@ -441,12 +624,19 @@ function addCell(source = "", focus = true, sharedOutput?: string) {
         </section>
     );
     notebook.append(cell);
-    const entry = { input, output };
+    const entry = {
+        input,
+        output,
+        outputs: shared?.outputs ?? ([] as CellOutput[]),
+        executionCount: shared?.execution_count ?? null,
+    };
     cells.push(entry);
-    if (sharedOutput) {
+    if (entry.outputs.length > 0) {
         output.append(
-            <div class="shared-output-note">shared output</div>,
-            sanitizeOutput(sharedOutput),
+            <div class="shared-output-note">
+                shared output -- not produced by running this cell here
+            </div>,
+            ...entry.outputs.map(renderOutput),
         );
     }
     if (focus) input.focus?.();
@@ -458,6 +648,8 @@ function addCell(source = "", focus = true, sharedOutput?: string) {
         running = true;
         const text: string = input.value;
         output.replaceChildren();
+        entry.outputs = [];
+        entry.executionCount = number;
         saveToHash();
 
         let stop = false;
@@ -488,19 +680,29 @@ function addCell(source = "", focus = true, sharedOutput?: string) {
         window.addEventListener("keydown", ctrlC);
         runButton.replaceWith(stopButton);
 
-        currentOutput = output;
+        currentOutputHTML = output;
+        currentOutputList = entry.outputs;
         const url = new URL(`repl:cell-${number}`);
         sources.set(url.href, text);
         try {
             const result = await vm.evalText(replModule, url, text, () => stop);
-            if (result !== undefined)
+            if (result !== undefined) {
                 appendOutput(`=> ${showValue(result)}\n`, "result");
+                // appendOutput recorded a stream; a result is its own type
+                entry.outputs[entry.outputs.length - 1] = {
+                    output_type: "execute_result",
+                    execution_count: number,
+                    data: { "text/plain": splitLines(showValue(result)) },
+                };
+            }
         } catch (error) {
             output.append(<ErrorView error={error} />);
+            entry.outputs.push(errorOutput(error));
             console.log({ error });
         } finally {
             window.removeEventListener("keydown", ctrlC);
-            currentOutput = undefined;
+            currentOutputHTML = undefined;
+            currentOutputList = undefined;
             stopButton.replaceWith(runButton);
             running = false;
             saveToHash();
@@ -526,9 +728,46 @@ function addCell(source = "", focus = true, sharedOutput?: string) {
     return entry;
 }
 
+// Export / import the notebook as a .bknb file (the same nbformat JSON
+// the hash carries, uncompressed).
+const exportButton = <button class="notebook-button">Export</button>;
+exportButton.addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(serializeNotebook(), null, 1)], {
+        type: "application/json",
+    });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "notebook.bknb";
+    link.click();
+    URL.revokeObjectURL(link.href);
+});
+const importButton = <button class="notebook-button">Import</button>;
+importButton.addEventListener("click", () => {
+    const picker = document.createElement("input");
+    picker.type = "file";
+    picker.accept = ".bknb,.ipynb,application/json";
+    picker.addEventListener("change", async () => {
+        const file = picker.files?.[0];
+        if (!file) return;
+        const imported = parseNotebook(JSON.parse(await file.text()));
+        if (!imported?.length) return;
+        notebook.replaceChildren();
+        cells.length = 0;
+        for (const cell of imported) addCell(cell.source.join(""), false, cell);
+        saveToHash();
+    });
+    picker.click();
+});
+notebook.before(
+    <div class="notebook-toolbar">
+        {exportButton}
+        {importButton}
+    </div>,
+);
+
 const shared = loadFromHash();
 if (shared?.length) {
-    for (const { source, output } of shared) addCell(source, false, output);
+    for (const cell of shared) addCell(cell.source.join(""), false, cell);
     last(cells)?.input.focus?.();
 } else {
     addCell(

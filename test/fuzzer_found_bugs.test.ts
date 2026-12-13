@@ -21,5 +21,7 @@ testTest(test, "member access through undefined does not panic", (vm) => {
 });
 test("length of undefined does not panic", () => {
     const vm = makeVMWithBuiltins();
-    expect(() => vm.evalStr("#8 .8", undefined, true)).toThrow("backolon.eval.no_length");
+    expect(() => vm.evalStr("#8 .8", undefined, true)).toThrow(
+        "backolon.eval.no_length",
+    );
 });
