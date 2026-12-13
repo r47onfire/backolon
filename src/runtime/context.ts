@@ -46,10 +46,14 @@ export class Context {
         location: Span,
         kind: StackEntryKind,
     ): Context {
+        return this.setTraceback(tbAdd(name, location, kind, this.traceback));
+    }
+    setTraceback(tb: LinkedList<StackTreeNode>) {
+        if (tb === this.traceback) return this;
         return new Context(
             this.task,
             this.env,
-            tbAdd(name, location, kind, this.traceback),
+            tb,
             this.handlers,
             this.callSite,
         );
@@ -67,13 +71,7 @@ export class Context {
     }
     /** Install a new error handler */
     addHandler(handler: TryCatchHandler): Context {
-        return new Context(
-            this.task,
-            this.env,
-            this.traceback,
-            LinkedList_push(this.handlers, handler),
-            this.callSite,
-        );
+        return this.setHandlers(LinkedList_push(this.handlers, handler));
     }
     /** Replace the error handlers */
     setHandlers(handlers: LinkedList<TryCatchHandler>): Context {

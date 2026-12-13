@@ -38,14 +38,14 @@ export const frameLabel = (node: Extract<StackTreeNode, { leaf: true }>) => {
 export type RichFrame =
     | { count: number; children: RichFrame[] }
     | {
-        label: string;
-        kind?: StackEntryKind;
-        url: string;
-        line: number;
-        col: number;
-        source?: string;
-        carets?: string;
-    };
+          label: string;
+          kind?: StackEntryKind;
+          url: string;
+          line: number;
+          col: number;
+          source?: string;
+          carets?: string;
+      };
 export type RichError = {
     ename: string;
     evalue: string;
@@ -67,7 +67,13 @@ preferenceChanged.add(() => {
     }
 });
 
-const RichFrameView = ({ frame, alwaysShow }: { frame: RichFrame, alwaysShow?: boolean }): HTMLElement => {
+const RichFrameView = ({
+    frame,
+    alwaysShow,
+}: {
+    frame: RichFrame;
+    alwaysShow?: boolean;
+}): HTMLElement => {
     if (
         !alwaysShow &&
         "kind" in frame &&
@@ -180,14 +186,14 @@ const richFrame = (node: StackTreeNode): RichFrame => {
             source === undefined
                 ? undefined
                 : " ".repeat(location.startCol) +
-                "^".repeat(
-                    max(
-                        1,
-                        (location.endLine === location.startLine
-                            ? location.endCol
-                            : source.length) - location.startCol,
-                    ),
-                ),
+                  "^".repeat(
+                      max(
+                          1,
+                          (location.endLine === location.startLine
+                              ? location.endCol
+                              : source.length) - location.startCol,
+                      ),
+                  ),
     };
 };
 

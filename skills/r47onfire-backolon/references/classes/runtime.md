@@ -47,6 +47,7 @@ constructor(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers
 **Methods:**
 - `setEnv(env: Env): Context` — Change the execution environment
 - `addTraceback(name: Identifier | undefined, location: Span, kind: StackEntryKind): Context` — Add a new traceback entry
+- `setTraceback(tb: LinkedList<StackTreeNode>): Context`
 - `withCallSite(callSite: Span): Context` — Record where the call being made was written
 - `addHandler(handler: TryCatchHandler): Context` — Install a new error handler
 - `setHandlers(handlers: LinkedList<TryCatchHandler>): Context` — Replace the error handlers
