@@ -29,6 +29,11 @@ import {
     StackTreeNode,
     TaskGen,
 } from "../../src";
+import {
+    globalPreferences,
+    preferenceChanged,
+    updatePreferences,
+} from "./preferences";
 
 // ---------------------------------------------------------------------------
 // The VM: one module shared by every cell, so bindings (and grammar patches
@@ -66,13 +71,13 @@ let replModule: Module;
 /** Cell sources and results */
 let inArray: (string | null)[] = [null];
 let outArray: any[] = [null];
-function initializeModule() {
+const initializeModule = () => {
     replModule = vm.createAndCacheModule(new URL("repl:main"), null);
     inArray = [null];
     outArray = [null];
     replModule.reserve("In", inArray);
     replModule.reserve("Out", outArray);
-}
+};
 initializeModule();
 
 /** Source of every cell run, by the URL its code ran under, for tracebacks. */
@@ -81,7 +86,7 @@ const sources = new Map<string, string>();
 // ---------------------------------------------------------------------------
 // Value display (until repr lands, issue #22)
 
-function showValue(value: unknown): string {
+const showValue = (value: unknown): string => {
     if (value === undefined) return "undefined";
     if (value === null) return "null";
     if (typeof value === "string") return JSON.stringify(value);
@@ -100,7 +105,7 @@ function showValue(value: unknown): string {
             return `[${entries.map(([k, v]) => `${k}: ${showValue(v)}`).join(", ")}]`;
     }
     return String(value);
-}
+};
 
 // ---------------------------------------------------------------------------
 // Rich error rendering: name + formatted message, then the compressed stack
@@ -108,7 +113,7 @@ function showValue(value: unknown): string {
 // under it, recursively. Built with vanilla JSX: real DOM, no innerHTML, so
 // error text is escaped by construction.
 
-function frameLabel(node: Extract<StackTreeNode, { leaf: true }>) {
+const frameLabel = (node: Extract<StackTreeNode, { leaf: true }>) => {
     const name = node.name ? String(node.name) : undefined;
     switch (node.kind) {
         case StackEntryKind.SYNTAX:
@@ -122,7 +127,7 @@ function frameLabel(node: Extract<StackTreeNode, { leaf: true }>) {
         case StackEntryKind.CONTROL_FLOW:
             return name ?? "<control flow>";
     }
-}
+};
 
 // ---------------------------------------------------------------------------
 // Cells: notebook-style. Every cell stays editable and can be re-run;
@@ -168,6 +173,7 @@ type RichFrame =
     | { count: number; children: RichFrame[] }
     | {
           label: string;
+          kind?: StackEntryKind;
           url: string;
           line: number;
           col: number;
@@ -204,7 +210,7 @@ type CellOutput =
 const splitLines = (text: string): string[] =>
     text.split(/(?<=\n)/).filter((line) => line.length > 0);
 
-function appendOutput(text: string, className: string) {
+const appendOutput = (text: string, className: string) => {
     if (!currentOutputHTML) return;
     currentOutputHTML.append(<pre class={className}>{text}</pre>);
     currentOutputList?.push({
@@ -212,10 +218,10 @@ function appendOutput(text: string, className: string) {
         name: className === "stdin" ? "stdin" : "stdout",
         text: splitLines(text),
     });
-}
+};
 
 /** Consecutive streams share one <pre> */
-function renderOutputs(outputs: CellOutput[]): HTMLElement[] {
+const renderOutputs = (outputs: CellOutput[]): HTMLElement[] => {
     const rendered: HTMLElement[] = [];
     let streamPre: HTMLElement | undefined;
     for (const output of outputs) {
@@ -233,9 +239,9 @@ function renderOutputs(outputs: CellOutput[]): HTMLElement[] {
         }
     }
     return rendered;
-}
+};
 
-function renderOutput(output: CellOutput): HTMLElement {
+const renderOutput = (output: CellOutput): HTMLElement => {
     switch (output.output_type) {
         case "stream":
             return <pre class={output.name}>{output.text.join("")}</pre>;
@@ -265,9 +271,28 @@ function renderOutput(output: CellOutput): HTMLElement {
             );
         }
     }
-}
+};
 
-function RichFrameView({ frame }: { frame: RichFrame }) {
+/** Every rendered error, so changing verbosity re-renders them all. */
+const renderedErrors: { error: RichError; element: HTMLElement }[] = [];
+preferenceChanged.add(() => {
+    for (let i = renderedErrors.length - 1; i >= 0; i--)
+        if (!renderedErrors[i]!.element.isConnected)
+            renderedErrors.splice(i, 1);
+    for (const entry of renderedErrors) {
+        const fresh = <ErrorView error={entry.error} updating={true} />;
+        entry.element.replaceWith(fresh);
+        entry.element = fresh;
+    }
+});
+
+const RichFrameView = ({ frame }: { frame: RichFrame }): HTMLElement => {
+    if (
+        "kind" in frame &&
+        frame.kind !== undefined &&
+        frame.kind > globalPreferences.errorVerbosity
+    )
+        return <li class="frame-hidden" />;
     if ("count" in frame)
         return (
             <li class="frame-group">
@@ -297,15 +322,21 @@ function RichFrameView({ frame }: { frame: RichFrame }) {
             )}
         </li>
     );
-}
+};
 
 /**
  * The one error renderer, for live and restored errors alike: a live error is
  * first turned into its RichError data (the same data that serializes into the
  * notebook), then rendered from that.
  */
-function ErrorView({ error }: { error: RichError }) {
-    return (
+const ErrorView = ({
+    error,
+    updating = false,
+}: {
+    error: RichError;
+    updating?: boolean;
+}): HTMLElement => {
+    const element = (
         <div class="error">
             <span class="error-name">{error.ename}</span>: {error.evalue}
             {error.frames.length > 0 ? (
@@ -336,9 +367,11 @@ function ErrorView({ error }: { error: RichError }) {
             )}
         </div>
     );
-}
+    if (!updating) renderedErrors.push({ error, element });
+    return element;
+};
 
-function richFrame(node: StackTreeNode): RichFrame {
+const richFrame = (node: StackTreeNode): RichFrame => {
     if (!node.leaf)
         return { count: node.count, children: node.children.map(richFrame) };
     const { location } = node;
@@ -347,6 +380,7 @@ function richFrame(node: StackTreeNode): RichFrame {
     ];
     return {
         label: frameLabel(node),
+        kind: node.kind,
         url: location.file.href,
         line: location.startLine + 1,
         col: location.startCol + 1,
@@ -364,10 +398,10 @@ function richFrame(node: StackTreeNode): RichFrame {
                       ),
                   ),
     };
-}
+};
 
 /** Flatten a compressed stack tree to traceback lines, nbformat-style. */
-function tracebackLines(nodes: StackTreeNode[], indent = ""): string[] {
+const tracebackLines = (nodes: StackTreeNode[], indent = ""): string[] => {
     const lines: string[] = [];
     for (const node of nodes) {
         if (!node.leaf) {
@@ -397,9 +431,9 @@ function tracebackLines(nodes: StackTreeNode[], indent = ""): string[] {
         }
     }
     return lines;
-}
+};
 
-function errorOutput(error: unknown): CellOutput {
+const errorOutput = (error: unknown): CellOutput => {
     if (!(error instanceof BaseBackolonError))
         return {
             output_type: "error",
@@ -468,10 +502,10 @@ function errorOutput(error: unknown): CellOutput {
             },
         },
     };
-}
+};
 
 /** Ask for input inline in the current cell's output. */
-function inlineInput(label: string): Promise<string | null> {
+const inlineInput = (label: string): Promise<string | null> => {
     return new Promise((resolve, reject) => {
         // a textarea, not an input: Shift+Enter must be able to add lines
         const field = (
@@ -560,7 +594,7 @@ function inlineInput(label: string): Promise<string | null> {
             }
         });
     });
-}
+};
 
 type NotebookCell = Omit<
     ICodeCell,
@@ -579,7 +613,7 @@ const cells: {
     executionCount: number | null;
 }[] = [];
 
-function serializeNotebook(): Notebook {
+const serializeNotebook = (): Notebook => {
     return {
         nbformat: 4,
         nbformat_minor: 5,
@@ -591,7 +625,7 @@ function serializeNotebook(): Notebook {
             outputs: c.outputs,
         })),
     };
-}
+};
 
 const isCellOutput = (x: any): x is CellOutput =>
     x &&
@@ -605,7 +639,7 @@ const isCellOutput = (x: any): x is CellOutput =>
             typeof x.evalue === "string" &&
             isArray(x.traceback)));
 
-function parseNotebook(parsed: any): NotebookCell[] | undefined {
+const parseNotebook = (parsed: any): NotebookCell[] | undefined => {
     // nbformat notebook (hash or .bknb file)
     if (isArray(parsed?.cells))
         return parsed.cells
@@ -641,7 +675,7 @@ function parseNotebook(parsed: any): NotebookCell[] | undefined {
             outputs: [],
         }));
     return undefined;
-}
+};
 
 const toBase64Url = (bytes: Uint8Array) =>
     bytes
@@ -653,14 +687,14 @@ const fromBase64Url = (text: string) =>
     Uint8Array.fromBase64(text.replaceAll("-", "+").replaceAll("_", "/"));
 
 /** Put the notebook JSON in the hash, so the URL shares the session. */
-function saveToHash() {
+const saveToHash = () => {
     const packed = toBase64Url(
         deflateSync(strToU8(JSON.stringify(serializeNotebook()))),
     );
     history.replaceState(null, "", `#${packed}`);
-}
+};
 
-function loadFromHash(): NotebookCell[] | undefined {
+const loadFromHash = (): NotebookCell[] | undefined => {
     if (!location.hash || location.hash === "#") return undefined;
     try {
         return parseNotebook(
@@ -683,9 +717,9 @@ function loadFromHash(): NotebookCell[] | undefined {
             },
         ];
     }
-}
+};
 
-function addCell(source = "", focus = true, shared?: NotebookCell) {
+const addCell = (source = "", focus = true, shared?: NotebookCell) => {
     const number = cells.length + 1;
     const input = (
         <code-input
@@ -825,7 +859,7 @@ function addCell(source = "", focus = true, shared?: NotebookCell) {
         true,
     );
     return entry;
-}
+};
 
 // Export / import the notebook as a .bknb file (the same nbformat JSON
 // the hash carries, uncompressed).
@@ -870,10 +904,29 @@ importButton.addEventListener("click", () => {
     });
     picker.click();
 });
+const verbositySlider = (
+    <input
+        type="range"
+        min="0"
+        max="4"
+        step="1"
+        value={String(globalPreferences.errorVerbosity)}
+        title="Traceback verbosity"
+    />
+) as HTMLInputElement;
+verbositySlider.addEventListener("input", () => {
+    updatePreferences((p) => {
+        p.errorVerbosity = Number(verbositySlider.value);
+        return p;
+    });
+});
 notebook.before(
     <div class="notebook-toolbar">
         {exportButton}
         {importButton}
+        <label class="verbosity-label">
+            Traceback verbosity: {verbositySlider}
+        </label>
     </div>,
 );
 
