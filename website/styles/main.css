@@ -716,6 +716,7 @@ footer {
 /* Rich errors: nested frames, causes, and child errors indent */
 .error {
     color: #f2777a;
+    white-space: pre;
 }
 
 .error-name {
