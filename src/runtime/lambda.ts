@@ -90,7 +90,7 @@ export class Lambda
         const bodyCtx = ctx
             .addTraceback(
                 this.name,
-                this.body.span,
+                ctx.callSite ?? this.body.span,
                 this.#isInternal
                     ? StackEntryKind.CONTROL_FLOW
                     : StackEntryKind.FUNCTION,

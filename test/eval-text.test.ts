@@ -32,7 +32,8 @@ describe("evalText (REPL cells)", () => {
         expect(frame?.leaf).toBe(true);
         if (frame?.leaf) {
             expect(frame.location.file.href).toBe("repl:cell-1");
-            expect(frame.location.startLine).toBe(0);
+            // the frame points at the call site, on the second line
+            expect(frame.location.startLine).toBe(1);
         }
     });
 
@@ -71,5 +72,13 @@ describe("evalText (REPL cells)", () => {
         expect(
             vm.evalText(mod, new URL("repl:cell-1"), "while true", () => stop),
         ).rejects.toThrow();
+    });
+
+    test("unbounded recursion is a RecursionError", async () => {
+        const vm = makeVMWithBuiltins();
+        const mod = vm.createAndCacheModule(new URL("repl:main"), null);
+        expect(
+            vm.evalText(mod, new URL("repl:cell-1"), "let f = fn() f()\nf()"),
+        ).rejects.toThrow("backolon.eval.recursion_limit");
     });
 });

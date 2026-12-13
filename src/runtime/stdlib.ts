@@ -12,6 +12,7 @@ import {
     ModuleNotFoundError,
     NameError,
     NotImplementedError,
+    RecursionError,
     RuntimeError,
     ValueError,
 } from "../errors/classes";
@@ -220,6 +221,7 @@ export const createBuiltinsModule = (vm: BackolonVM) => {
             NotImplemented,
             URL,
             RuntimeError,
+            RecursionError,
             KeyboardInterrupt,
             BackolonError,
             BaseBackolonError,
@@ -256,6 +258,9 @@ Catching this catches every normal Backolon error, but not [[RuntimeError]] or [
 Usually a bug in the implementation, or a foreign JavaScript error that escaped into Backolon code.
 .class
 ..extends BaseBackolonError`,
+            RecursionError: `The Javascript call stack ran out, usually from unbounded recursion.
+.class
+..extends RuntimeError`,
             KeyboardInterrupt: `The user pressed the stop button.
 Raised by the host to interrupt a running task. It is not a subclass of [[BackolonError]], so ordinary error handling can safely use [[BackolonError]] as a catch-all without catching this.
 .class

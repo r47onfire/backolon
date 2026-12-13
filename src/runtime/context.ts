@@ -24,13 +24,21 @@ export class Context {
         readonly env: Env,
         readonly traceback: LinkedList<StackTreeNode>,
         readonly handlers: LinkedList<TryCatchHandler>,
+        /** Where the call currently being made was written, if known. */
+        readonly callSite: Span | null = null,
     ) {
         Object.freeze(this);
     }
     /** Change the execution environment */
     setEnv(env: Env): Context {
         if (env === this.env) return this;
-        return new Context(this.task, env, this.traceback, this.handlers);
+        return new Context(
+            this.task,
+            env,
+            this.traceback,
+            this.handlers,
+            this.callSite,
+        );
     }
     /** Add a new traceback entry */
     addTraceback(
@@ -43,6 +51,18 @@ export class Context {
             this.env,
             tbAdd(name, location, kind, this.traceback),
             this.handlers,
+            this.callSite,
+        );
+    }
+    /** Record where the call being made was written */
+    withCallSite(callSite: Span): Context {
+        if (callSite === this.callSite) return this;
+        return new Context(
+            this.task,
+            this.env,
+            this.traceback,
+            this.handlers,
+            callSite,
         );
     }
     /** Install a new error handler */
@@ -52,11 +72,18 @@ export class Context {
             this.env,
             this.traceback,
             LinkedList_push(this.handlers, handler),
+            this.callSite,
         );
     }
     /** Replace the error handlers */
     setHandlers(handlers: LinkedList<TryCatchHandler>): Context {
         if (handlers === this.handlers) return this;
-        return new Context(this.task, this.env, this.traceback, handlers);
+        return new Context(
+            this.task,
+            this.env,
+            this.traceback,
+            handlers,
+            this.callSite,
+        );
     }
 }

@@ -132,6 +132,7 @@ function Frame({ node }: { node: StackTreeNode }) {
               );
     return (
         <li class="frame">
+            <span class="frame-location">at </span>
             <span class="frame-name">{frameLabel(node)}</span>{" "}
             <span class="frame-location">
                 {location.file.href}:{location.startLine + 1}:

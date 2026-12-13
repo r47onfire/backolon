@@ -40,6 +40,8 @@ export class BaseBackolonError<
 export class RuntimeError extends BaseBackolonError {}
 /** The user pressed the stop button. */
 export class KeyboardInterrupt extends BaseBackolonError {}
+/** The call stack ran out: unbounded recursion. */
+export class RecursionError extends RuntimeError {}
 
 /** Base for all normal errors. */
 export class BackolonError extends BaseBackolonError {}

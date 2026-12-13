@@ -472,14 +472,24 @@ export const callImpl: FormImpl = function* (ctx, node) {
         (callable === null || callable === undefined)
     )
         return callable;
-    return yield* callValue(ctx, callable, thisArg, argsNode!.children!);
+    return yield* callValue(
+        ctx.withCallSite(node.span),
+        callable,
+        thisArg,
+        argsNode!.children!,
+    );
 };
 
 /** `callee::(args)`: construct an instance of the callee. */
 export const constructImpl: FormImpl = function* (ctx, node) {
     const { 0: calleeNode, 1: argsNode } = node.children!;
     const callable = yield* ctx.task.eval(calleeNode!, ctx, []);
-    return yield* constructValue(ctx, callable, argsNode!.children!, false);
+    return yield* constructValue(
+        ctx.withCallSite(node.span),
+        callable,
+        argsNode!.children!,
+        false,
+    );
 };
 
 /**

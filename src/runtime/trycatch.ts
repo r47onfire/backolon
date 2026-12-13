@@ -1,4 +1,9 @@
-import { BaseBackolonError, BTypeError, RuntimeError } from "../errors/classes";
+import {
+    BaseBackolonError,
+    BTypeError,
+    RecursionError,
+    RuntimeError,
+} from "../errors/classes";
 import { ARGUMENTS_SIG, Builtin } from "../obj/builtin_function";
 import type { Callable } from "../obj/protocol";
 import type { Identifier } from "../utils";
@@ -75,9 +80,17 @@ function* runHandlerBlock(
 export const upgradeError = (e: unknown): BaseBackolonError | Signal =>
     e instanceof BaseBackolonError || e instanceof Signal
         ? e
-        : new RuntimeError("backolon.eval.panic", [e], undefined, [], {
-              cause: e,
-          });
+        : e instanceof RangeError && /call stack|recursion/i.test(e.message)
+          ? new RecursionError(
+                "backolon.eval.recursion_limit",
+                [],
+                undefined,
+                [],
+                { cause: e },
+            )
+          : new RuntimeError("backolon.eval.panic", [e], undefined, [], {
+                cause: e,
+            });
 
 /**
  * Throws an error into Backolon code, without unwinding the call stack, so that

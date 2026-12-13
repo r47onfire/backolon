@@ -5,6 +5,7 @@
 | [BaseBackolonError](base-backolon-error.md) | Generic base class for an error thrown by a Backolon program. |
 | [RuntimeError](runtime-error.md) | Something very unexpected went wrong. |
 | [KeyboardInterrupt](keyboard-interrupt.md) | The user pressed the stop button. |
+| [RecursionError](recursion-error.md) | The call stack ran out: unbounded recursion. |
 | [BackolonError](backolon-error.md) | Base for all normal errors. |
 | [BTypeError](b-type-error.md) | Wrong type of value (e.g. expected a number, got string). |
 | [ValueError](value-error.md) | Correct type, but invalid in some other way (e.g. repeating a sequence a
