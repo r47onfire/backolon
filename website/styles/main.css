@@ -675,15 +675,15 @@ footer {
     font-family: monospace;
     font-size: 0.9em;
 
-    &.stdout {
+    & .stdout {
         color: var(--text1);
     }
 
-    &.stdin {
+    & .stdin {
         color: var(--success);
     }
 
-    &.result {
+    & .result {
         color: var(--accent);
     }
 
