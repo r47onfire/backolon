@@ -63,8 +63,15 @@ class ReplVM extends BackolonVM {
 
 const vm = new ReplVM();
 let replModule: Module;
+/** Cell sources and results */
+let inArray: (string | null)[] = [null];
+let outArray: any[] = [null];
 function initializeModule() {
     replModule = vm.createAndCacheModule(new URL("repl:main"), null);
+    inArray = [null];
+    outArray = [null];
+    replModule.reserve("In", inArray);
+    replModule.reserve("Out", outArray);
 }
 initializeModule();
 
@@ -757,8 +764,10 @@ function addCell(source = "", focus = true, shared?: NotebookCell) {
         currentOutputList = entry.outputs;
         const url = new URL(`repl:cell-${number}`);
         sources.set(url.href, text);
+        inArray[number] = text;
         try {
             const result = await vm.evalText(replModule, url, text, () => stop);
+            outArray[number] = result;
             if (result !== undefined) {
                 appendOutput(`=> ${showValue(result)}\n`, "result");
                 // appendOutput recorded a stream; a result is its own type
