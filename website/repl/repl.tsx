@@ -734,7 +734,7 @@ function addCell(source = "", focus = true, shared?: NotebookCell) {
 
         let stop = false;
         const stopButton = (
-            <button class="cell-stop" title="Interrupt running code">
+            <button class="cell-stop" title="Interrupt running code (Ctrl+C)">
                 &#9632; Stop
             </button>
         );
