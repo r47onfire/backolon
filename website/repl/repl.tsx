@@ -698,7 +698,7 @@ function addCell(source = "", focus = true, shared?: NotebookCell) {
     const cell = (
         <section class="cell">
             <div class="cell-toolbar">
-                <span class="cell-number">In [{number}]</span>
+                <span class="cell-number">In.{number}</span>
                 {runButton}
             </div>
             {input}
