@@ -743,7 +743,7 @@ footer {
 .error {
     color: #f2777a;
     white-space: pre-wrap;
-    word-wrap: break-word;
+    overflow-wrap: break-word;
 }
 
 .error-name {
