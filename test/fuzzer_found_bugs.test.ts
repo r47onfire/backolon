@@ -25,3 +25,12 @@ test("length of undefined does not panic", () => {
         "backolon.eval.no_length",
     );
 });
+test("0b/0x with no valid digits is a syntax error, not a panic", () => {
+    const vm = makeVMWithBuiltins();
+    expect(() => vm.evalStr("0b8", undefined, true)).toThrow(
+        "backolon.syntax.unparsed",
+    );
+    expect(() => vm.evalStr("0xG", undefined, true)).toThrow(
+        "backolon.syntax.unparsed",
+    );
+});

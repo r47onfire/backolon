@@ -132,6 +132,17 @@ allPartsPure(ctx: Context, node: CSTNode<any>): boolean
 - `node: CSTNode<any>`
 **Returns:** `boolean`
 
+### `integerLiteral`
+Run implementation for hex/bin literals. The cut after 0x/0b means a
+missing digit run error-recovers, so if such a child exist then just
+run it like usual (which throws the error).
+```ts
+integerLiteral(base: number): Callable<Signature<["node"], Identifier, Identifier[], Identifier>, any> | undefined
+```
+**Parameters:**
+- `base: number`
+**Returns:** `Callable<Signature<["node"], Identifier, Identifier[], Identifier>, any> | undefined`
+
 ### `integerValue`
 The exact value of an integer literal's digits in the given base.
 ```ts

@@ -62,6 +62,7 @@ import {
     hexEscape,
     ifImpl,
     indexingValue,
+    integerLiteral,
     integerValue,
     invertedPredicateImpl,
     knownEscape,
@@ -1975,9 +1976,7 @@ Starts with \`0x\`. Case insensitive.
         literal: true,
         def: seq(ignored(lit("0x")), cut(2), regex(/[a-f0-9]+/i)),
         pure: true,
-        run: makeFormFunc(function* (ctx, node) {
-            return integerValue(leafText(node), 16);
-        }),
+        run: integerLiteral(16),
     },
     bin: {
         doc: `Binary integer literal.
@@ -1986,9 +1985,7 @@ Starts with \`0b\`.
         literal: true,
         def: seq(ignored(lit("0b")), cut(2), regex(/[01]+/i)),
         pure: true,
-        run: makeFormFunc(function* (ctx, node) {
-            return integerValue(leafText(node), 2);
-        }),
+        run: integerLiteral(2),
     },
     dec: {
         doc: `Decimal integer literal.
