@@ -275,6 +275,9 @@ A parenthesized name before the bindings makes it a named let: that name is a re
         def: ssep(
             rule("blank"),
             kw("keyword", "let"),
+            // commit: `let = 5` is a syntax error, not an assignment to a
+            // variable named let
+            cut(2),
             alt(rule("let_loop_block"), rule("let_block"), rule("simple_let")),
         ),
         run: makeFormFunc(function* (ctx, node) {
@@ -456,7 +459,7 @@ The left side is a pattern each item is destructured into.
             kw("keyword", "try"),
             seq(
                 rule("trycatch_guarded"),
-                cut(),
+                cut(2),
                 rep(false, rule("trycatch_handler")),
                 opt(rule("trycatch_else")),
                 opt(rule("trycatch_finally")),
@@ -541,7 +544,7 @@ If the body's first element is a pure literal string, it is the function's docst
             rule("blank"),
             kw("keyword", "fn"),
             op("punctuation", "("),
-            cut(),
+            cut(2),
             rule("explicit_args"),
             seq(
                 op("punctuation", ")"),
@@ -559,9 +562,9 @@ Syntax inspired by Verilog.
             rule("blank"),
             kw("keyword", "always"),
             seq(
-                cut(),
+                cut(2),
                 ignored(tag("keyword", lit("@"))),
-                cut(),
+                cut(2),
                 rule("par_exp"),
                 rule("body_exprs", kw("keyword", "end"), yes()),
             ),
@@ -645,7 +648,7 @@ Typically composed of binary operators.
                     param("lhs"),
                     param("op"),
                     ignored(param("guard")),
-                    cut(),
+                    cut(2),
                     param("rhs"),
                 ),
             ),
@@ -681,7 +684,7 @@ The ?.. form skips subsequent sections when the receiver is nullish.
                     rule("cascade_op"),
                     opt(rule("blank")),
                     ignored(lookahead(true, rule("member"))),
-                    cut(),
+                    cut(2),
                     bind(
                         "assign_rhs",
                         false,
@@ -696,7 +699,7 @@ The ?.. form skips subsequent sections when the receiver is nullish.
                         rule("cascade_op"),
                         opt(rule("blank")),
                         ignored(lookahead(true, rule("member"))),
-                        cut(),
+                        cut(2),
                         bind(
                             "assign_rhs",
                             false,
@@ -780,7 +783,7 @@ Folds the elements into an accumulator starting at the seed, evaluating the righ
 .parent pipe_op`,
         def: seq(
             op("operator", "|+>"),
-            cut(),
+            cut(2),
             op("punctuation", "["),
             bind("guard", false, nothing(), rule("exprs")),
             op("punctuation", "]"),
@@ -945,7 +948,7 @@ Only valid as a direct argument or collection item.
             ssep(
                 rule("blank"),
                 donate(alt(rule("splat"), rule("splat_kw"))),
-                cut(),
+                cut(2),
                 rule("factor"),
             ),
         ),
@@ -1161,9 +1164,9 @@ In \`a ||= b\`, if a is falsy, evaluates b and assigns the result to a.
                 rule("blank"),
                 rule("logical"),
                 op("operator", "?"),
-                cut(),
+                cut(2),
                 rule("assignment"),
-                cut(),
+                cut(2),
                 op("operator", ":"),
                 rule("ternary"),
             ),
@@ -1611,7 +1614,7 @@ Constructs an instance of the callee.
                 rule("postfix"),
                 donate(param("sep")),
                 op("punctuation", "("),
-                cut(),
+                cut(2),
                 rule("explicit_args"),
                 op("punctuation", ")"),
             ),
@@ -1672,14 +1675,14 @@ Each link reads a member of the value so far, with \`?.\` links short-circuiting
                         opt(rule("blank")),
                         rule("dot"),
                         opt(rule("blank")),
-                        cut(),
+                        cut(2),
                         rule("member"),
                     ),
                     seq(
                         opt(rule("blank")),
                         rule("null_dot"),
                         opt(rule("blank")),
-                        cut(),
+                        cut(2),
                         rule("static_member"),
                     ),
                 ),
@@ -1690,14 +1693,14 @@ Each link reads a member of the value so far, with \`?.\` links short-circuiting
                             opt(rule("blank")),
                             rule("dot"),
                             opt(rule("blank")),
-                            cut(),
+                            cut(2),
                             rule("member"),
                         ),
                         seq(
                             opt(rule("blank")),
                             rule("null_dot"),
                             opt(rule("blank")),
-                            cut(),
+                            cut(2),
                             rule("static_member"),
                         ),
                     ),
@@ -1756,7 +1759,7 @@ The rest of the chain is skipped when the value is nullish.
             ssep(
                 rule("blank"),
                 donate(rule("func_prefix_op")),
-                cut(),
+                cut(2),
                 rule("factor"),
             ),
         ),
@@ -1771,7 +1774,7 @@ The rest of the chain is skipped when the value is nullish.
             ssep(
                 rule("blank"),
                 donate(rule("member_prefix_op")),
-                cut(),
+                cut(2),
                 rule("member"),
             ),
         ),
@@ -1781,7 +1784,7 @@ The rest of the chain is skipped when the value is nullish.
 See [[quote]].
 .parent kw_arg`,
         def: adopt(
-            ssep(rule("blank"), donate(rule("quote")), cut(), rule("member")),
+            ssep(rule("blank"), donate(rule("quote")), cut(2), rule("member")),
         ),
     },
     func_prefix_op: {
@@ -1970,7 +1973,7 @@ Automatically upgraded to a BigInt if the value is too large for a plain number.
 Starts with \`0x\`. Case insensitive.
 .parent int`,
         literal: true,
-        def: seq(ignored(lit("0x")), cut(), regex(/[a-f0-9]+/i)),
+        def: seq(ignored(lit("0x")), cut(2), regex(/[a-f0-9]+/i)),
         pure: true,
         run: makeFormFunc(function* (ctx, node) {
             return integerValue(leafText(node), 16);
@@ -1981,7 +1984,7 @@ Starts with \`0x\`. Case insensitive.
 Starts with \`0b\`.
 .parent int`,
         literal: true,
-        def: seq(ignored(lit("0b")), cut(), regex(/[01]+/i)),
+        def: seq(ignored(lit("0b")), cut(2), regex(/[01]+/i)),
         pure: true,
         run: makeFormFunc(function* (ctx, node) {
             return integerValue(leafText(node), 2);
@@ -2020,7 +2023,7 @@ No interpolation, and no special backslash escapes.
 .parent string`,
         def: seq(
             ignored(tag("string", lit("'"))),
-            cut(),
+            cut(2),
             rep(false, rule("r_part")),
             ignored(tag("string", lit("'"))),
         ),
@@ -2058,7 +2061,7 @@ The character after the backslash, as it was written.
 .parent string`,
         def: seq(
             ignored(tag("string", lit('"'))),
-            cut(),
+            cut(2),
             rep(
                 false,
                 alt(
@@ -2066,7 +2069,7 @@ The character after the backslash, as it was written.
                         "escape",
                         seq(
                             ignored(regex(/\\(?!\()/)),
-                            cut(),
+                            cut(2),
                             rule("i_escape"),
                         ),
                     ),
@@ -2102,7 +2105,7 @@ Such as \\n or \\t.
         doc: `A two-digit hexadecimal character escape.
 .parent i_escape`,
         literal: true,
-        def: seq(ignored(lit("x")), cut(), regex(/[0-9a-f]{2}/)),
+        def: seq(ignored(lit("x")), cut(2), regex(/[0-9a-f]{2}/)),
         pure: true,
         run: hexEscape,
     },
@@ -2116,12 +2119,12 @@ Four hex digits or a braced hex number.
             alt(
                 seq(
                     lookahead(true, regex(/[0-9a-f]/)),
-                    cut(),
+                    cut(2),
                     regex(/[0-9a-f]{4}/i),
                 ),
                 seq(
                     ignored(lit("{")),
-                    cut(),
+                    cut(2),
                     regex(/[0-9a-f]+/i),
                     ignored(lit("}")),
                 ),
@@ -2137,7 +2140,7 @@ The expressions are evaluated and their text spliced in.
 .parent i_string`,
         def: seq(
             ignored(tag("escape", lit("\\("))),
-            cut(),
+            cut(2),
             bind("guard", false, nothing(), rule("exprs")),
             ignored(tag("escape", lit(")"))),
         ),
@@ -2230,7 +2233,7 @@ see [[rich_collection]]
         def: ssep(
             rule("blank"),
             op("punctuation", "["),
-            cut(),
+            cut(2),
             bind(
                 "guard",
                 false,
@@ -2303,7 +2306,7 @@ Returns a template Block holding the forms, with \`$\` [[unquote]]s evaluated an
             ssep(
                 rule("blank"),
                 op("punctuation", "{"),
-                cut(),
+                cut(2),
                 bind("guard", false, nothing(), rule("exprs")),
                 op("punctuation", "}"),
             ),
@@ -2317,7 +2320,7 @@ Can contain multiple statements. Its value is the last expression's value, simil
         def: ssep(
             rule("blank"),
             op("punctuation", "("),
-            cut(),
+            cut(2),
             bind("guard", false, nothing(), rule("exprs")),
             op("punctuation", ")"),
         ),

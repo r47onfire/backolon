@@ -89,4 +89,12 @@ describe("evalText (REPL cells)", () => {
             vm.evalText(mod, new URL("repl:cell-1"), "let f = fn() f()\nf("),
         ).rejects.toThrow("backolon.syntax.unparsed");
     });
+
+    test("let with no binding is a syntax error, not an assignment", async () => {
+        const vm = makeVMWithBuiltins();
+        const mod = vm.createAndCacheModule(new URL("repl:main"), null);
+        await expect(
+            vm.evalText(mod, new URL("repl:cell-1"), "let = 5"),
+        ).rejects.toThrow("backolon.syntax.unparsed");
+    });
 });
