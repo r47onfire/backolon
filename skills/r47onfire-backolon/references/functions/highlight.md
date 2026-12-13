@@ -30,11 +30,11 @@ highlightToHTML(source: string, grammar?: Readonly<Record<string, { def: Grammar
 **Returns:** `string`
 
 ### `highlightLinesToHTML`
-Like highlightToHTML, but each line is wrapped in a block
-`&lt;span class="code-line"&gt;`, so CSS counters can number logical lines and
-wrapped rows stay aligned. Spans crossing a newline (block comments,
-multiline strings) close at the end of one line and reopen on the next;
-the split happens on source positions, never by parsing the HTML back.
+Like highlightToHTML, but each line is wrapped in a block `&lt;span
+class="code-line"&gt;`, so CSS counters can number logical lines and wrapped
+rows stay aligned. Spans crossing a newline (block comments, multiline
+strings) close at the end of one line and reopen on the next; the split
+happens on source positions, never by parsing the HTML back.
 ```ts
 highlightLinesToHTML(source: string, grammar?: Readonly<Record<string, { def: GrammarCombinator<string, never>; params?: undefined } | ParameterizedRule<string, any>>>, lineClass: string): string
 ```

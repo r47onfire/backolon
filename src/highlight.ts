@@ -59,16 +59,16 @@ export const highlightToHTML = (
 ): string => renderHighlighted(source, grammar);
 
 /**
- * Like highlightToHTML, but each line is wrapped in a block
- * `<span class="code-line">`, so CSS counters can number logical lines and
- * wrapped rows stay aligned. Spans crossing a newline (block comments,
- * multiline strings) close at the end of one line and reopen on the next;
- * the split happens on source positions, never by parsing the HTML back.
+ * Like highlightToHTML, but each line is wrapped in a block `<span
+ * class="code-line">`, so CSS counters can number logical lines and wrapped
+ * rows stay aligned. Spans crossing a newline (block comments, multiline
+ * strings) close at the end of one line and reopen on the next; the split
+ * happens on source positions, never by parsing the HTML back.
  */
 export const highlightLinesToHTML = (
     source: string,
     grammar?: Grammar<keyof typeof backolonGrammar>,
-    lineClass = "code-line"
+    lineClass = "code-line",
 ): string => renderHighlighted(source, grammar, lineClass);
 
 const renderHighlighted = (
