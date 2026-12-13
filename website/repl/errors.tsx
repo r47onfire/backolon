@@ -38,14 +38,14 @@ export const frameLabel = (node: Extract<StackTreeNode, { leaf: true }>) => {
 export type RichFrame =
     | { count: number; children: RichFrame[] }
     | {
-          label: string;
-          kind?: StackEntryKind;
-          url: string;
-          line: number;
-          col: number;
-          source?: string;
-          carets?: string;
-      };
+        label: string;
+        kind?: StackEntryKind;
+        url: string;
+        line: number;
+        col: number;
+        source?: string;
+        carets?: string;
+    };
 export type RichError = {
     ename: string;
     evalue: string;
@@ -67,8 +67,9 @@ preferenceChanged.add(() => {
     }
 });
 
-const RichFrameView = ({ frame }: { frame: RichFrame }): HTMLElement => {
+const RichFrameView = ({ frame, alwaysShow }: { frame: RichFrame, alwaysShow?: boolean }): HTMLElement => {
     if (
+        !alwaysShow &&
         "kind" in frame &&
         frame.kind !== undefined &&
         frame.kind > globalPreferences.errorVerbosity
@@ -131,8 +132,8 @@ export const ErrorView = ({
             <span class="error-name">{error.ename}</span>: {error.evalue}
             {error.frames.length > 0 ? (
                 <ul class="traceback">
-                    {error.frames.map((frame) => (
-                        <RichFrameView frame={frame} />
+                    {error.frames.map((frame, i) => (
+                        <RichFrameView frame={frame} alwaysShow={i === 0} />
                     ))}
                 </ul>
             ) : (
@@ -179,14 +180,14 @@ const richFrame = (node: StackTreeNode): RichFrame => {
             source === undefined
                 ? undefined
                 : " ".repeat(location.startCol) +
-                  "^".repeat(
-                      max(
-                          1,
-                          (location.endLine === location.startLine
-                              ? location.endCol
-                              : source.length) - location.startCol,
-                      ),
-                  ),
+                "^".repeat(
+                    max(
+                        1,
+                        (location.endLine === location.startLine
+                            ? location.endCol
+                            : source.length) - location.startCol,
+                    ),
+                ),
     };
 };
 
