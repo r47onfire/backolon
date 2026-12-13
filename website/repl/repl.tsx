@@ -126,7 +126,7 @@ function frameLabel(node: Extract<StackTreeNode, { leaf: true }>) {
 
 // ---------------------------------------------------------------------------
 // Cells: notebook-style. Every cell stays editable and can be re-run;
-// Shift+Enter (or Run) runs it, output attaches below, and running the
+// Ctrl+Enter (or Run) runs it, output attaches below, and running the
 // last cell appends a fresh one. Enter is a newline. The whole session
 // (every cell's source) lives in the URL hash, fflate-compressed, so a
 // link shares the notebook.
@@ -473,7 +473,7 @@ function inlineInput(label: string): Promise<string | null> {
     return new Promise((resolve, reject) => {
         // a textarea, not an input: Shift+Enter must be able to add lines
         const field = (
-            <textarea class="inline-input-field" rows="1"></textarea>
+            <textarea class="inline-input-field" rows="1" placeholder="Shift+Enter for multiple lines"></textarea>
         ) as HTMLTextAreaElement;
         const submit = (
             <button class="inline-input-submit" title="Submit input (Enter)">
@@ -685,12 +685,12 @@ function addCell(source = "", focus = true, shared?: NotebookCell) {
         <code-input
             class="code-input_autogrow_height"
             template="backolon"
-            placeholder="Type Backolon here; Shift+Enter runs it"
+            placeholder="Type Backolon here; Ctrl+Enter runs it"
         ></code-input>
     ) as HTMLTextAreaElement;
     input.value = source;
     const runButton = (
-        <button class="cell-run" title="Run cell (Shift+Enter)">
+        <button class="cell-run" title="Run cell (Ctrl+Enter)">
             &#9654; Run
         </button>
     );
