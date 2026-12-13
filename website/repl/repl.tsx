@@ -41,7 +41,8 @@ const verbositySelect = (
                     value={String(kind)}
                     selected={kind === globalPreferences.errorVerbosity}
                 >
-                    up to {StackEntryKind[kind].toLowerCase().replaceAll("_", " ")}
+                    up to{" "}
+                    {StackEntryKind[kind].toLowerCase().replaceAll("_", " ")}
                 </option>
             ))}
     </select>
