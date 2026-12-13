@@ -138,7 +138,7 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
         "too many unquotes for the enclosing quasiquotes",
     "backolon.eval.quasiquote.bad_splice":
         "unquote splicing needs a block or list to splice, got {0|type}",
-    "backolon.eval.panic": "Javascript error: {0}",
+    "backolon.eval.panic": "no idea: {0}",
     "backolon.eval.not_implemented_truthiness":
         "invalid interpretation of NotImplemented in a boolean context",
     "backolon.eval.not_deletable": "a {0|type} reference cannot be deleted",
