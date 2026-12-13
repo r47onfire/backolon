@@ -160,7 +160,7 @@ type RichFrame =
           line: number;
           col: number;
           source?: string;
-          caret?: string;
+          carets?: string;
       };
 type RichError = {
     ename: string;
@@ -200,6 +200,29 @@ function appendOutput(text: string, className: string) {
         name: className === "stdin" ? "stdin" : "stdout",
         text: splitLines(text),
     });
+}
+
+/**
+ * Consecutive streams share one <pre>
+ */
+function renderOutputs(outputs: CellOutput[]): HTMLElement[] {
+    const rendered: HTMLElement[] = [];
+    let streamPre: HTMLElement | undefined;
+    for (const output of outputs) {
+        if (output.output_type === "stream") {
+            if (!streamPre) {
+                streamPre = <pre />;
+                rendered.push(streamPre);
+            }
+            streamPre.append(
+                <span class={output.name}>{output.text.join("")}</span>,
+            );
+        } else {
+            streamPre = undefined;
+            rendered.push(renderOutput(output));
+        }
+    }
+    return rendered;
 }
 
 function renderOutput(output: CellOutput): HTMLElement {
@@ -257,7 +280,7 @@ function RichFrameView({ frame }: { frame: RichFrame }) {
                 <pre class="frame-source">
                     {frame.source}
                     {"\n"}
-                    <span class="frame-caret">{frame.caret}</span>
+                    <span class="frame-caret">{frame.carets}</span>
                 </pre>
             ) : (
                 ""
@@ -318,7 +341,7 @@ function richFrame(node: StackTreeNode): RichFrame {
         line: location.startLine + 1,
         col: location.startCol + 1,
         source,
-        caret:
+        carets:
             source === undefined
                 ? undefined
                 : " ".repeat(location.startCol) +
@@ -686,7 +709,7 @@ function addCell(source = "", focus = true, shared?: NotebookCell) {
     if (entry.outputs.length > 0) {
         output.append(
             <div class="shared-output-note">shared output</div>,
-            ...entry.outputs.map(renderOutput),
+            ...renderOutputs(entry.outputs),
         );
     }
     if (focus) input.focus?.();
