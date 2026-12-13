@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { highlightSpans, highlightToHTML } from "../src";
+import { highlightLinesToHTML, highlightSpans, highlightToHTML } from "../src";
 
 describe("highlighting", () => {
     test("tagged spans cover the tokens, gaps are whitespace", () => {
@@ -33,6 +33,17 @@ describe("highlighting", () => {
                 '<span class="token operator">$</span>' +
                 '<span class="token name">x</span> ' +
                 '<span class="token punctuation">}</span></span>',
+        );
+    });
+
+    test("per-line html closes and reopens spans crossing newlines", () => {
+        expect(highlightLinesToHTML("##[[ a\nb ##]]\n1")).toBe(
+            '<span class="code-line"><span class="token comment">##[[ a</span></span>' +
+                '<span class="code-line"><span class="token comment">b ##]]</span></span>' +
+                '<span class="code-line"><span class="token number">1</span></span>',
+        );
+        expect(highlightLinesToHTML("")).toBe(
+            '<span class="code-line"></span>',
         );
     });
 

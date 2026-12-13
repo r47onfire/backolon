@@ -19,7 +19,7 @@ import {
     compressStackTree,
     Context,
     english,
-    highlightToHTML,
+    highlightLinesToHTML,
     Importer,
     IndexResolver,
     KeyboardInterrupt,
@@ -131,30 +131,13 @@ function frameLabel(node: Extract<StackTreeNode, { leaf: true }>) {
 // (every cell's source) lives in the URL hash, fflate-compressed, so a
 // link shares the notebook.
 
-function numberLines(html: string): string {
-    const open: string[] = [];
-    return html
-        .split("\n")
-        .map((line) => {
-            const reopened = open.join("");
-            for (const tag of line.match(/<span[^>]*>|<\/span>/g) ?? []) {
-                if (tag === "</span>") open.pop();
-                else open.push(tag);
-            }
-            return `<span class="code-line">${reopened}${line}${"</span>".repeat(open.length)}</span>`;
-        })
-        .join("");
-}
-
 codeInput.registerTemplate(
     "backolon",
     new codeInput.Template(
         (codeElement: HTMLElement) => {
-            codeElement.innerHTML = numberLines(
-                highlightToHTML(
-                    codeElement.textContent ?? "",
-                    replModule.grammar,
-                ),
+            codeElement.innerHTML = highlightLinesToHTML(
+                codeElement.textContent ?? "",
+                replModule.grammar,
             );
         },
         false,
@@ -704,7 +687,7 @@ function addCell(source = "", focus = true, shared?: NotebookCell) {
     const number = cells.length + 1;
     const input = (
         <code-input
-            class="code-input_autogrow_height"
+            class="code-input_autogrow_height code-input_wrap"
             template="backolon"
             placeholder="Type Backolon here; Ctrl+Enter runs it"
         ></code-input>
