@@ -1,3 +1,10 @@
+import type {
+    ICodeCell,
+    IError,
+    IExecuteResult,
+    INotebookContent,
+    IStream,
+} from "@jupyterlab/nbformat";
 import { LinkedList_toArray } from "@r47onfire/game-math";
 import { format } from "@r47onfire/lyra";
 import codeInput from "@webcoder49/code-input";
@@ -106,115 +113,6 @@ function frameLabel(node: Extract<StackTreeNode, { leaf: true }>) {
     }
 }
 
-function Frame({ node }: { node: StackTreeNode }) {
-    if (!node.leaf)
-        return (
-            <li class="frame-group">
-                <span class="frame-repeat">repeated {node.count} times:</span>
-                <ul>
-                    {node.children.map((child) => (
-                        <Frame node={child} />
-                    ))}
-                </ul>
-            </li>
-        );
-    const { location } = node;
-    const source = sources.get(location.file.href);
-    const line = source?.split("\n")[location.startLine];
-    const caret =
-        line === undefined
-            ? undefined
-            : " ".repeat(location.startCol) +
-              "^".repeat(
-                  max(
-                      1,
-                      (location.endLine === location.startLine
-                          ? location.endCol
-                          : line.length) - location.startCol,
-                  ),
-              );
-    return (
-        <li class="frame">
-            <span class="frame-location">at </span>
-            <span class="frame-name">{frameLabel(node)}</span>{" "}
-            <span class="frame-location">
-                {location.file.href}:{location.startLine + 1}:
-                {location.startCol + 1}
-            </span>
-            {line !== undefined ? (
-                <pre class="frame-source">
-                    {line}
-                    {"\n"}
-                    <span class="frame-caret">{caret}</span>
-                </pre>
-            ) : (
-                ""
-            )}
-        </li>
-    );
-}
-
-function ErrorView({ error }: { error: unknown }) {
-    if (!(error instanceof BaseBackolonError))
-        return (
-            <div class="error">
-                <span class="error-name">Error</span>:{" "}
-                {String((error as any)?.stack ?? error)}
-            </div>
-        );
-    let message: string;
-    try {
-        message = format(`{${error.message}}`, error.offense, {
-            catalog: english,
-        });
-    } catch {
-        message = error.message ?? "";
-    }
-    const frames = compressStackTree(LinkedList_toArray(error.traceback));
-    return (
-        <div class="error">
-            <span class="error-name">
-                {vm.builtins.bindings
-                    .entries()
-                    .find(([, value]) => error.constructor === value)![0] ??
-                    error.name}
-            </span>
-            : {message}
-            {frames.length > 0 ? (
-                <ul class="traceback">
-                    {frames.map((node) => (
-                        <Frame node={node} />
-                    ))}
-                </ul>
-            ) : (
-                ""
-            )}
-            {error.cause instanceof BaseBackolonError ? (
-                <div class="error-cause">
-                    <span class="error-cause-label">caused by:</span>
-                    <ErrorView error={error.cause} />
-                </div>
-            ) : error.cause !== undefined ? (
-                <div class="error-cause">
-                    <span class="error-cause-label">caused by:</span>{" "}
-                    {String((error.cause as any)?.stack ?? error.cause)}
-                </div>
-            ) : (
-                ""
-            )}
-            {error.children.length > 0 ? (
-                <div class="error-children">
-                    {error.children.map((child) => (
-                        <ErrorView error={child} />
-                    ))}
-                </div>
-            ) : (
-                ""
-            )}
-        </div>
-    );
-}
-
 // ---------------------------------------------------------------------------
 // Cells: notebook-style. Every cell stays editable and can be re-run;
 // Shift+Enter (or Run) runs it, output attaches below, and running the
@@ -253,19 +151,43 @@ let cellCount = 0;
  * -- in the URL hash and in .bknb files -- never to HTML, so restoring a
  * session renders text, not untrusted markup.
  */
-type CellOutput =
-    | { output_type: "stream"; name: "stdout" | "stdin"; text: string[] }
+/** A stack frame as data, so a shared error renders as richly as a live one. */
+type RichFrame =
+    | { count: number; children: RichFrame[] }
     | {
-          output_type: "execute_result";
+          label: string;
+          url: string;
+          line: number;
+          col: number;
+          source?: string;
+          caret?: string;
+      };
+type RichError = {
+    ename: string;
+    evalue: string;
+    frames: RichFrame[];
+    cause?: RichError;
+    children: RichError[];
+};
+const RICH_ERROR_MIME = "application/vnd.backolon.error+json";
+
+// nbformat's IStream/IExecuteResult/IError, narrowed to what we produce
+// (their index signatures otherwise widen every field to PartialJSONValue)
+type CellOutput =
+    | (Pick<IStream, "output_type"> & {
+          name: "stdout" | "stdin";
+          text: string[];
+      })
+    | (Pick<IExecuteResult, "output_type"> & {
           execution_count: number;
           data: { "text/plain": string[] };
-      }
-    | {
-          output_type: "error";
-          ename: string;
-          evalue: string;
+      })
+    | (Pick<IError, "output_type" | "ename" | "evalue"> & {
           traceback: string[];
-      };
+          // not nbformat, but nothing else reads these files: the rich
+          // error as data, with ename/evalue/traceback as the fallback
+          data?: { [RICH_ERROR_MIME]: RichError };
+      });
 
 const splitLines = (text: string): string[] =>
     text.split(/(?<=\n)/).filter((line) => line.length > 0);
@@ -292,7 +214,9 @@ function renderOutput(output: CellOutput): HTMLElement {
                     {"\n"}
                 </pre>
             );
-        case "error":
+        case "error": {
+            const rich = output.data?.[RICH_ERROR_MIME];
+            if (rich) return <ErrorView error={rich} />;
             return (
                 <div class="error">
                     <span class="error-name">{output.ename}</span>:{" "}
@@ -306,7 +230,107 @@ function renderOutput(output: CellOutput): HTMLElement {
                     )}
                 </div>
             );
+        }
     }
+}
+
+function RichFrameView({ frame }: { frame: RichFrame }) {
+    if ("count" in frame)
+        return (
+            <li class="frame-group">
+                <span class="frame-repeat">repeated {frame.count} times:</span>
+                <ul>
+                    {frame.children.map((child) => (
+                        <RichFrameView frame={child} />
+                    ))}
+                </ul>
+            </li>
+        );
+    return (
+        <li class="frame">
+            <span class="frame-location">at </span>
+            <span class="frame-name">{frame.label}</span>{" "}
+            <span class="frame-location">
+                {frame.url}:{frame.line}:{frame.col}
+            </span>
+            {frame.source !== undefined ? (
+                <pre class="frame-source">
+                    {frame.source}
+                    {"\n"}
+                    <span class="frame-caret">{frame.caret}</span>
+                </pre>
+            ) : (
+                ""
+            )}
+        </li>
+    );
+}
+
+/**
+ * The one error renderer, for live and restored errors alike: a live error is
+ * first turned into its RichError data (the same data that serializes into the
+ * notebook), then rendered from that.
+ */
+function ErrorView({ error }: { error: RichError }) {
+    return (
+        <div class="error">
+            <span class="error-name">{error.ename}</span>: {error.evalue}
+            {error.frames.length > 0 ? (
+                <ul class="traceback">
+                    {error.frames.map((frame) => (
+                        <RichFrameView frame={frame} />
+                    ))}
+                </ul>
+            ) : (
+                ""
+            )}
+            {error.cause ? (
+                <div class="error-cause">
+                    <span class="error-cause-label">caused by:</span>
+                    <ErrorView error={error.cause} />
+                </div>
+            ) : (
+                ""
+            )}
+            {error.children.length > 0 ? (
+                <div class="error-children">
+                    {error.children.map((child) => (
+                        <ErrorView error={child} />
+                    ))}
+                </div>
+            ) : (
+                ""
+            )}
+        </div>
+    );
+}
+
+function richFrame(node: StackTreeNode): RichFrame {
+    if (!node.leaf)
+        return { count: node.count, children: node.children.map(richFrame) };
+    const { location } = node;
+    const source = sources.get(location.file.href)?.split("\n")[
+        location.startLine
+    ];
+    return {
+        label: frameLabel(node),
+        url: location.file.href,
+        line: location.startLine + 1,
+        col: location.startCol + 1,
+        source,
+        caret:
+            source === undefined
+                ? undefined
+                : " ".repeat(location.startCol) +
+                  "^".repeat(
+                      max(
+                          1,
+                          (location.endLine === location.startLine
+                              ? location.endCol
+                              : source.length) - location.startCol,
+                      ),
+                  ),
+    };
 }
 
 /** Flatten a compressed stack tree to traceback lines, nbformat-style. */
@@ -377,15 +401,39 @@ function errorOutput(error: unknown): CellOutput {
                 ...childOutput.traceback,
             );
     }
+    const ename =
+        vm.builtins.bindings
+            .entries()
+            .find(([, value]) => error.constructor === value)?.[0]
+            ?.toString() ?? error.name;
+    const richCause =
+        error.cause !== undefined ? errorOutput(error.cause) : undefined;
     return {
         output_type: "error",
-        ename:
-            vm.builtins.bindings
-                .entries()
-                .find(([, value]) => error.constructor === value)?.[0]
-                ?.toString() ?? error.name,
+        ename,
         evalue: message,
         traceback,
+        data: {
+            [RICH_ERROR_MIME]: {
+                ename,
+                evalue: message,
+                frames: compressStackTree(
+                    LinkedList_toArray(error.traceback),
+                ).map(richFrame),
+                cause:
+                    richCause?.output_type === "error"
+                        ? richCause.data?.[RICH_ERROR_MIME]
+                        : undefined,
+                children: error.children.flatMap((child) => {
+                    const out = errorOutput(child);
+                    const rich =
+                        out.output_type === "error"
+                            ? out.data?.[RICH_ERROR_MIME]
+                            : undefined;
+                    return rich ? [rich] : [];
+                }),
+            },
+        },
     };
 }
 
@@ -412,11 +460,18 @@ function inlineInput(label: string): Promise<string | null> {
         field.focus();
         let done = false;
         const freeze = (answer: string) => {
-            currentOutputList?.push({
-                output_type: "stream",
-                name: "stdin",
-                text: splitLines(label + answer + "\n"),
-            });
+            currentOutputList?.push(
+                {
+                    output_type: "stream",
+                    name: "stdout",
+                    text: splitLines(label),
+                },
+                {
+                    output_type: "stream",
+                    name: "stdin",
+                    text: splitLines(answer + "\n"),
+                },
+            );
             row.replaceWith(
                 <pre>
                     <span class="stdout">{label}</span>
@@ -470,18 +525,15 @@ function inlineInput(label: string): Promise<string | null> {
     });
 }
 
-type NotebookCell = {
-    cell_type: "code";
+type NotebookCell = Omit<
+    ICodeCell,
+    "outputs" | "source" | "metadata" | "execution_count"
+> & {
     execution_count: number | null;
     source: string[];
     outputs: CellOutput[];
 };
-type Notebook = {
-    nbformat: 4;
-    nbformat_minor: 5;
-    metadata: { language_info: { name: string } };
-    cells: NotebookCell[];
-};
+type Notebook = Omit<INotebookContent, "cells"> & { cells: NotebookCell[] };
 
 const cells: {
     input: HTMLTextAreaElement;
@@ -633,9 +685,7 @@ function addCell(source = "", focus = true, shared?: NotebookCell) {
     cells.push(entry);
     if (entry.outputs.length > 0) {
         output.append(
-            <div class="shared-output-note">
-                shared output -- not produced by running this cell here
-            </div>,
+            <div class="shared-output-note">shared output</div>,
             ...entry.outputs.map(renderOutput),
         );
     }
@@ -696,8 +746,19 @@ function addCell(source = "", focus = true, shared?: NotebookCell) {
                 };
             }
         } catch (error) {
-            output.append(<ErrorView error={error} />);
-            entry.outputs.push(errorOutput(error));
+            const recorded = errorOutput(error);
+            entry.outputs.push(recorded);
+            output.append(
+                recorded.output_type === "error" &&
+                    recorded.data?.[RICH_ERROR_MIME] ? (
+                    <ErrorView error={recorded.data[RICH_ERROR_MIME]} />
+                ) : (
+                    <div class="error">
+                        <span class="error-name">Error</span>:{" "}
+                        {String((error as any)?.stack ?? error)}
+                    </div>
+                ),
+            );
             console.log({ error });
         } finally {
             window.removeEventListener("keydown", ctrlC);
