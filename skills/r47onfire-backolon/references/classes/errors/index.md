@@ -17,6 +17,7 @@ non-integer number of times). |
 | [ModuleNotFoundError](module-not-found-error.md) | The requested module doesn't exist. |
 | [CircularImportError](circular-import-error.md) | The module tried to (directly or indirectly) import itself. |
 | [MathError](math-error.md) | Error regarding mathematical operations |
+| [OverflowError](overflow-error.md) | Result too large to represent |
 | [DivideByZeroError](divide-by-zero-error.md) | Doing something that would produce an indeterminate form, including division
 by zero, but also including things such as trying to invert a singular
 matrix. |

@@ -69,6 +69,8 @@ export class CircularImportError extends ImportError {}
 
 /** Error regarding mathematical operations */
 export class MathError extends ValueError {}
+/** Result too large to represent */
+export class OverflowError extends MathError {}
 /**
  * Doing something that would produce an indeterminate form, including division
  * by zero, but also including things such as trying to invert a singular

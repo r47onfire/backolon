@@ -81,4 +81,12 @@ describe("evalText (REPL cells)", () => {
             vm.evalText(mod, new URL("repl:cell-1"), "let f = fn() f()\nf()"),
         ).rejects.toThrow("backolon.eval.recursion_limit");
     });
+
+    test("unparseable trailing text is a syntax error", async () => {
+        const vm = makeVMWithBuiltins();
+        const mod = vm.createAndCacheModule(new URL("repl:main"), null);
+        expect(
+            vm.evalText(mod, new URL("repl:cell-1"), "let f = fn() f()\nf("),
+        ).rejects.toThrow("backolon.syntax.unparsed");
+    });
 });

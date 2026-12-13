@@ -80,7 +80,13 @@ function* runHandlerBlock(
 export const upgradeError = (e: unknown): BaseBackolonError | Signal =>
     e instanceof BaseBackolonError || e instanceof Signal
         ? e
-        : e instanceof RangeError && /call stack|recursion/i.test(e.message)
+        : // no regex here: compiling one at the bottom of an exhausted
+          // stack can itself overflow ("Invalid regular expression:
+          // /call stack|recursion/i: Stack overflow")
+          e instanceof RangeError &&
+            (e.message.includes("call stack") ||
+                e.message.includes("Stack overflow") ||
+                e.message.includes("recursion"))
           ? new RecursionError(
                 "backolon.eval.recursion_limit",
                 [],

@@ -1,10 +1,10 @@
 import { isArray } from "lib0/array";
 import { add, max } from "lib0/math";
 import {
-    NameError,
-    ValueError,
-    MathError,
     DivideByZeroError,
+    NameError,
+    OverflowError,
+    ValueError,
 } from "../errors/classes";
 import { callValue } from "../runtime/call";
 import type { Context } from "../runtime/context";
@@ -12,7 +12,6 @@ import { handleError } from "../runtime/trycatch";
 import {
     ARGUMENTS_SIG,
     Builtin,
-    NativelyCallable,
     NO_ARGS_SIG,
     ONE_ARG_SIG,
     TWO_ARGS_SIG,
@@ -23,8 +22,8 @@ import {
     Callable,
     CallableObject,
     Comparable,
-    ConstructibleObject,
     ComparisonOp,
+    ConstructibleObject,
     Container,
     Invertable,
     Mathable,
@@ -86,7 +85,7 @@ const guardRange =
             return op(a, b);
         } catch (e) {
             if (e instanceof RangeError)
-                throw new MathError("backolon.operator.result_too_big");
+                throw new OverflowError("backolon.operator.result_too_big");
             throw e;
         }
     };

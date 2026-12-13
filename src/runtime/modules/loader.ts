@@ -1,6 +1,8 @@
 import { parseToCST } from "@r47onfire/nebula";
 import { condenseCST } from "@r47onfire/nebula/compile";
+import { BSyntaxError } from "../../errors/classes";
 import type { Context } from "../context";
+import { handleError } from "../trycatch";
 import type { useBuiltin } from "../stdlib";
 import type { TaskGen } from "../vm";
 import type { Importer } from "./importer";
@@ -87,8 +89,18 @@ export function* loadModuleText(
                 module.memo,
             ),
         );
-        // a round that consumed nothing must be the end of the file
-        if (statement.span.end <= index) return result;
+        // a round that consumed nothing must be the end of the file;
+        // anything left over that is not blank is a syntax error, not
+        // silently dropped (f( must not just evaluate to f)
+        if (statement.span.end <= index) {
+            const rest = text.slice(index);
+            if (/[^\s;]/.test(rest))
+                return yield* handleError(
+                    modCtx,
+                    new BSyntaxError("backolon.syntax.unparsed", [rest.trim()]),
+                );
+            return result;
+        }
         // an empty round (trailing newline/semicolon) has no value of its
         // own; it must not overwrite the last real statement's
         const value = yield* ctx.task.eval(statement, modCtx, []);

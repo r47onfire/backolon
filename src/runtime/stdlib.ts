@@ -12,6 +12,7 @@ import {
     ModuleNotFoundError,
     NameError,
     NotImplementedError,
+    OverflowError,
     RecursionError,
     RuntimeError,
     ValueError,
@@ -234,6 +235,7 @@ export const createBuiltinsModule = (vm: BackolonVM) => {
             ModuleNotFoundError,
             CircularImportError,
             MathError,
+            OverflowError,
             DivideByZeroError,
         },
         {
@@ -294,6 +296,9 @@ Not to be confused with the [[NotImplemented]] singleton, which protocol methods
             MathError: `An error in a mathematical operation.
 .class
 ..extends ValueError`,
+            OverflowError: `Result too large to represent.
+.class
+..extends MathError`,
             DivideByZeroError: `An operation that would produce an indeterminate form, such as division by zero, or inverting a singular matrix.
 .class
 ..extends MathError`,

@@ -160,6 +160,14 @@ export abstract class MemberRef extends Ref {
     /** The dunder a deletion of this reference dispatches through. */
     protected abstract readonly delDunder: string;
     override *get(ctx: Context): TaskGen<any> {
+        if (this.container === null || this.container === undefined)
+            return yield* handleError(
+                ctx,
+                new NameError("backolon.eval.no_attribute", [
+                    this.container,
+                    this.key,
+                ]),
+            );
         return yield* callValue(
             ctx,
             this.container[this.getDunder],
@@ -169,6 +177,14 @@ export abstract class MemberRef extends Ref {
         );
     }
     override *set(ctx: Context, value: any): TaskGen<void> {
+        if (this.container === null || this.container === undefined)
+            return yield* handleError(
+                ctx,
+                new NameError("backolon.eval.no_attribute", [
+                    this.container,
+                    this.key,
+                ]),
+            );
         return yield* callValue(
             ctx,
             this.container[this.setDunder],
@@ -178,6 +194,14 @@ export abstract class MemberRef extends Ref {
         );
     }
     override *del(ctx: Context): TaskGen<void> {
+        if (this.container === null || this.container === undefined)
+            return yield* handleError(
+                ctx,
+                new NameError("backolon.eval.no_attribute", [
+                    this.container,
+                    this.key,
+                ]),
+            );
         yield* callValue(
             ctx,
             this.container[this.delDunder],

@@ -269,10 +269,16 @@ describe("interleaved module loading", () => {
     test("without the use(), the same statement is not the new syntax", async () => {
         const vm = makeVMWithBuiltins();
         withAvgModule(vm);
-        // under the base grammar the >< has no meaning: the statement is
-        // just `let answer = 2` and the rest is not a statement at all,
-        // the same as whole-file loading behaved
-        const mod = await runMain(vm, "nouse.bk", "let answer = 2 >< 4");
-        expect(mod.get("answer")[0]).toBe(2);
+        // under the base grammar the >< has no meaning: `let answer = 2`
+        // runs, then the unparseable rest is a syntax error rather than
+        // being silently dropped
+        const task = vm.startThread(
+            new URL("test:///nouse.bk"),
+            "let answer = 2 >< 4",
+        );
+        let error: any;
+        task.on("error", (e: any) => (error = e));
+        await vm.waitForAll();
+        expect(error?.message).toBe("backolon.syntax.unparsed");
     });
 });
