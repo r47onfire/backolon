@@ -792,6 +792,7 @@ footer {
 .frame-hidden {
     display: none;
 }
+
 .verbosity-label {
     display: inline-flex;
     align-items: center;
@@ -799,6 +800,37 @@ footer {
     margin-left: auto;
     font-size: 0.85em;
     color: var(--text2);
+
+    & select {
+        appearance: none;
+        background-color: var(--bg3);
+        color: var(--text1);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 0.2rem 1.6rem 0.2rem 0.6rem;
+        cursor: pointer;
+        font-family: monospace;
+        font-size: 1em;
+        /* chevron, since appearance: none drops the native one */
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23aaa' stroke-width='1.5'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 0.5rem center;
+        field-sizing: content;
+
+        &:hover {
+            border-color: var(--accent);
+        }
+
+        &:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        & option {
+            background-color: var(--bg2);
+            color: var(--text1);
+        }
+    }
 }
 
 .frame-kind {
