@@ -12,7 +12,7 @@ import {
     Task,
     ValueError,
 } from "../src";
-import { drive, makeBareVM } from "./utils";
+import { drive, makeBareVM, makeVMWithBuiltins } from "./utils";
 
 const vm = makeBareVM();
 const task = new Task(vm, "test", 0);
@@ -447,4 +447,16 @@ describe("totalOrdering", () => {
         expect(eq(a, b)).toBeFalse();
         expect(calls).toEqual(["sub.__eq__"]);
     });
+});
+
+test("member access on a primitive does not panic", () => {
+    const vm = makeVMWithBuiltins();
+    // used to panic: Reflect.has called on the primitive 8
+    expect(() => vm.evalStr(".8.8", undefined, true)).not.toThrow();
+});
+
+test("astronomically large exact results are a math error, not a panic", () => {
+    expect(() => vm.evalStr("88**88**88", undefined, true)).toThrow(
+        "backolon.operator.result_too_big",
+    );
 });

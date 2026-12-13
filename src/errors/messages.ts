@@ -15,6 +15,7 @@ export type BackolonErrorArgs = {
         right: any,
     ];
     "backolon.operator.divide_by_zero": [left: any, right: any];
+    "backolon.operator.result_too_big": [];
     "backolon.operator.unary.wrong_type": [op: string, obj: any];
     "backolon.operator.compare.wrong_type": [op: string, left: any, right: any];
     "backolon.operator.compare.unorderable": [left: any, right: any];
@@ -89,6 +90,7 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
     "backolon.operator.binary.incompatible_types":
         "unsupported operation {0} for {1|type} and {2|type}",
     "backolon.operator.divide_by_zero": "attempted division by zero",
+    "backolon.operator.result_too_big": "result is too large to represent",
     "backolon.operator.unary.wrong_type":
         "unsupported operation {0} on {1|type}",
     "backolon.operator.compare.wrong_type":

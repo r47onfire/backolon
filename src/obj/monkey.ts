@@ -1,6 +1,11 @@
 import { isArray } from "lib0/array";
 import { add, max } from "lib0/math";
-import { NameError, ValueError, DivideByZeroError } from "../errors/classes";
+import {
+    NameError,
+    ValueError,
+    MathError,
+    DivideByZeroError,
+} from "../errors/classes";
 import { callValue } from "../runtime/call";
 import type { Context } from "../runtime/context";
 import { handleError } from "../runtime/trycatch";
@@ -69,12 +74,30 @@ declare global {
             ConstructibleObject<typeof ARGUMENTS_SIG, unknown> {}
 }
 
+/**
+ * A numeric operation whose exact result is astronomically large (88**88**88)
+ * makes JS throw a RangeError; that is a math error in the program, not a panic
+ * in the runtime.
+ */
+const guardRange =
+    (op: (a: any, b: any) => any) =>
+    (a: any, b: any): any => {
+        try {
+            return op(a, b);
+        } catch (e) {
+            if (e instanceof RangeError)
+                throw new MathError("backolon.operator.result_too_big");
+            throw e;
+        }
+    };
+
 const numberBinaryOp = (
     op: (a: any, b: any) => any,
     reflect = false,
     zeroCheck = false,
-) =>
-    new Builtin(function* (this: number, ctx, other) {
+) => {
+    op = guardRange(op);
+    return new Builtin(function* (this: number, ctx, other) {
         if (typeof other === "boolean") other = Number(other);
         if (typeof other === "bigint") {
             if (Number.isInteger(Number(this))) {
@@ -110,6 +133,7 @@ const numberBinaryOp = (
         }
         return NotImplemented;
     }, ONE_ARG_SIG);
+};
 
 const numberUnaryOp = (op: (x: number | bigint) => number | bigint) =>
     new Builtin(function* (this: number) {
@@ -194,6 +218,7 @@ const bigIntBinaryOp = (
     zeroCheck = false,
 ) =>
     new Builtin(function* (this: bigint, ctx, other) {
+        op = guardRange(op);
         if (typeof other === "boolean") other = Number(other);
         if (typeof other === "bigint") {
             if (zeroCheck && (reflect ? this === 0n : other === 0n)) {
@@ -475,7 +500,7 @@ objectMethod(
 objectMethod(
     "__contains__",
     new Builtin(function* (this: any, ctx, item: any) {
-        return this && Reflect.has(this, item);
+        return this && Reflect.has(Object(this), item);
     }, ONE_ARG_SIG),
 );
 
@@ -487,8 +512,9 @@ objectMethod(
     "__getattribute__",
     new Builtin(function* (this: any, ctx, name: any) {
         ctx.task.vm.emit("object_get_prop", [name, this]);
-        if (Reflect.has(this, name)) {
-            let result = Reflect.get(this, name);
+        // Reflect.* throws on primitives; box them (8 .8, "x".length)
+        if (Reflect.has(Object(this), name)) {
+            let result = Reflect.get(Object(this), name);
             if (typeof result === "function") result = result.bind(this);
             return result;
         }
@@ -510,7 +536,7 @@ objectMethod(
     "__setattr__",
     new Builtin(function* (this: any, ctx, name: any, value: any) {
         ctx.task.vm.emit("object_set_prop", [name, this, value]);
-        Reflect.set(this, name, value);
+        Reflect.set(Object(this), name, value);
     }, TWO_ARGS_SIG),
 );
 
@@ -518,7 +544,7 @@ objectMethod(
     "__getitem__",
     new Builtin(function* (this: any, ctx, key: any) {
         ctx.task.vm.emit("object_get_prop", [key, this]);
-        return Reflect.get(this, key);
+        return Reflect.get(Object(this), key);
     }, ONE_ARG_SIG),
 );
 
@@ -526,7 +552,7 @@ objectMethod(
     "__setitem__",
     new Builtin(function* (this: any, ctx, key: any, value: any) {
         ctx.task.vm.emit("object_set_prop", [key, this, value]);
-        Reflect.set(this, key, value);
+        Reflect.set(Object(this), key, value);
     }, TWO_ARGS_SIG),
 );
 
@@ -534,7 +560,7 @@ objectMethod(
     "__delattr__",
     new Builtin(function* (this: any, ctx, name: any) {
         ctx.task.vm.emit("object_del_prop", [name, this]);
-        Reflect.deleteProperty(this, name);
+        Reflect.deleteProperty(Object(this), name);
     }, ONE_ARG_SIG),
 );
 
@@ -542,7 +568,7 @@ objectMethod(
     "__delitem__",
     new Builtin(function* (this: any, ctx, key: any) {
         ctx.task.vm.emit("object_del_prop", [key, this]);
-        Reflect.deleteProperty(this, key);
+        Reflect.deleteProperty(Object(this), key);
     }, ONE_ARG_SIG),
 );
 
