@@ -135,8 +135,10 @@ codeInput.registerTemplate(
     "backolon",
     new codeInput.Template(
         (codeElement: HTMLElement) => {
+            // Why the hell does code-input-js append a newline??
+            const text = (codeElement.textContent ?? "").replace(/\n$/, "");
             codeElement.innerHTML = highlightLinesToHTML(
-                codeElement.textContent ?? "",
+                text,
                 replModule.grammar,
             );
         },
