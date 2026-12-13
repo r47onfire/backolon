@@ -1,7 +1,7 @@
 import { format } from "@r47onfire/lyra";
 import { parseToCST } from "@r47onfire/nebula";
 import { condenseCST } from "@r47onfire/nebula/compile";
-import { test } from "bun:test";
+import type { test } from "bun:test";
 import {
     ARGUMENTS_SIG,
     backolonGrammar,
@@ -13,6 +13,7 @@ import {
     Finder,
     Importer,
     IndexResolver,
+    RuntimeError,
     Task,
     type TaskGen,
 } from "../src";
@@ -144,15 +145,6 @@ export const makeBareVM = () => {
     return vm;
 };
 
-export const testTest = (
-    testFn: typeof test,
-    name: string,
-    fn: (vm: TestVM) => void | Promise<void>,
-) =>
-    testFn(name, async () => {
-        await fn(makeVMWithBuiltins());
-    });
-
 /** A test VM with no finders and the real builtins module. */
 export const makeVMWithBuiltins = () => new TestVM(false);
 
@@ -178,3 +170,29 @@ export const evalIn = (
     );
     return drive(task.eval(form, new Context(task, mod, null, null), []));
 };
+
+/**
+ * Run `src` to completion synchronously in a fresh VM, swallowing Backolon
+ * errors (they are the program's fault, not a crash). Anything else escaping is
+ * a bug (for the fuzzer).
+ */
+export const runSync = (src: string, suppressErrorPrint = false): void => {
+    try {
+        makeVMWithBuiltins().evalStr(src, undefined, suppressErrorPrint);
+    } catch (e) {
+        if (
+            !(e instanceof BaseBackolonError) ||
+            (e instanceof RuntimeError && e.message === "backolon.eval.panic")
+        )
+            throw e;
+    }
+};
+
+export const testTest = (
+    testFn: typeof test,
+    name: string,
+    fn: (vm: TestVM) => void | Promise<void>,
+) =>
+    testFn(name, async () => {
+        await fn(makeVMWithBuiltins());
+    });
