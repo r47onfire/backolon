@@ -121,17 +121,17 @@ const collapseBigInt = (n: bigint): bigint | number => {
     return Number.isFinite(n2) && BigInt(n2) === n ? n2 : n;
 };
 
-/** Run implementation for hex/bin literals. The cut after 0x/0b means a
- * missing digit run error-recovers, so if such a child exist then just
- * run it like usual (which throws the error). */
+/**
+ * Run implementation for hex/bin literals. The cut after 0x/0b means a missing
+ * digit run error-recovers, so if such a child exist then just run it like
+ * usual (which throws the error).
+ */
 export const integerLiteral = (base: number) =>
     makeFormFunc(function* (ctx, node) {
         const findBad = (n: CSTNode<any>): CSTNode<any> | undefined =>
             n.type === "BAD"
                 ? n
-                : n.children
-                      ?.map(findBad)
-                      .find((child) => child !== undefined);
+                : n.children?.map(findBad).find((child) => child !== undefined);
         const bad = findBad(node);
         if (bad) return yield* ctx.task.eval(bad, ctx, []);
         return integerValue(leafText(node), base);

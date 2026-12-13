@@ -87,6 +87,8 @@ const RichFrameView = ({ frame }: { frame: RichFrame }): HTMLElement => {
         );
     return (
         <li class="frame">
+            <span class="frame-location">at </span>
+            <span class="frame-name">{frame.label}</span>{" "}
             {frame.kind !== undefined ? (
                 <span class="doc-chip frame-kind">
                     {StackEntryKind[frame.kind]
@@ -96,8 +98,6 @@ const RichFrameView = ({ frame }: { frame: RichFrame }): HTMLElement => {
             ) : (
                 ""
             )}{" "}
-            <span class="frame-location">at </span>
-            <span class="frame-name">{frame.label}</span>{" "}
             <span class="frame-location">
                 {frame.url}:{frame.line}:{frame.col}
             </span>
