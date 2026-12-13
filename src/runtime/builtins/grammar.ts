@@ -54,6 +54,7 @@ import {
     derefImpl,
     doImpl,
     exprsImpl,
+    nextExprImpl,
     filterPipeImpl,
     fnImpl,
     forImpl,
@@ -222,13 +223,18 @@ Its value is the last expression's value, or null when there are no expressions.
         doc: `Zero or one expression.
 The module loader parses and evaluates one statement at a time with this rule, so a \`use()\` call can change the grammar for the statements after it.
 .parent exprs`,
-        def: seq(
-            opt(rule("expr_sep")),
-            opt(rule("blank")),
-            ignored(ambient("guard", nothing())),
-            opt(rule("expr")),
+        // nonempty: a round must consume something, so unparseable text
+        // error-recovers into a BAD node instead of being silently
+        // dropped; a trailing empty statement evaluates to Ellipsis
+        def: nonempty(
+            seq(
+                opt(rule("expr_sep")),
+                opt(rule("blank")),
+                ignored(ambient("guard", nothing())),
+                opt(rule("expr")),
+            ),
         ),
-        run: exprsImpl,
+        run: nextExprImpl,
     },
     expr: {
         doc: `Any expression.

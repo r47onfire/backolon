@@ -49,7 +49,8 @@ export type BackolonErrorArgs = {
     "backolon.eval.quasiquote.bad_splice": [obj: any];
     "backolon.eval.panic": [e: any];
     "backolon.eval.recursion_limit": [];
-    "backolon.syntax.unparsed": [text: string];
+    "backolon.syntax.unparsed": [node: CSTNode<any>];
+    "backolon.eval.ellipsis_truthiness": [];
     "backolon.eval.not_implemented_truthiness": [];
     "backolon.eval.not_deletable": [obj: any];
     "backolon.string.unknown_escape": [esc: any];
@@ -144,7 +145,9 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
         "unquote splicing needs a block or list to splice, got {0|type}",
     "backolon.eval.panic": "no idea: {0}",
     "backolon.eval.recursion_limit": "Too much recursion",
-    "backolon.syntax.unparsed": "could not parse: {0}",
+    "backolon.syntax.unparsed": "syntax error",
+    "backolon.eval.ellipsis_truthiness":
+        "invalid interpretation of Ellipsis in a boolean context",
     "backolon.eval.not_implemented_truthiness":
         "invalid interpretation of NotImplemented in a boolean context",
     "backolon.eval.not_deletable": "a {0|type} reference cannot be deleted",

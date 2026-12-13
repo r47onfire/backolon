@@ -18,7 +18,7 @@ import {
     ValueError,
 } from "../errors/classes";
 import { Builtin, ONE_ARG_SIG, Signature } from "../obj/builtin_function";
-import { NotImplemented } from "../obj/not_implemented";
+import { NotImplemented } from "../obj/no_truth_value";
 import { bool, type Callable } from "../obj/protocol";
 import { Identifier, objectEntries, Writable } from "../utils";
 import { currentModule, Module } from "./modules/module";

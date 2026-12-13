@@ -53,6 +53,26 @@ constructor(): CallableClass
 - `__construct(args: any[]): any` — Called when the object is invoked as a class constructor (i.e. `new
 this(...)`)
 
+### `NoTruthValue`
+A value with no truth value: testing it is an error.
+```ts
+constructor(): NoTruthValue
+```
+**Properties:**
+- `errorKey: keyof BackolonErrorArgs`
+**Methods:**
+- `__bool__(ctx: Context): TaskGen<boolean>`
+
+### `EllipsisType`
+A value with no truth value: testing it is an error.
+*extends `NoTruthValue`*
+```ts
+constructor(): EllipsisType
+```
+*Inherits 1 properties from `NoTruthValue` — see [`NoTruthValue`](../notruthvalue.md)*
+**Methods:**
+- `__bool__(ctx: Context): TaskGen<boolean>`
+
 ### `None`
 A dead reference used as an intermediary in a `?.` chain to denote once a
 link's base was null or undefined. The chain is dead, and everything done
@@ -76,6 +96,7 @@ constructor(value: null | undefined): None
 instanceof check by setting this to `undefined` at runtime.
 - `value: null | undefined` — The null or undefined the dead chain started from.
 - `__call__: Builtin<Signature<[], "arguments", [], "kwargs">, None>` — Calls are discarded as well: everything lazy, returns the None.
+- `__bool__: Builtin<Signature<[], never, [], never>, boolean>`
 *Inherits 5 properties from `Ref` — see [`Ref`](../ref.md)*
 **Methods:**
 - `get(): TaskGen<any>` — Read this location's current value.

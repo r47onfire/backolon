@@ -420,12 +420,17 @@ function addActiveCell(source = "") {
         addActiveCell();
     };
     runButton.addEventListener("click", run);
-    cell.addEventListener("keydown", (event) => {
-        if (event.key === "Enter" && event.shiftKey) {
-            event.preventDefault();
-            run();
-        }
-    });
+    cell.addEventListener(
+        "keydown",
+        (event) => {
+            if (event.key === "Enter" && event.shiftKey) {
+                event.preventDefault();
+                event.stopPropagation();
+                run();
+            }
+        },
+        true,
+    );
 }
 
 addActiveCell(

@@ -100,9 +100,21 @@ argument is collected into the `arguments` positional rest parameter.
 const ARGUMENTS_SIG: Signature<[], "arguments", [], never>
 ```
 
+### `Ellipsis`
+```ts
+let Ellipsis: EllipsisType
+```
+
 ### `NotImplemented`
 ```ts
 let NotImplemented: NotImplementedType
+```
+
+### `LAZY_ARGUMENTS_SIG`
+Used by None. Every argument, positional and keyword, is lazy so a
+call on a short-circuited chain evaluates nothing.
+```ts
+const LAZY_ARGUMENTS_SIG: Signature<[], "arguments", [], "kwargs">
 ```
 
 ### `SET_SIG`
@@ -242,6 +254,12 @@ Shared by `exprs` (a whole sequence) and `next_expr` (zero or one
 statements), which differ only in how much they parse.
 ```ts
 const exprsImpl: Callable<Signature<["node"], Identifier, Identifier[], Identifier>, any> | undefined
+```
+
+### `nextExprImpl`
+One loader round: an empty statement is Ellipsis, which the loader ignores.
+```ts
+const nextExprImpl: Callable<Signature<["node"], Identifier, Identifier[], Identifier>, any> | undefined
 ```
 
 ### `regexValue`
@@ -538,11 +556,5 @@ are resumable, Scheme's dynamic-wind.
 
 The header is a manager expression; if it is an assignment or a bare name,
 `__enter__`'s result is bound to that variable for the body's duration. For
-the body's duration a catch-all handler is registered: when an error is
-routed to it, `__exit__` is called with the error. A truthy verdict
-suppresses the error and ends the `with` early with the verdict as its value;
-a falsy one declines, leaving the error to propagate -- possibly to be
-resumed by an outer handler, which lands execution back inside the body with
-the `with` still in effect. An error that unwinds as a throw is offered to
 
 <!-- truncated -->

@@ -1,8 +1,7 @@
 import { parseToCST } from "@r47onfire/nebula";
 import { condenseCST } from "@r47onfire/nebula/compile";
-import { BSyntaxError } from "../../errors/classes";
+import { Ellipsis } from "../../obj/no_truth_value";
 import type { Context } from "../context";
-import { handleError } from "../trycatch";
 import type { useBuiltin } from "../stdlib";
 import type { TaskGen } from "../vm";
 import type { Importer } from "./importer";
@@ -75,7 +74,7 @@ export function* loadModuleText(
     const modCtx = ctx.setEnv(module);
     let index = 0;
     let result: any = undefined;
-    for (;;) {
+    while (index < text.length) {
         // can't cache-read the grammar and memo since use() might have replaced it
         const statement = condenseCST(
             parseToCST(
@@ -89,24 +88,16 @@ export function* loadModuleText(
                 module.memo,
             ),
         );
-        // a round that consumed nothing must be the end of the file;
-        // anything left over that is not blank is a syntax error, not
-        // silently dropped (f( must not just evaluate to f)
-        if (statement.span.end <= index) {
-            const rest = text.slice(index);
-            if (/[^\s;]/.test(rest))
-                return yield* handleError(
-                    modCtx,
-                    new BSyntaxError("backolon.syntax.unparsed", [rest.trim()]),
-                );
-            return result;
-        }
-        // an empty round (trailing newline/semicolon) has no value of its
-        // own; it must not overwrite the last real statement's
+        // next_expr is nonempty, so a round always consumes something:
+        // unparseable text error-recovers into a BAD node, whose
+        // evaluation is the syntax error (with its span for highlighting)
         const value = yield* ctx.task.eval(statement, modCtx, []);
-        if (statement.children?.length) result = value;
+        // a trailing empty statement is Ellipsis; it must not overwrite
+        // the last real statement's value
+        if (value !== Ellipsis) result = value;
         index = statement.span.end;
     }
+    return result;
 }
 
 /** Loader that handles loading Backolon source code */

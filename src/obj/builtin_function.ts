@@ -5,7 +5,6 @@ import type { Context, Env, TaskGen } from "../runtime";
 import { AnyTuple, Identifier, Tuple } from "../utils";
 import { CallableClass } from "./callable_class";
 import type { WrapperClass } from "./protocol";
-import type { RefWrapper } from "./wrapper";
 
 /**
  * A real function, ready to be wrapped in a {@link Builtin}: it is called with

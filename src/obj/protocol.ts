@@ -12,7 +12,7 @@ import {
     SIGNATURE,
     TWO_ARGS_SIG,
 } from "./builtin_function";
-import { NotImplemented } from "./not_implemented";
+import { NotImplemented } from "./no_truth_value";
 import { Ref } from "./ref";
 import { RefWrapper, Wrapper } from "./wrapper";
 
@@ -295,7 +295,7 @@ export function* compare(
  * Used by {@link None}. Every argument, positional and keyword, is lazy so a
  * call on a short-circuited chain evaluates nothing.
  */
-const LAZY_ARGUMENTS_SIG: Signature<[], "arguments", [], "kwargs"> = {
+export const LAZY_ARGUMENTS_SIG: Signature<[], "arguments", [], "kwargs"> = {
     head: [],
     tail: [],
     posRest: "arguments",
@@ -320,7 +320,6 @@ const LAZY_ARGUMENTS_SIG: Signature<[], "arguments", [], "kwargs"> = {
  * returns the None itself, so a call on the chain evaluates no arguments and
  * the chain stays dead for the next link.
  */
-
 export class None
     extends Ref
     implements CallableObject<typeof LAZY_ARGUMENTS_SIG, None>
@@ -352,6 +351,8 @@ export class None
     override *del(): TaskGen<void> {}
     /** Calls are discarded as well: everything lazy, returns the None. */
     readonly __call__ = new Builtin(() => this, LAZY_ARGUMENTS_SIG);
+
+    readonly __bool__ = new Builtin(() => false, NO_ARGS_SIG);
 }
 
 /**

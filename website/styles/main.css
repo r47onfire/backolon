@@ -632,7 +632,8 @@ footer {
 .cell code-input {
     --padding: 0.8rem;
     font-family: monospace;
-    font-size: 0.95em;
+    font-size: 0.95rem;
+    line-height: 1.5;
     /* height comes from code-input's autogrow plugin class */
     --code-input_autogrow_min-height: 3.5em;
     background: none;
@@ -655,6 +656,17 @@ footer {
     border: none;
     margin: 0;
     padding: 0.8rem;
+    /* same font as the active cell's code-input, so locking a cell
+       does not change how its text looks */
+    font-family: monospace;
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+
+.cell-source code {
+    font-family: inherit;
+    font-size: inherit;
+    background: none;
 }
 
 .cell-output:empty {

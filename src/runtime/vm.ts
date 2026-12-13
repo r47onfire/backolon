@@ -2,6 +2,7 @@ import { EventDispatcher, insertionSort } from "@r47onfire/game-math";
 import { CSTNode } from "@r47onfire/nebula";
 import {
     BaseBackolonError,
+    BSyntaxError,
     BTypeError,
     KeyboardInterrupt,
     RuntimeError,
@@ -487,9 +488,16 @@ export class Task extends EventDispatcher<TaskEvents> {
                             currentForm.span,
                             StackEntryKind.CONTROL_FLOW,
                         ),
-                        new BTypeError("backolon.eval.unknown_cst_type", [
-                            currentForm,
-                        ]),
+                        // a BAD node is error recovery's mark for text
+                        // that did not parse: a syntax error, highlighted
+                        // by the traceback frame's span
+                        currentForm.type === "BAD"
+                            ? new BSyntaxError("backolon.syntax.unparsed", [
+                                  currentForm,
+                              ])
+                            : new BTypeError("backolon.eval.unknown_cst_type", [
+                                  currentForm,
+                              ]),
                     );
                     continue;
                 }

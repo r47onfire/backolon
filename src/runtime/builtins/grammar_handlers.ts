@@ -16,7 +16,7 @@ import {
     type ParamKind,
     type SignatureParam,
 } from "../../obj/builtin_function";
-import { NotImplemented } from "../../obj/not_implemented";
+import { Ellipsis, NotImplemented } from "../../obj/no_truth_value";
 import {
     bool,
     compare,
@@ -225,6 +225,14 @@ export const exprsImpl = makeFormFunc(function* (ctx, node) {
     for (let i = 0; i + 1 < children.length; i++)
         yield* ctx.task.eval(children[i]!, ctx, []);
     return children.length > 0 ? new TailCall(last(children), ctx.env) : null;
+});
+
+/** One loader round: an empty statement is Ellipsis, which the loader ignores. */
+export const nextExprImpl = makeFormFunc(function* (ctx, node) {
+    const children = node.children!;
+    return children.length > 0
+        ? new TailCall(last(children), ctx.env)
+        : Ellipsis;
 });
 
 type FormImpl = Parameters<typeof makeFormFunc>[0];

@@ -16,7 +16,7 @@ import {
     ONE_ARG_SIG,
     TWO_ARGS_SIG,
 } from "./builtin_function";
-import { NotImplemented } from "./not_implemented";
+import { NotImplemented } from "./no_truth_value";
 import {
     Absable,
     Callable,
