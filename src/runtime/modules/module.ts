@@ -1,13 +1,15 @@
 import { applyGrammarPatches, CSTNode, Memo } from "@r47onfire/nebula";
-import { CircularImportError } from "../../errors/classes";
 import type { Documented } from "../../doc";
+import { AttributeError, CircularImportError } from "../../errors/classes";
+import { Builtin, ONE_ARG_SIG } from "../../obj/builtin_function";
 import type { Identifier } from "../../utils";
 import { backolonGrammar } from "../builtins";
-import { Env } from "../env";
-import type { BackolonVM } from "../vm";
-import type { PatchOp } from "./patch";
 import { Context } from "../context";
-import type { TaskGen } from "../vm";
+import { Env } from "../env";
+import type { moduleHelper } from "../stdlib/moduleHelper";
+import { handleError } from "../trycatch";
+import type { BackolonVM, TaskGen } from "../vm";
+import type { PatchOp } from "./patch";
 
 /** The module the calling code lexically belongs to, if any. */
 export const currentModule = (ctx: Context): Module | undefined =>
@@ -30,10 +32,60 @@ export class Module extends Env {
      * Docstrings for this module's members that do not carry their own
      * {@link Documented.__doc__} -- plain values cannot hold a property, and
      * frozen or host-owned values should not be mutated -- recorded by
-     * moduleHelper. Callable members carry their docstring on themselves
-     * instead; this map is only for the rest.
+     * {@link moduleHelper}. Callable members carry their docstring on
+     * themselves instead; this map is only for the rest.
      */
     docs: Map<Identifier, string> = new Map();
+    /**
+     * Names exported from this module: {@link export} calls add to it, and
+     * {@link moduleHelper} seeds it for host modules (default: every native
+     * binding). Default: some of the reserved dunders.
+     */
+    exports: Set<Identifier> = new Set([
+        "__module__",
+        "__name__",
+        "__argv__",
+        "__grammar__",
+        "__memo__",
+        "__frozen__",
+    ]);
+    /** Whether name may be read from outside this module. */
+    isExported(name: Identifier): boolean {
+        return this.exports.has(name);
+    }
+    /** Record export() declarations. */
+    export(names: Iterable<Identifier>): void {
+        for (const name of names) this.exports.add(name);
+    }
+    /** Member access from outside checks the export list. */
+    override readonly __getattribute__ = new Builtin(function* (
+        this: Module,
+        ctx,
+        name: any,
+    ) {
+        if (
+            this.has(name) &&
+            !this.isExported(name) &&
+            currentModule(ctx) !== this
+        )
+            return yield* handleError(
+                ctx,
+                new AttributeError("backolon.eval.not_exported", [
+                    this.id.href,
+                    name,
+                ]),
+            );
+        const { 0: value, 1: exists } = this.getC(name);
+        if (exists) return value;
+        if (Reflect.has(this, name)) {
+            const result = Reflect.get(this, name);
+            return typeof result === "function" ? result.bind(this) : result;
+        }
+        return yield* handleError(
+            ctx,
+            new AttributeError("backolon.eval.no_attribute", [this, name]),
+        );
+    }, ONE_ARG_SIG);
     /**
      * This is used to detect and throw a "circular import!" error when
      * attempting to do something (access properties, etc) of a module when it's

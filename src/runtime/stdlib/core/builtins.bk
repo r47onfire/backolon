@@ -167,3 +167,6 @@ let ord = fn(s)
 ..returns {number} the code point"
     s.codePointAt(0)
 end
+
+export [`range:, `enumerate:, `zip:, `reversed:, `sorted:, `map:, `filter:,
+    `all:, `any:, `sum:, `min:, `max:, `abs:, `divmod:, `ord:]

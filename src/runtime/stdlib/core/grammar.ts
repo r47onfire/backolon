@@ -36,9 +36,15 @@ import {
 } from "@r47onfire/nebula";
 import { condenseCST } from "@r47onfire/nebula/compile";
 import { last } from "lib0/array";
+import { keys } from "lib0/object";
 import { readFileSync } from "node:fs";
 import { BTypeError } from "../../../errors/classes";
-import { Builtin, ONE_ARG_SIG, ONE_NODE_SIG, Signature } from "../../../obj/builtin_function";
+import {
+    Builtin,
+    ONE_ARG_SIG,
+    ONE_NODE_SIG,
+    Signature,
+} from "../../../obj/builtin_function";
 import { Ref } from "../../../obj/ref";
 import { backolonGrammar } from "../../builtins";
 import type { BackolonGrammarHooks } from "../../builtins/hooks";
@@ -161,7 +167,7 @@ export class RuleHandle extends Ref {
     }
     /** Current entry, or undefined if the rule does not exist. */
     get entry(): Entry | undefined {
-        return (this.target.grammar)[this.name];
+        return this.target.grammar[this.name];
     }
     readonly __iadd__ = new Builtin(
         function* (this: RuleHandle, ctx, form): TaskGen<any> {
@@ -187,7 +193,11 @@ export class RuleHandle extends Ref {
     );
     readonly __isub__ = new Builtin(
         function* (this: RuleHandle, ctx, form): TaskGen<any> {
-            const selector = yield* ctx.task.eval(form as CSTNode<any>, ctx, []);
+            const selector = yield* ctx.task.eval(
+                form as CSTNode<any>,
+                ctx,
+                [],
+            );
             yield* record(ctx, this.target, {
                 op: "removeAlt",
                 rule: this.name,
@@ -204,7 +214,7 @@ export class RuleHandle extends Ref {
     readonly __getattr__ = new Builtin((ctx: Context, name: any) => {
         if (name === "entry") return this.entry;
         if (name === "attrs") {
-            const { def, params, ...attrs } = (this.entry ?? {});
+            const { def, params, ...attrs } = this.entry ?? {};
             return attrs;
         }
         if (name === "name") return this.name;
@@ -343,7 +353,7 @@ const registerReaderMacroBuiltin = new Builtin(
                 ]),
             );
         // already registered? the alternative's head keyword says so
-        const altDef: any = (target.grammar).some_reader_macro?.def;
+        const altDef: any = target.grammar.some_reader_macro?.def;
         const taken = (altDef?.options ?? []).some((option: any) => {
             let head = option.items?.[0];
             while (head?.op === "ignored") head = head.child;
@@ -374,11 +384,7 @@ const registerReaderMacroBuiltin = new Builtin(
         ops.push({
             op: "addAlt",
             rule: "some_reader_macro",
-            body: seq(
-                ignored(kw("keyword", name)),
-                cut(2),
-                rule(ruleName),
-            ),
+            body: seq(ignored(kw("keyword", name)), cut(2), rule(ruleName)),
             target: { kind: "die" },
             where: "before",
         });
@@ -393,7 +399,7 @@ const registerReaderMacroBuiltin = new Builtin(
             entry: { kind: "normal" },
         },
     } as Signature<["name", "entry"], never, [], never>,
-    `Register a TeX-style reader macro ''\\name ...'' in the current module.
+    `Register a TeX-style reader macro ''\\\\name ...'' in the current module.
 The entry is a grammar entry (or combinator, or the name of an existing rule); its rule decides what syntax follows ''\\name'' and its run handler produces the value, like any other form. Auxiliary rules the entry references are installed first with ''grammar()'' patches, then the macro is registered.
 Registration is recorded as grammar patches, so other modules can use the macro by [[use]]ing this module.
 .func register_reader_macro(name, entry)
@@ -583,10 +589,7 @@ export const createGrammarModule = (vm: BackolonVM) =>
         },
         {
             ...Object.fromEntries(
-                Object.keys(COMBINATORS).map((name) => [
-                    name,
-                    combinatorDoc(name),
-                ]),
+                keys(COMBINATORS).map((name) => [name, combinatorDoc(name)]),
             ),
         },
         grammarCST,

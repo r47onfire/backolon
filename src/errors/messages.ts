@@ -48,6 +48,9 @@ export type BackolonErrorArgs = {
     "backolon.throw.not_an_error": [obj: any];
     "backolon.macro.not_a_form": [obj: any];
     "backolon.del.not_a_reference": [obj: any];
+    "backolon.eval.not_exported": [module: string, name: string];
+    "backolon.export.invalid": [obj: any];
+    "backolon.export.not_module_level": [name: string];
     "backolon.eval.no_length": [obj: any];
     "backolon.eval.bad_length": [obj: any, bad: any];
     "backolon.eval.not_a_boolean": [obj: any, bad: any];
@@ -153,6 +156,11 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
     "backolon.macro.not_a_form":
         "macro() needs a quoted form, a template, or a macro parameter's form, got {0|type}",
     "backolon.del.not_a_reference": "can't delete {0|type}",
+    "backolon.eval.not_exported":
+        "module {0} declares {1} locally, but did not export it",
+    "backolon.export.invalid":
+        "export needs a variable, a [`name:] pattern, or a list of names, not {0|type}",
+    "backolon.export.not_module_level": "cannot export {0} from an inner scope",
     "backolon.eval.bad_length":
         "{1|type} returned by {0|type}.__len__ can't be interpreted as a length",
     "backolon.eval.no_length": "{0|type} object has no length",
@@ -191,8 +199,7 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
     "backolon.grammar.no_alternative": "no alternative in {0} matches {1}",
     "backolon.grammar.ambiguous_alternative":
         "more than one alternative in {0} matches {1}",
-    "backolon.grammar.bad_reader_macro_name":
-        "bad reader macro name {0}",
+    "backolon.grammar.bad_reader_macro_name": "bad reader macro name {0}",
     "backolon.grammar.last_alternative":
         "cannot remove the only alternative of {0}",
 });

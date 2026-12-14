@@ -1,5 +1,6 @@
 import { CSTNode, parseToCST } from "@r47onfire/nebula";
 import { condenseCST } from "@r47onfire/nebula/compile";
+import { isArray } from "lib0/array";
 import { readFileSync } from "node:fs";
 import {
     AttributeError,
@@ -26,7 +27,7 @@ import {
 import { Builtin, ONE_ARG_SIG, Signature } from "../../../obj/builtin_function";
 import { Ellipsis, NotImplemented } from "../../../obj/no_truth_value";
 import { bool } from "../../../obj/protocol";
-import { Ref } from "../../../obj/ref";
+import { AttrRef, NameRef, Ref } from "../../../obj/ref";
 import { MacroWrapper, RefWrapper } from "../../../obj/wrapper";
 import { Block } from "../../block";
 import { backolonGrammar } from "../../builtins";
@@ -339,6 +340,77 @@ export const delBuiltin = new Builtin(
 ..throws [[TypeError]] - the argument does not denote a reference`,
 );
 
+/**
+ * `export(target)`: add names to the current module's export list. The
+ * parameter whitelists the reference wrapper like `del`, so `export x` exports
+ * x's binding; a destructuring-pattern-shaped map (`export [`a:, `b:]`, whose
+ * keys are the names), a list of references or quoted names (`export [&a,
+ * `b]`), or a single quoted name also work. Only exported names are accessible
+ * from outside the module; a script module that never calls export exports
+ * nothing.
+ */
+export const exportBuiltin = new Builtin(
+    function* (ctx, target): TaskGen<any> {
+        const mod = currentModule(ctx);
+        const names: string[] = [];
+        const invalid = (obj: any) =>
+            handleError(ctx, new BTypeError("backolon.export.invalid", [obj]));
+        const collect = function* (item: any): TaskGen<boolean> {
+            // Hack to bypass Ref's duck-typing override
+            if (Function.prototype[Symbol.hasInstance].call(NameRef, item)) {
+                const ref = item as NameRef;
+                if (mod && ref.env.find(ref.name) !== mod)
+                    return yield* handleError(
+                        ctx,
+                        new BTypeError("backolon.export.not_module_level", [
+                            ref.name,
+                        ]),
+                    );
+                names.push(ref.name);
+            } else if (
+                item instanceof AttrRef &&
+                (item as AttrRef).container === mod
+            ) {
+                names.push(String((item as AttrRef).key));
+            } else if (typeof item === "string") {
+                names.push(item);
+            } else if (isArray(item)) {
+                for (const sub of item)
+                    if (!(yield* collect(sub))) return false;
+            } else if (
+                item !== null &&
+                typeof item === "object" &&
+                Reflect.getPrototypeOf(item) === Object.prototype
+            ) {
+                // A [`a:, `b:] pattern evaluates to a map keyed by name.
+                names.push(...Object.keys(item));
+            } else {
+                yield* invalid(item);
+                return false;
+            }
+            return true;
+        };
+        if (!mod) return yield* invalid(target);
+        if (!(yield* collect(target))) return undefined;
+        mod.export(names);
+        return names;
+    },
+    {
+        head: ["target"],
+        tail: [],
+        byName: { target: { kind: "normal", wrappers: [RefWrapper] } },
+    } as Signature<["target"], never, [], never>,
+    `Declare names exported from the current module.
+''export x'' exports x.
+A pattern exports several at once: ''export [\`a:, \`b:]'' (a list of references or quoted names, ''export [&a, \`b]'', also works).
+Only exported names are accessible from outside the module -- a script module that never calls export exports nothing.
+Code inside the module is unaffected and can access any variable normally even if it isn't exported.
+.func export(target)
+..param {reference | map | list | string} target - the variable, pattern, or names to export
+..returns {list} the names just exported
+..throws [[TypeError]] - the argument is not a variable, pattern, or list of names, or the variable is not declared at module level`,
+);
+
 // Provided by build script
 declare global {
     const BUNDLE: boolean | undefined;
@@ -383,6 +455,7 @@ export const createBuiltinsModule = (vm: BackolonVM) => {
             throw: throwBuiltin,
             macro: macroBuiltin,
             del: delBuiltin,
+            export: exportBuiltin,
             NotImplemented,
             Ellipsis,
             URL,

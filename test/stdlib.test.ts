@@ -331,7 +331,7 @@ describe("LazyBuiltinModule", () => {
         const mod = moduleHelper(vm, "core:lazy", { native: 41 }, {}, () => {
             calls++;
             return parseSource(
-                'let answer = native + 1\nlet double = fn(x)\n    "Doubles x."\n    x * 2\nend',
+                'let answer = native + 1\nlet double = fn(x)\n    "Doubles x."\n    x * 2\nend\nexport [`answer:, `double:]',
             );
         });
         expect(mod).toBeInstanceOf(LazyBuiltinModule);
@@ -353,7 +353,7 @@ describe("LazyBuiltinModule", () => {
     test("pure Backolon module: empty natives", () => {
         const vm = makeVMWithBuiltins();
         const mod = moduleHelper(vm, "core:pure", {}, {}, () =>
-            parseSource("let greeting = 'hello'"),
+            parseSource("let greeting = 'hello'\nexport greeting"),
         );
         expect(mod.loaded).toBeFalse();
         expect(evalIn(vm, 'import("core:pure").greeting')).toBe("hello");
@@ -382,10 +382,12 @@ describe("LazyBuiltinModule", () => {
         const mod = moduleHelper(vm, "core:flaky", {}, {}, () => {
             calls++;
             return parseSource(
-                calls === 1 ? "let x = 1\nthrow(ValueError::())" : "let x = 2",
+                calls === 1
+                    ? "let x = 1\nthrow ValueError::()"
+                    : "let x = 2\nexport x",
             );
         });
-        expect(() => evalIn(vm, 'import("core:flaky")')).toThrow();
+        expect(() => evalIn(vm, 'import "core:flaky"')).toThrow();
         expect(mod.loaded).toBeFalse();
         expect(evalIn(vm, 'import("core:flaky").x')).toBe(2);
         expect(mod.loaded).toBeTrue();

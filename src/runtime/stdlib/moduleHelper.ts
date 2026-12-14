@@ -1,4 +1,5 @@
 import type { CSTNode } from "@r47onfire/nebula";
+import { keys } from "lib0/object";
 import type { Documented } from "../../doc";
 import { Identifier, objectEntries, Writable } from "../../utils";
 import { LazyBuiltinModule } from "../modules/module";
@@ -9,6 +10,10 @@ import type { BackolonVM } from "../vm";
  * constants, with `docs`), optionally with a Backolon body supplied as a thunk
  * returning its parsed CST -- the shape the .bk plugin's lazy exports take. The
  * body is run on first import.
+ *
+ * `exports` seeds the module's export list; by default every native binding is
+ * exported. Pass an explicit list to export only some native bindings (the
+ * Backolon body can still export() more of its own).
  */
 export const moduleHelper = <T extends Identifier>(
     vm: BackolonVM,
@@ -16,6 +21,7 @@ export const moduleHelper = <T extends Identifier>(
     bindings: Record<T, any>,
     docs: Partial<Record<T, string>> = {},
     loadBody?: () => CSTNode<any>,
+    exports: Iterable<string> = keys(bindings),
 ) => {
     const mod = vm.cacheModule(
         new LazyBuiltinModule(
@@ -26,6 +32,7 @@ export const moduleHelper = <T extends Identifier>(
         ),
     );
     for (const [key, value] of objectEntries(bindings)) mod.const(key, value);
+    mod.export(exports);
     for (const [key, doc] of objectEntries(docs as Record<T, string>)) {
         if (doc === undefined) continue;
         mod.docs.set(key, doc);

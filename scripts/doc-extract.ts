@@ -53,7 +53,10 @@ export interface RuleDocs {
      * sequence/alternation of terminals), derived from its definition.
      */
     terminal: string[] | undefined;
-    /** Module whose patches define this rule ("core:builtins" for the base grammar). */
+    /**
+     * Module whose patches define this rule ("core:builtins" for the base
+     * grammar).
+     */
     module: string;
     /** Patch summaries anchored on this rule (alternatives added, etc.). */
     patches: string[];
@@ -80,7 +83,7 @@ const RESERVED = new Set([
 ]);
 
 /** Force lazy builtin module bodies to run, so their patches are recorded. */
-function loadLazyModules(vm: DocsVM): void {
+function forceLoadAllModules(vm: DocsVM): void {
     for (const mod of Object.values(vm.modules)) {
         if (!(mod instanceof LazyBuiltinModule) || mod.loaded) continue;
         const task = new Task(vm, "__docs__", 0);
@@ -102,7 +105,9 @@ function extractModules(vm: DocsVM): ModuleDocs[] {
             members: [...mod.bindings.entries()]
                 .filter(
                     (entry): entry is [string, any] =>
-                        typeof entry[0] === "string" && !RESERVED.has(entry[0]),
+                        typeof entry[0] === "string" &&
+                        !RESERVED.has(entry[0]) &&
+                        mod.isExported(entry[0]),
                 )
                 .flatMap(([name, value]) => {
                     const docstring =
@@ -126,7 +131,11 @@ function extractModules(vm: DocsVM): ModuleDocs[] {
  * are followed into the grammar. Anything else is not a terminal and gets
  * undefined.
  */
-function fixedTexts(def: any, seen: Set<string>, entries: Record<string, any>): string[] | undefined {
+function fixedTexts(
+    def: any,
+    seen: Set<string>,
+    entries: Record<string, any>,
+): string[] | undefined {
     switch (def.op) {
         case "opsym":
             return [def.sym];
@@ -243,9 +252,9 @@ export function summarizePatch(op: PatchOp): PatchDocs {
 /**
  * Grammar docs from patch lists, uniformly: the base grammar is addRule
  * operations onto an empty grammar, and each module's recorded patches are
- * applied on top in the same way. Rules a module defines get their own
- * entries (with docstrings); alternatives anchored on an existing rule are
- * noted on that rule, in context.
+ * applied on top in the same way. Rules a module defines get their own entries
+ * (with docstrings); alternatives anchored on an existing rule are noted on
+ * that rule, in context.
  */
 export function extractGrammarFromPatches(
     patchSets: { module: string; ops: readonly PatchOp[] }[],
@@ -292,8 +301,7 @@ export function extractGrammarFromPatches(
             if (!entry.doc && module === "core:builtins")
                 throw new Error(`grammar rule ${name} has no docstring`);
             const doc = parseDoc(
-                entry.doc ??
-                    `Rule registered by ${module} as a grammar patch.`,
+                entry.doc ?? `Rule registered by ${module} as a grammar patch.`,
                 ALL_TAGS,
             )!;
             const parentMeta = doc.meta.find((m) => m.tag === "parent");
@@ -340,7 +348,7 @@ export function extractGrammarFromPatches(
 
 export function compileAllBackolonDocs(): DocsData {
     const vm = new DocsVM();
-    loadLazyModules(vm);
+    forceLoadAllModules(vm);
     const modules = extractModules(vm);
     // The main grammar as patches onto an empty grammar, then every
     // module's registered patches on top of it.

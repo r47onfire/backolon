@@ -1282,6 +1282,7 @@ describe("member access", () => {
     testTest(test, "a module's members are its bindings", (vm) => {
         const mod = new Module([], new URL("test:///mod.bk"), null);
         mod.bindings.set("foo", 42);
+        mod.export(["foo"]);
         expectEval(vm, "m.foo", 42, [], { m: mod });
         expect(vm.evalStr('m.("foo")', { m: mod })).toBe(42);
         expectEval(vm, "let [foo: v] = m; v", 42, [], { m: mod });

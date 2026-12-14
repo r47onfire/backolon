@@ -8,9 +8,9 @@ const e = Bun.escapeHTML;
 const memberId = (moduleName: string, memberName: string) =>
     `${moduleName}.${memberName}`;
 /**
- * Anchor id for a grammar rule, under the module whose patches define it,
- * e.g. "core:builtins.__grammar__.while" or
- * "core:grammar.__grammar__.metagrammar_primary".
+ * Anchor id for a grammar rule, under the module whose patches define it, e.g.
+ * "core:builtins.**grammar**.while" or
+ * "core:grammar.**grammar**.metagrammar_primary".
  */
 const ruleId = (rule: RuleDocs) => `${rule.module}.__grammar__.${rule.name}`;
 
@@ -238,10 +238,7 @@ export function docsToHTML(docs: DocsData) {
             html += renderMember(mod.name, member, refs);
         if (mod.patches.length) {
             html += `<h3>Grammar patches</h3><ul>${mod.patches
-                .map(
-                    (patch) =>
-                        `<li><code>${e(patch.summary)}</code></li>`, 
-                )
+                .map((patch) => `<li><code>${e(patch.summary)}</code></li>`)
                 .join("")}</ul>`;
         }
         for (const rule of mod.rules.toSorted(byName))

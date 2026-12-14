@@ -114,8 +114,12 @@ task.
 - `docs: Map<Identifier, string>` — Docstrings for this module's members that do not carry their own
 Documented.__doc__ -- plain values cannot hold a property, and
 frozen or host-owned values should not be mutated -- recorded by
-moduleHelper. Callable members carry their docstring on themselves
-instead; this map is only for the rest.
+moduleHelper. Callable members carry their docstring on
+themselves instead; this map is only for the rest.
+- `exports: Set<Identifier>` — Names exported from this module: export calls add to it, and
+moduleHelper seeds it for host modules (default: every native
+binding). Default: some of the reserved dunders.
+- `__getattribute__: Builtin<Signature<["arg"], never, [], never>, any>` — Member access from outside checks the export list.
 - `parent: Module | null` — This is used to detect and throw a "circular import!" error when
 attempting to do something (access properties, etc) of a module when it's
 not finished loading.
@@ -127,9 +131,6 @@ shadow them
 - `watchers: Map<Identifier, RemovableSet<Callable<Signature<[], never, [], never>, void>>>` — Handler blocks registered with watch, by variable name. The
 handlers run (in the environment where the variable lives) whenever the
 variable is assigned.
-- `__getattribute__: Builtin<Signature<["arg"], never, [], never>, any>` — Member access prefers bindings over Javascript properties, so a module
-member named e.g. ''grammar'' is not shadowed by Module's own ''grammar''
-accessor. Non-binding properties still read through.
 - `__getattr__: Builtin<Signature<["arg"], never, [], never>, any>` — Member access on an environment looks up the bindings, following
 inheritance.
 - `__setattr__: Builtin<Signature<["a", "b"], never, [], never>, any>`
@@ -141,6 +142,8 @@ inheritance.
 - `parents: readonly Env[]` — Parent environments searched after this one, in order
 - `bindings: Map<Identifier, any>` — The bindings defined directly in this scope
 **Methods:**
+- `isExported(name: Identifier): boolean` — Whether name may be read from outside this module.
+- `export(names: Iterable<Identifier>): void` — Record export() declarations.
 - `includeSyntax(module: Module): void` — Apply another module's recorded grammar patches to this one.
 - `find(name: Identifier): Env | undefined` — Returns the Env in which the given variable is defined.
 - `watch(name: Identifier, handler: Callable<Signature<[], never, [], never>, void>): () => void` — Registers a handler block to be run whenever the named variable is
@@ -183,12 +186,14 @@ throws, the module stays unloaded and a later import retries from the thunk
 ```ts
 constructor(builtins: Env[], id: URL, parent: Module | null, loadBody?: () => CSTNode<any>): LazyBuiltinModule
 ```
-*Inherits 17 properties from `Module` — see [`Module`](../module.md)*
+*Inherits 18 properties from `Module` — see [`Module`](../module.md)*
 **Methods:**
 - `ensureLoaded(ctx: Context): TaskGen<void>` — Run the body if it has not run yet. Called by the importer on first
 import; re-entering while the body is running (the body importing itself,
 directly or through a chain the importer did not catch) is a circular
 import.
+- `isExported(name: Identifier): boolean` — Whether name may be read from outside this module.
+- `export(names: Iterable<Identifier>): void` — Record export() declarations.
 - `includeSyntax(module: Module): void` — Apply another module's recorded grammar patches to this one.
 - `find(name: Identifier): Env | undefined` — Returns the Env in which the given variable is defined.
 - `watch(name: Identifier, handler: Callable<Signature<[], never, [], never>, void>): () => void` — Registers a handler block to be run whenever the named variable is

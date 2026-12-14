@@ -159,7 +159,8 @@ describe("reader macros", () => {
         "import-from idiom destructures a script module, alias and nested",
         async (vm) => {
             vfs(vm, {
-                "test:///lib.bk": "let answer = 42\nlet nested = [x: 7]",
+                "test:///lib.bk":
+                    "let answer = 42\nlet nested = [x: 7]\nexport [`answer:, `nested:]",
             });
             const mod = await runMain(
                 vm,

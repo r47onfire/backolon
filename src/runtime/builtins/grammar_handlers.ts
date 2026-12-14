@@ -634,8 +634,7 @@ export const collectionDestructure: DestructureImpl = function* (
         // Destructuring a module is the import-from idiom
         // (let [`name:] = import "..."): a lazy builtin module's body must
         // have run before its members can be read.
-        if (value instanceof LazyBuiltinModule)
-            yield* value.ensureLoaded(ctx);
+        if (value instanceof LazyBuiltinModule) yield* value.ensureLoaded(ctx);
         for (const item of children) {
             if (item.type !== "kw" && item.type !== "collection_shorthand")
                 return yield* mismatch();
