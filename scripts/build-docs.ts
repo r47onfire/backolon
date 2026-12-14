@@ -1,5 +1,5 @@
 import { isArray } from "lib0/array";
-import type { Doc, DocMetadata, DocNode } from "../src";
+import { numberValue, type Doc, type DocMetadata, type DocNode } from "../src";
 import type { DocsData, MemberDocs, RuleDocs } from "./doc-extract";
 
 const e = Bun.escapeHTML;
@@ -188,6 +188,15 @@ function renderRuleTree(rules: RuleDocs[]): string {
     return render(undefined, 0);
 }
 
+const keyToComparator =
+    <T>(f: (x: T) => any): ((a: T, b: T) => number) =>
+    (a, b) => {
+        const ak = f(a);
+        const bk = f(b);
+        return ak > bk ? 1 : ak < bk ? -1 : 0;
+    };
+const byName = keyToComparator<{ name: string }>((a) => a.name);
+
 export function docsToHTML(docs: DocsData) {
     const refs = new RefIndex(docs);
     const moduleAnchor = (name: string) => name;
@@ -195,9 +204,9 @@ export function docsToHTML(docs: DocsData) {
     const grammarIn = (modName: string) => modName === "core:builtins";
 
     let sidebar = "";
-    for (const mod of docs.modules) {
+    for (const mod of docs.modules.toSorted(byName)) {
         sidebar += `<details open><summary><a href="#${moduleAnchor(mod.name)}">${e(mod.name)}</a></summary>`;
-        for (const member of mod.members)
+        for (const member of mod.members.toSorted(byName))
             sidebar += `<a class="nav-entry ${memberKind(member.doc)}" href="#${memberId(mod.name, member.name)}">${e(member.name)}</a>`;
         if (grammarIn(mod.name)) {
             sidebar += `<details open><summary><a href="#core:builtins.__grammar__">Grammar</a></summary>`;
@@ -208,13 +217,14 @@ export function docsToHTML(docs: DocsData) {
     }
 
     let html = "";
-    for (const mod of docs.modules) {
+    for (const mod of docs.modules.toSorted(byName)) {
         html += `<section class="api-section"><h2 id="${moduleAnchor(mod.name)}"><code>${e(mod.name)}</code></h2>`;
-        for (const member of mod.members)
+        for (const member of mod.members.toSorted(byName))
             html += renderMember(mod.name, member, refs);
         if (grammarIn(mod.name)) {
             html += `<h3 id="core:builtins.__grammar__">Grammar</h3>`;
-            for (const rule of docs.grammar) html += renderRule(rule, refs);
+            for (const rule of docs.grammar.toSorted(byName))
+                html += renderRule(rule, refs);
         }
         html += "</section>";
     }
