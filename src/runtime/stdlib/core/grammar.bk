@@ -18,14 +18,6 @@
     \rule{...} as its def.
 ##]]
 
-## The module's public interface; the helpers below stay local.
-export [`grammar:, `register_reader_macro:,
-    `lit:, `regex:, `kw:, `op:, `ignored:, `donate:, `adopt:, `rule:,
-    `param:, `ambient:, `bind:, `seq:, `ssep:, `alt:, `no:, `altFirst:,
-    `opt:, `rep:, `joined:, `if_:, `tag:, `cut:, `lookahead:, `nonempty:,
-    `sameline:, `nothing:, `yes:, `try_:, `die:,
-    `rule_selector:, `kind_selector:, `payload_selector:, `before:, `after:]
-
 let named_children = fn(node) node.children |?> it.type != ()
 let leaf_text = fn(node)
     let out = node.text == () ? "" : node.text
