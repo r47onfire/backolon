@@ -71,7 +71,7 @@ let sorted = fn(iterable)
     out
 end
 
-let map = gen fn(f, iterable)
+let map = fn(f, iterable)
     "Yields f(item) for each item of iterable.
 .func map(f, iterable)
 ..param {function} f - applied to each item
@@ -80,7 +80,7 @@ let map = gen fn(f, iterable)
     iterable |*> f it
 end
 
-let filter = gen fn(f, iterable)
+let filter = fn(f, iterable)
     "Yields each item of iterable for which f(item) is truthy.
 .func filter(f, iterable)
 ..param {function} f - the predicate
