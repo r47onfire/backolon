@@ -320,9 +320,19 @@ const repeatCount = (other: unknown): number | undefined => {
     return undefined;
 };
 
+/** Should be big enough... */
+const MAX_REPEAT_RESULT = 2 ** 27;
+const repeatTooBig = (length: number, count: number): boolean =>
+    length > 0 && count > MAX_REPEAT_RESULT / length;
+
 String.prototype.__mul__ = new Builtin(function* (this: string, ctx, other) {
     const count = repeatCount(other);
     if (count !== undefined) {
+        if (repeatTooBig(this.length, count))
+            return yield* handleError(
+                ctx,
+                new OverflowError("backolon.operator.result_too_big"),
+            );
         return this.repeat(count);
     }
     return NotImplemented;
@@ -381,6 +391,11 @@ Array.prototype.__add__ = new Builtin(function* (this: unknown[], ctx, other) {
 Array.prototype.__mul__ = new Builtin(function* (this: unknown[], ctx, other) {
     const count = repeatCount(other);
     if (count !== undefined) {
+        if (repeatTooBig(this.length, count))
+            return yield* handleError(
+                ctx,
+                new OverflowError("backolon.operator.result_too_big"),
+            );
         const out: unknown[] = [];
         for (let n = 0; n < count; n++) out.push(...this);
         return out;

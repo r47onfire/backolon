@@ -12,7 +12,7 @@ import {
     Task,
     ValueError,
 } from "../src";
-import { drive, makeBareVM, makeVMWithBuiltins } from "./utils";
+import { drive, makeBareVM } from "./utils";
 
 const vm = makeBareVM();
 const task = new Task(vm, "test", 0);

@@ -411,10 +411,7 @@ The value is the taken branch's value, or null when no branch is taken.
     if_no_else: {
         doc: `The body of an if with no else branch.
 .parent if`,
-        def: seq(
-            rule("body_exprs", kw("keyword", "else", "end"), no()),
-            ignored(opt(seq(rule("blank"), kw("keyword", "end")))),
-        ),
+        def: seq(rule("body_exprs", kw("keyword", "end"), yes())),
     },
     while: {
         doc: `Repeats the body while the condition is truthy.
@@ -599,8 +596,21 @@ Accepts a single expression on the same line, or a statement list running to the
                 altFirst(
                     seq(
                         rule("blank_sameline"),
-                        ignored(ambient("guard", nothing())),
-                        rule("expr"),
+                        // While parsing the body, an inner block's
+                        // same-line body may only claim an end marker
+                        // on its own line (see the consume below, which
+                        // sits outside this bind and so uses the
+                        // enclosing body's separator, or any-line at
+                        // the outermost level).
+                        bind(
+                            "end_sep",
+                            false,
+                            rule("blank_sameline"),
+                            seq(
+                                ignored(ambient("guard", nothing())),
+                                rule("expr"),
+                            ),
+                        ),
                         // A `;` with another statement after it on the
                         // same line continues the body
                         ignored(
@@ -614,14 +624,37 @@ Accepts a single expression on the same line, or a statement list running to the
                                 ),
                             ),
                         ),
+                        // A same-line body is self-delimiting: nested
+                        // inside another body, only an end marker on
+                        // the same line closes it -- an end on a later
+                        // line belongs to the enclosing block
+                        ignored(
+                            if_(
+                                param("consume"),
+                                opt(
+                                    seq(
+                                        opt(ambient("end_sep", rule("blank"))),
+                                        param("end"),
+                                    ),
+                                ),
+                                nothing(),
+                            ),
+                        ),
                     ),
-                    seq(rule("exprs")),
-                ),
-                ignored(
-                    if_(
-                        param("consume"),
-                        opt(seq(rule("blank"), param("end"))),
-                        nothing(),
+                    seq(
+                        bind(
+                            "end_sep",
+                            false,
+                            rule("blank_sameline"),
+                            rule("exprs"),
+                        ),
+                        ignored(
+                            if_(
+                                param("consume"),
+                                opt(seq(rule("blank"), param("end"))),
+                                nothing(),
+                            ),
+                        ),
                     ),
                 ),
             ),

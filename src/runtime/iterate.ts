@@ -32,8 +32,18 @@ export function* getIterator(ctx: Context, value: any): TaskGen<any> {
 }
 
 /** The next item from an iterator, or Ellipsis when exhausted. */
-export function* nextItem(ctx: Context, iterator: any): TaskGen<any> {
-    return yield* callValue(ctx, iterator.__next__, iterator, [], true);
+export function* nextItem(
+    ctx: Context,
+    iterator: any,
+    send?: any,
+): TaskGen<any> {
+    return yield* callValue(
+        ctx,
+        iterator.__next__,
+        iterator,
+        send === undefined ? [] : [send],
+        true,
+    );
 }
 
 /** Exhaust the Backolon-style iterator, and return all the items in a list. */

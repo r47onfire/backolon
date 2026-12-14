@@ -1,4 +1,3 @@
-import { id } from "lib0/function";
 import type { Documented } from "../doc";
 import {
     AttributeError,
@@ -27,7 +26,7 @@ import { Ellipsis, NotImplemented } from "../obj/no_truth_value";
 import { bool, type Callable } from "../obj/protocol";
 import { Identifier, objectEntries, Writable } from "../utils";
 import { GeneratorLambda, YieldAllFrom, Yielded } from "./generator";
-import { lazyIterate } from "./iterate";
+import { getIterator, nextItem } from "./iterate";
 import { Lambda } from "./lambda";
 import { currentModule, Module } from "./modules/module";
 import { handleError } from "./trycatch";
@@ -245,9 +244,21 @@ Calling the result does not run the body; it returns a generator whose \`__next_
 
 export const yieldBuiltin = new Builtin(
     function* (ctx, value): TaskGen<any> {
-        if (value instanceof YieldAllFrom)
-            return yield* lazyIterate(ctx, value.value, id);
-        else return yield new Yielded(value);
+        if (value instanceof YieldAllFrom) {
+            // oh my god a 3rd place where the iterator loop is duplicated
+            const iterator = yield* getIterator(ctx, value.value);
+            let send: any = undefined;
+            let result: any = null;
+            for (;;) {
+                const item = yield* nextItem(ctx, iterator, send);
+                if (item === Ellipsis) return result;
+                send = yield new Yielded(item);
+                result = send ?? null;
+                // a plain iterator's __next__ takes no argument, and
+                // an unsent resume arrives as null
+                if (send === null) send = undefined;
+            }
+        } else return yield new Yielded(value);
     },
     {
         byName: { value: { kind: "normal", opt: true } },

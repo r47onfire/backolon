@@ -245,6 +245,41 @@ describe("generators", () => {
         expect(evalIn(vm, pre + "range(4) |+>[0] _ + it")).toBe(6);
     });
 
+    testTest(test, "yield from delegates to an iterable", (vm) => {
+        expect(
+            evalIn(vm, "let g = gen fn() yield from [1, 2, 3] end\n[...g()]"),
+        ).toEqual([1, 2, 3]);
+        // from another generator
+        expect(
+            evalIn(
+                vm,
+                "let inner = gen fn() yield 1; yield 2 end\n" +
+                    "let g = gen fn() yield from inner() end\n[...g()]",
+            ),
+        ).toEqual([1, 2]);
+        // inside a loop, mixed with plain yields
+        expect(
+            evalIn(
+                vm,
+                "let g = gen fn()\n" +
+                    "    for i = [1, 2]\n" +
+                    "        yield from [i, i * 10]\n" +
+                    "    end\n" +
+                    "    yield 99\n" +
+                    "end\n[...g()]",
+            ),
+        ).toEqual([1, 10, 2, 20, 99]);
+        // sent values forward into the delegate
+        expect(
+            evalIn(
+                vm,
+                "let inner = gen fn() yield(yield 1) end\n" +
+                    "let g = gen fn() yield from inner() end\n" +
+                    "let it = g()\n[it.__next__(), it.__next__(42)]",
+            ),
+        ).toEqual([1, 42]);
+    });
+
     testTest(test, "pipes match the input collection type", (vm) => {
         expect(evalIn(vm, "[1, 2, 3] |*> it * 2")).toEqual([2, 4, 6]);
         expect(evalIn(vm, "%[1, 2] |*> it * 2")).toEqual(new Set([2, 4]));
