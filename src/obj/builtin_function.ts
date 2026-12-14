@@ -220,6 +220,15 @@ export const ONE_ARG_SIG: Signature<["arg"], never, [], never> = {
 };
 
 /**
+ * The signature of a grammar handle: one positional parameter, `node`.
+ */
+export const ONE_NODE_SIG: Signature<["node"], never, [], never> = {
+    head: ["node"],
+    tail: [],
+    byName: { node: { kind: "normal" } },
+};
+
+/**
  * The signature of a function with one argument but it's optional and defaults
  * to undefined.
  */

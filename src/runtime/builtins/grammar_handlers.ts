@@ -1964,3 +1964,18 @@ export const derefImpl: FormImpl = function* (ctx, node) {
         );
     return new RefWrapper(operand as Ref, ctx);
 };
+
+/**
+ * `\name ...`: a reader macro is ordinary grammar -- the alternative that
+ * matched already parsed the macro's own syntax into a child form, whose rule
+ * carries the run handler. Forward to that child like any other form.
+ */
+export const readerMacroImpl: FormImpl = function* (ctx, node) {
+    const child = (node.children ?? []).filter((c) => c.type !== null).at(-1);
+    if (!child)
+        return yield* handleError(
+            ctx,
+            new BTypeError("backolon.eval.cst_type_not_runnable", [node]),
+        );
+    return new TailCall(child, ctx.env, ctx);
+};

@@ -93,6 +93,12 @@ other side is passed as the `this` value).
 const ONE_ARG_SIG: Signature<["arg"], never, [], never>
 ```
 
+### `ONE_NODE_SIG`
+The signature of a grammar handle: one positional parameter, `node`.
+```ts
+const ONE_NODE_SIG: Signature<["node"], never, [], never>
+```
+
 ### `ONE_ARG_OPT_SIG`
 The signature of a function with one argument but it's optional and defaults
 to undefined.
@@ -537,12 +543,5 @@ const withImpl: FormImpl
 watched -- only `Env` can store watchers, and it stores them per name. The
 body runs once at registration, then again whenever any watched name is
 assigned (watchers fire on assignment, not on `let`). The watchers are
-registered after the first run, so the body's own assignments during it don't
-retrigger it. The value is the first run's value.
-```ts
-const alwaysImpl: FormImpl
-```
-
-### `fnImpl`
 
 <!-- truncated -->

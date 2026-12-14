@@ -8,6 +8,7 @@ import {
     bind,
     cut,
     defineGrammar,
+    die,
     donate,
     if_,
     ignored,
@@ -90,6 +91,7 @@ import {
     posImpl,
     quasiquoteImpl,
     quoteImpl,
+    readerMacroImpl,
     reducePipeImpl,
     refImpl,
     regexValue,
@@ -1914,6 +1916,25 @@ Never produced by parsing.
         def: nothing(),
         run: makeFormFunc(valueImpl),
     },
+
+    reader_macro: {
+        doc: `TeX-style reader macro.
+''\\name'' followed by whatever syntax the macro's rule defines.
+New reader macros should be added as an alternative of [[some_reader_macro]] of the form ''seq(ignored(kw("keyword", name)), ...)'', with the ''...'' containing the actual grammar of what is to be parsed next (see [[register_reader_macro#core:grammar.register_reader_macro]]).
+.parent atom`,
+        def: tag(
+            "reader_macro",
+            seq(ignored(lit("\\")), rule("some_reader_macro")),
+        ),
+        run: makeFormFunc(readerMacroImpl),
+    },
+    some_reader_macro: {
+        doc: `The registered reader macros, one alternative each.
+By default, always fails, but other modules may add options.
+.parent reader_macro`,
+        def: altFirst(die("unknown reader macro")),
+        run: makeFormFunc(readerMacroImpl),
+    },
     this: {
         doc: `This-reference.
 The receiver of the enclosing method or cascade section. Errors when there is no this.
@@ -1978,6 +1999,7 @@ See [''Symbol()''](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Refer
             rule("boolean"),
             rule("collection"),
             rule("quasiquote"),
+            rule("reader_macro"),
             rule("par_exp"),
             rule("name"),
             rule("strong_block"),

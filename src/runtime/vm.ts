@@ -512,9 +512,15 @@ export class Task extends EventDispatcher<TaskEvents> {
                         // that did not parse: a syntax error, highlighted
                         // by the traceback frame's span
                         currentForm.type === "BAD"
-                            ? new BSyntaxError("backolon.syntax.unparsed", [
-                                  currentForm,
-                              ])
+                            ? currentForm.errorExpected?.op === "die"
+                                ? new BSyntaxError("backolon.syntax.fatal", [
+                                      (currentForm.errorExpected as any)
+                                          .message,
+                                      currentForm,
+                                  ])
+                                : new BSyntaxError("backolon.syntax.unparsed", [
+                                      currentForm,
+                                  ])
                             : new BTypeError("backolon.eval.unknown_cst_type", [
                                   currentForm,
                               ]),

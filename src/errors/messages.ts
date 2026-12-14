@@ -57,6 +57,7 @@ export type BackolonErrorArgs = {
     "backolon.eval.panic": [e: any];
     "backolon.eval.recursion_limit": [];
     "backolon.syntax.unparsed": [node: CSTNode<any>];
+    "backolon.syntax.fatal": [message: string, node: CSTNode<any>];
     "backolon.eval.ellipsis_truthiness": [];
     "backolon.eval.not_implemented_truthiness": [];
     "backolon.eval.not_deletable": [obj: any];
@@ -75,6 +76,8 @@ export type BackolonErrorArgs = {
     "backolon.grammar.no_alternative": [rule: string, selector: string];
     "backolon.grammar.ambiguous_alternative": [rule: string, selector: string];
     "backolon.grammar.last_alternative": [rule: string];
+    "backolon.grammar.not_a_patchset": [value: any];
+    "backolon.grammar.metagrammar": [detail: string];
 };
 
 export type BackolonErrorMessageKey = keyof BackolonErrorArgs;
@@ -164,6 +167,7 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
     "backolon.eval.panic": "no idea: {0}",
     "backolon.eval.recursion_limit": "Too much recursion",
     "backolon.syntax.unparsed": "syntax error",
+    "backolon.syntax.fatal": "{0}",
     "backolon.eval.ellipsis_truthiness":
         "invalid interpretation of Ellipsis in a boolean context",
     "backolon.eval.not_implemented_truthiness":
@@ -188,6 +192,9 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
     "backolon.grammar.no_alternative": "no alternative in {0} matches {1}",
     "backolon.grammar.ambiguous_alternative":
         "more than one alternative in {0} matches {1}",
+    "backolon.grammar.not_a_patchset":
+        "expected a PatchSet (from \\grammar{...}), got {0|type}",
+    "backolon.grammar.metagrammar": "bad metagrammar: {0}",
     "backolon.grammar.last_alternative":
         "cannot remove the only alternative of {0}",
 });
