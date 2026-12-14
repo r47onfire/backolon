@@ -49,6 +49,10 @@ export class Module extends Env {
         this.parent = parent;
         this.reserve("__module__", this);
         this.reserve("__name__", id);
+        // The query parameters the module was imported with
+        // (import("foo.bk?x=1")), the same URLSearchParams a JS module's
+        // setup() receives. Empty when the import had no query.
+        this.reserve("__argv__", id.searchParams);
         this.grammar = backolonGrammar;
         this.memo = {};
         this.frozen = false;

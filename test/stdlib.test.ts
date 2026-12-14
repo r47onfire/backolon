@@ -12,7 +12,7 @@ import {
     type PatchOp,
     Task,
 } from "../src";
-import { evalIn, makeVMWithBuiltins, parseSource, TestVM } from "./utils";
+import { evalIn, makeVMWithBuiltins, parseSource, TestVM, vfs } from "./utils";
 
 describe("core:builtins", () => {
     test("it exists", () => {
@@ -81,6 +81,45 @@ describe("core:builtins", () => {
             expect(() => evalIn(vm, "import(5)")).toThrow(
                 "backolon.import.specifier_type",
             );
+        });
+        test("__argv__ is the import query, per module identity", () => {
+            const vm = makeVMWithBuiltins();
+            // the test finder keys files by full href, query included
+            vfs(vm, {
+                "test:///foo.bk?x=1&y=2": "let seen = __argv__.get('x')",
+                "test:///foo.bk?x=9": "let seen = __argv__.get('x')",
+                "test:///foo.bk": "let seen = __argv__.get('x')",
+            });
+            const a = evalIn(vm, 'import("test:///foo.bk?x=1&y=2")');
+            const b = evalIn(vm, 'import("test:///foo.bk?x=9")');
+            const c = evalIn(vm, 'import("test:///foo.bk")');
+            // same path, different query: distinct modules, own __argv__
+            expect(a).not.toBe(b);
+            expect(a.get("seen")[0]).toBe("1");
+            expect(b.get("seen")[0]).toBe("9");
+            expect(c.get("seen")[0]).toBeNull();
+            expect(a.get("__argv__")[0]).toBeInstanceOf(URLSearchParams);
+            expect(a.get("__argv__")[0].get("y")).toBe("2");
+            expect(c.get("__argv__")[0].toString()).toBe("");
+            // same query again: cached, same module
+            expect(evalIn(vm, 'import("test:///foo.bk?x=1&y=2")')).toBe(a);
+        });
+        test("__argv__ is unshadowable, like __name__", () => {
+            const vm = makeVMWithBuiltins();
+            vfs(vm, {
+                "test:///shadow.bk?x=1": "let __argv__ = 5",
+                "test:///assign.bk?x=1": "__argv__ = 5",
+                "test:///shadow-name.bk": "let __name__ = 5",
+            });
+            expect(() => evalIn(vm, 'import("test:///shadow.bk?x=1")')).toThrow(
+                "backolon.variable.unshadowable",
+            );
+            expect(() => evalIn(vm, 'import("test:///assign.bk?x=1")')).toThrow(
+                "backolon.variable.readonly",
+            );
+            expect(() =>
+                evalIn(vm, 'import("test:///shadow-name.bk")'),
+            ).toThrow("backolon.variable.unshadowable");
         });
         test("sys.modules", () => {
             const vm = makeVMWithBuiltins();

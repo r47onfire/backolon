@@ -53,6 +53,7 @@ class DocsVM extends BackolonVM {
 const RESERVED = new Set([
     "__module__",
     "__name__",
+    "__argv__",
     "__grammar__",
     "__memo__",
     "__frozen__",

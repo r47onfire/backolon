@@ -58,7 +58,8 @@ notebook.before(
         {exportButton}
         {importButton}
         <label class="verbosity-label">
-            Traceback verbosity: {verbositySelect}
+            Traceback verbosity:{" "}
+            <span class="select-wrap">{verbositySelect}</span>
         </label>
     </div>,
 );
