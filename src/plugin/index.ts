@@ -47,7 +47,7 @@ ${src.replaceAll("*/", "*)")}
 
 */
 export const source = /* @__PURE__ */ strFromU8(inflateSync(strToU8(${stringify(strFromU8(deflateSync(strToU8(src))))})));
-export const ast = /* @__PURE__ */ unsloink(JSON.parse(strFromU8(inflateSync(strToU8(${stringify(strFromU8(deflateSync(strToU8(stringified))))})))), new NamespaceResolver({ CSTNode, Span }));
+export const ast = /* @__PURE__ */ unsloink(JSON.parse(${stringify(stringified)}), new NamespaceResolver({ CSTNode, Span }));
 export default ast;
 `;
 }
