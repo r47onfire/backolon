@@ -1,6 +1,7 @@
 import { EventDispatcher, insertionSort } from "@r47onfire/game-math";
 import { CSTNode, parseToCST } from "@r47onfire/nebula";
 import { condenseCST } from "@r47onfire/nebula/compile";
+import { readFileSync } from "fs";
 import {
     BaseBackolonError,
     BSyntaxError,
@@ -12,6 +13,7 @@ import { StackEntryKind } from "../errors/compress";
 import { type Callable, type WrapperClass } from "../obj/protocol";
 import { isWrapper, TailCall } from "../obj/wrapper";
 import { BackolonAuditEvents } from "./audit";
+import { backolonGrammar } from "./builtins/grammar";
 import { callValue } from "./call";
 import { Context } from "./context";
 import { Env } from "./env";
@@ -22,6 +24,8 @@ import { currentModule, Module } from "./modules/module";
 import { createBuiltinsModule, createSysModule } from "./stdlib";
 import { TaskEvents } from "./taskEvents";
 import { handleError, upgradeError } from "./trycatch";
+// @ts-expect-error
+import stdlibAst from "./stdlib.bk";
 
 /**
  * A unit of Backolon evaluation: JS-yields promise parks for the task driver to
@@ -46,13 +50,12 @@ export abstract class BackolonVM extends EventDispatcher<
         this.#loadStdlib();
     }
     modules: Record<string, Module> = {};
-    /**
-     * Load stdlib.bk (embedded at build time by stdlib.macro.ts) as the
-     * core:stdlib module. It is plain Backolon with no async operations, so it
-     * runs to completion synchronously here.
-     */
+    /** Load stdlib.bk as an addendum to the builtins module */
     #loadStdlib() {
-        // TODO: use plugin to load CST of stdlib.bk and add everything to the builtins module
+        this.eval(stdlibCST, this.builtins, this.builtins);
+        // the addendum's bindings are constants, like the native ones
+        const { bindings, constants } = this.builtins;
+        bindings.keys().forEach((k) => constants.add(k));
     }
     /** Script audit hooks, in registration order (see addAuditHook). */
     #auditHooks: Callable<any, any>[] = [];
@@ -576,3 +579,29 @@ export class Task extends EventDispatcher<TaskEvents> {
         }
     }
 }
+
+// Provided by build script
+declare global {
+    const BUNDLE: boolean | undefined;
+}
+/**
+ * The parsed stdlib.bk. Bundled, the .bk plugin already turned it into a frozen
+ * CST; unbundled, parse the file text here, at most once per process (parsing
+ * per VM made the test suite take minutes).
+ */
+const stdlibCST =
+    typeof BUNDLE !== "undefined" && BUNDLE
+        ? (stdlibAst as CSTNode<any>)
+        : ((): CSTNode<any> => {
+              return condenseCST(
+                  parseToCST(
+                      // unbundled, the .bk import is the file's path
+                      readFileSync(stdlibAst as unknown as string, "utf8"),
+                      new URL("core:builtins/stdlib.bk"),
+                      0,
+                      "exprs",
+                      backolonGrammar,
+                      "exprs",
+                  ),
+              );
+          })();

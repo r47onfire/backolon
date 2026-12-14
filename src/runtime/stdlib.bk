@@ -61,7 +61,7 @@ let reversed = fn(iterable)
     out
 end
 
-let sorted = fn(iterable) do
+let sorted = fn(iterable)
     "The items of iterable as a list, in sorted order. The input is not changed.
 .func sorted(iterable)
 ..param {iterable<T>} iterable - the items to sort
@@ -95,7 +95,9 @@ let all = fn(iterable)
 ..param {any} iterable - the items to test
 ..returns {boolean} whether all items are truthy"
     for item = iterable do
-        if !item then return no
+        if !item then
+            return no
+        end
     end
     yes
 end
@@ -106,7 +108,9 @@ let any = fn(iterable)
 ..param {any} iterable - the items to test
 ..returns {boolean} whether any item is truthy"
     for item = iterable do
-        if item then return yes
+        if item then
+            return yes
+        end
     end
     no
 end
@@ -125,7 +129,7 @@ let min = fn(iterable)
 .func min(iterable)
 ..param {any} iterable - the items to compare
 ..returns {any} the smallest item"
-    iterable |+>[] _ == () or _ < it ? it : _
+    iterable |+>[] _ == () or it < _ ? it : _
 end
 
 let max = fn(iterable)
@@ -133,7 +137,7 @@ let max = fn(iterable)
 .func max(iterable)
 ..param {any} iterable - the items to compare
 ..returns {any} the largest item"
-    iterable |+>[] _ == () or _ > it ? it : _
+    iterable |+>[] _ == () or it > _ ? it : _
 end
 
 let abs = fn(x)
@@ -141,7 +145,7 @@ let abs = fn(x)
 .func abs(x)
 ..param {number} x - the number
 ..returns {number} x if it is not negative, -x otherwise"
-    +x
+    x < 0 ? -x : x
 end
 
 let divmod = fn(a, b)

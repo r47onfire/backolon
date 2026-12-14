@@ -1,7 +1,7 @@
 import { CSTNode, parseToCST, Span } from "@r47onfire/nebula";
 import { condenseCST } from "@r47onfire/nebula/compile";
 import { BunPlugin } from "bun";
-import { deflateSync, strFromU8, strToU8 } from "fflate";
+import { deflateSync, strToU8 } from "fflate";
 import { readFileSync } from "fs";
 import { relative } from "path";
 import { NamespaceResolver, sloink } from "sloink";
@@ -33,7 +33,7 @@ export function toFrozen(src: string, moduleName: URL) {
         sloink(parsed, new NamespaceResolver({ CSTNode, Span })),
     );
     return `import { CSTNode, Span } from "@r47onfire/nebula";
-import { inflateSync, strFromU8, strToU8 } from "fflate";
+import { strFromU8, inflateSync } from "fflate";
 import { unsloink, NamespaceResolver } from "sloink";
 
 /*
@@ -41,14 +41,14 @@ import { unsloink, NamespaceResolver } from "sloink";
 ${src.replaceAll("*/", "*)")}
 
 */
-export const source = /* @__PURE__ */ strFromU8(inflateSync(strToU8(${JSON.stringify(strFromU8(deflateSync(strToU8(src))))})));
-export const ast = /* @__PURE__ */ unsloink(JSON.parse(${JSON.stringify(stringified)}), new NamespaceResolver({ CSTNode, Span }));
+export const source = /* @__PURE__ */ strFromU8(inflateSync(Uint8Array.fromBase64(${JSON.stringify(deflateSync(strToU8(src)).toBase64())})));
+export const ast = /* @__PURE__ */ unsloink(${stringified}, new NamespaceResolver({ CSTNode, Span }));
 export default ast;
 `;
 }
 
 function convertAST(file: string) {
     const text = readFileSync(file, "utf8");
-    const name = new URL("frozen://" + relative(file, process.cwd()));
+    const name = new URL("frozen://" + relative(process.cwd(), file));
     return toFrozen(text, name);
 }
