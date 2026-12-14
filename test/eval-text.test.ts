@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { BTypeError, NameError } from "../src";
+import { BTypeError, NameError, StackEntryKind } from "../src";
 import { makeVMWithBuiltins } from "./utils";
 
 describe("evalText (REPL cells)", () => {
@@ -35,8 +35,12 @@ describe("evalText (REPL cells)", () => {
             // innermost frame is where it was raised, in the body...
             expect(frame.location.startLine).toBe(0);
         }
-        // ...then the lambda frame at the call site, on the second line
-        const outer = (caught as NameError).traceback?.next?.value;
+        // ...then, past the intervening control-flow frames, the lambda
+        // frame at the call site, on the second line
+        let node = (caught as NameError).traceback?.next;
+        while (node?.value.leaf && node.value.kind !== StackEntryKind.FUNCTION)
+            node = node.next;
+        const outer = node?.value;
         expect(outer?.leaf).toBe(true);
         if (outer?.leaf) expect(outer.location.startLine).toBe(1);
     });
@@ -53,6 +57,29 @@ describe("evalText (REPL cells)", () => {
         const frame = (caught as BTypeError).traceback?.value;
         expect(frame?.leaf).toBe(true);
         if (frame?.leaf) expect(frame.location.startLine).toBe(0);
+    });
+
+    test("unwrap errors blame the producing form, not the unwrapper", async () => {
+        const vm = makeVMWithBuiltins();
+        const mod = vm.createAndCacheModule(new URL("repl:main"), null);
+        for (const src of ["nonexistent()", "nonexistent"]) {
+            let caught: unknown;
+            try {
+                await vm.evalText(mod, new URL("repl:cell-1"), src);
+            } catch (e) {
+                caught = e;
+            }
+            expect(caught).toBeInstanceOf(NameError);
+            const frame = (caught as NameError).traceback?.value;
+            if (frame?.leaf) {
+                // innermost frame is the name, spanning just the name --
+                // not the whole call that unwrapped it
+                expect(frame.name).toBe("name");
+                expect(frame.kind).toBe(StackEntryKind.CONTROL_FLOW);
+                expect(frame.location.begin).toBe(0);
+                expect(frame.location.end).toBe("nonexistent".length);
+            } else expect.unreachable();
+        }
     });
 
     test("trailing sep does not overwrite the result", async () => {

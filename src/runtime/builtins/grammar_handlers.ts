@@ -487,7 +487,7 @@ export const callImpl: FormImpl = function* (ctx, node) {
     else if (callee instanceof RefWrapper) {
         const ref = callee.ref;
         thisArg = ref.hasThis ? ref.this_ : undefined;
-        callable = yield* callValue(ctx, ref.__get__, ref, []);
+        callable = yield* callValue(ctx, callee.__unwrap__, callee, []);
     }
     // A maybe-call (`callee?.(args)`) whose callee came out null or
     // undefined does not happen at all: no argument is evaluated, and the
