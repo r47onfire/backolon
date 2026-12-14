@@ -55,7 +55,11 @@ export class BTypeError extends BackolonError {}
 export class ValueError extends BackolonError {}
 /** Variable not found. */
 export class NameError extends BackolonError {}
-/** Base for failed lookups of an item of a collection. */
+/**
+ * Base for failed lookups of an item of a collection.
+ *
+ * TODO: expose this in some kind of "types" module?
+ */
 export class LookupError extends BackolonError {}
 /** A mapping has no such key. */
 export class KeyError extends LookupError {}
