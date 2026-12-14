@@ -149,7 +149,7 @@ export class RuleHandle extends Ref {
         yield* record(ctx, this.target, {
             op: "addRule",
             name: this.name,
-            entry,
+            entry: withDefaultRun(entry),
         });
         return value;
     }
@@ -267,7 +267,7 @@ export class RuleHandle extends Ref {
             yield* record(ctx, this.target, {
                 op: "overrideRule",
                 name: this.name,
-                entry,
+                entry: withDefaultRun(entry),
             });
             return this;
         },
@@ -286,7 +286,7 @@ export class RuleHandle extends Ref {
                 op: "insertAbove",
                 above: this.name,
                 name,
-                entry,
+                entry: withDefaultRun(entry),
             });
             return new RuleHandle(this.target, name);
         },
@@ -301,23 +301,6 @@ export class RuleHandle extends Ref {
 ..param {combinator | entry} entry - its definition
 ..returns {RuleHandle} a handle to the new rule`,
     );
-}
-
-/**
- * A set of new rules, as produced by \grammar{...}: grammar() += patchset adds
- * every rule (strict addRule each, atomic -- validated as a whole before any is
- * recorded). A plain record is not a PatchSet and += rejects it, so the
- * whole-set operation cannot be confused with addAlt.
- */
-export class PatchSet {
-    constructor(readonly entries: Record<string, Entry>) {}
-    readonly __getattr__ = new Builtin((ctx: Context, name: any) => {
-        if (name === "rules") return this.entries;
-        return handleError(
-            ctx,
-            new BTypeError("backolon.eval.no_attribute", [this, name]),
-        );
-    }, ONE_ARG_SIG);
 }
 
 /** Record several patches atomically: validate all, then record all. */
@@ -338,267 +321,26 @@ function* recordMany(
     return null;
 }
 
-/** All leaf text under a node, in order. */
-const leafText = (node: CSTNode<any>): string =>
-    (node.text ?? "") + (node.children ?? []).map(leafText).join("");
-const namedChildren = (node: CSTNode<any>): CSTNode<any>[] =>
-    (node.children ?? []).filter((c) => c.type !== null);
-const leafTexts = (node: CSTNode<any>): string[] =>
-    node.text !== null ? [node.text] : (node.children ?? []).flatMap(leafTexts);
-
 /** Default run for an entry with none: value of the last named child. */
 const defaultRun = new Builtin(function* (
     ctx: Context,
     node: any,
 ): TaskGen<any> {
-    const c = namedChildren(node);
+    const c = (node.children ?? []).filter((c: any) => c.type !== null);
     return c.length ? yield* ctx.task.eval(last(c), ctx, []) : null;
 }, ONE_NODE_SIG);
 const withDefaultRun = (entry: Entry): Entry =>
     entry.run ? entry : { ...entry, run: defaultRun };
 
-const metagrammarError = (ctx: Context, detail: string) =>
-    handleError(ctx, new BTypeError("backolon.grammar.metagrammar", [detail]));
-
-/**
- * The metagrammar behind `\grammar{...}`, as ordinary grammar rules with run
- * handlers that build combinators bottom-up -- a single parse, no string body.
- * Registered by grammar.bk; use()ing core:grammar pulls these rules and the
- * reader-macro alternative in as patches.
- *
- * V0: definitions `name ::= alt` separated by `;` or newline; alt is sequences
- * separated by `|`; a sequence is postfix items (blanks inserted between them,
- * as hand-written rules do); postfix `?`/`*`/`+`; primary is a string literal
- * (lit), a name (rule reference), kw("x")/op("x")/lit("x")/ rule(name), or (
- * alt ). No run/doc hooks in entries yet.
- */
-const metagrammarPrimaryRun = new Builtin(function* (
-    ctx: Context,
-    node: any,
-): TaskGen<any> {
-    const c = namedChildren(node);
-    const altNode = c.find((c) => c.type === "metagrammar_alternative");
-    if (altNode) return yield* ctx.task.eval(altNode, ctx, []);
-    const stringNode = c.find(
-        (c) => c.type === "i_string" || c.type === "r_string",
-    )!;
-    const nameNodes = c.filter((c) => c.type === "name");
-    if (!nameNodes.length) {
-        const text = yield* ctx.task.eval(stringNode, ctx, []);
-        if (typeof text !== "string")
-            return yield* metagrammarError(ctx, "literal must be a string");
-        return lit(text);
-    }
-    const name = leafText(nameNodes[0]!);
-    if (!leafTexts(node).includes("(")) return rule(name);
-    const argNode = stringNode ?? nameNodes[1];
-    const arg = stringNode
-        ? yield* ctx.task.eval(stringNode, ctx, [])
-        : leafText(argNode);
-    if (typeof arg !== "string")
-        return yield* metagrammarError(ctx, `${name}(...) needs a string`);
-    if (name === "kw") return kw("keyword", arg);
-    if (name === "op") return op("operator", arg);
-    if (name === "lit") return lit(arg);
-    if (name === "rule") return rule(arg);
-    return yield* metagrammarError(ctx, `unknown combinator call ${name}(...)`);
-}, ONE_NODE_SIG);
-
-const metagrammarPostfixRun = new Builtin(function* (
-    ctx: Context,
-    node: any,
-): TaskGen<any> {
-    const primary = namedChildren(node)[0]!;
-    // a lone string primary condenses away, leaving the string node
-    let combinator =
-        primary.type === "i_string" || primary.type === "r_string"
-            ? lit(yield* ctx.task.eval(primary, ctx, []))
-            : yield* ctx.task.eval(primary, ctx, []);
-    for (const text of leafTexts(node)) {
-        if (text === "?") combinator = opt(combinator);
-        else if (text === "*") combinator = rep(false, combinator);
-        else if (text === "+") combinator = rep(true, combinator);
-    }
-    return combinator;
-}, ONE_NODE_SIG);
-
-const metagrammarSequenceRun = new Builtin(function* (
-    ctx: Context,
-    node: any,
-): TaskGen<any> {
-    const items: any[] = [];
-    for (const kid of namedChildren(node))
-        items.push(yield* ctx.task.eval(kid, ctx, []));
-    if (items.length === 1) return items[0];
-    const spaced: any[] = [];
-    items.forEach((item, idx) => {
-        if (idx) spaced.push(rule("blank"));
-        spaced.push(item);
-    });
-    return seq(...spaced);
-}, ONE_NODE_SIG);
-
-const metagrammarAlternativeRun = new Builtin(function* (
-    ctx: Context,
-    node: any,
-): TaskGen<any> {
-    const alts: any[] = [];
-    for (const kid of namedChildren(node))
-        alts.push(yield* ctx.task.eval(kid, ctx, []));
-    return alts.length === 1 ? alts[0] : alt(...alts);
-}, ONE_NODE_SIG);
-
-const metagrammarDefinitionRun = new Builtin(function* (
-    ctx: Context,
-    node: any,
-): TaskGen<any> {
-    const kids = namedChildren(node);
-    const name = leafText(kids.find((c) => c.type === "name")!);
-    const def = yield* ctx.task.eval(
-        kids.find((c) => c.type === "metagrammar_alternative")!,
-        ctx,
-        [],
-    );
-    return [
-        name,
-        withDefaultRun({
-            def,
-            doc: `Rule defined by ''\\grammar{...}''.
-.parent reader_macro`,
-        } as Entry),
-    ];
-}, ONE_NODE_SIG);
-
-const metagrammarRun = new Builtin(function* (
-    ctx: Context,
-    node: any,
-): TaskGen<any> {
-    const entries: Record<string, Entry> = {};
-    for (const kid of namedChildren(node)) {
-        const [name, entry] = yield* ctx.task.eval(kid, ctx, []);
-        if (name in entries)
-            return yield* metagrammarError(ctx, `duplicate rule ${name}`);
-        entries[name] = entry;
-    }
-    if (!Object.keys(entries).length)
-        return yield* metagrammarError(ctx, "no rule definitions");
-    return new PatchSet(entries);
-}, ONE_NODE_SIG);
-
-/** Auxiliary rules the metagrammar entry references, added alongside it. */
-const metagrammarRules: Record<string, Entry> = {
-    metagrammar_definition: {
-        doc: `One ''name ::= alt'' definition inside ''\\grammar{...}''.
-.parent reader_macro`,
-        def: seq(
-            rule("name"),
-            rule("blank"),
-            lit("::="),
-            rule("blank"),
-            rule("metagrammar_alternative"),
-        ),
-        run: metagrammarDefinitionRun,
-    },
-    metagrammar_alternative: {
-        doc: `Alternatives separated by ''|'' inside ''\\grammar{...}''.
-.parent metagrammar_definition`,
-        def: seq(
-            rule("metagrammar_sequence"),
-            rep(
-                false,
-                seq(
-                    rule("blank"),
-                    lit("|"),
-                    rule("blank"),
-                    rule("metagrammar_sequence"),
-                ),
-            ),
-        ),
-        run: metagrammarAlternativeRun,
-    },
-    metagrammar_sequence: {
-        doc: `A sequence of postfix items inside ''\\grammar{...}''; blanks are inserted between items.
-.parent metagrammar_alternative`,
-        def: seq(
-            rule("metagrammar_postfix"),
-            rep(false, seq(rule("blank"), rule("metagrammar_postfix"))),
-        ),
-        run: metagrammarSequenceRun,
-    },
-    metagrammar_postfix: {
-        doc: `A primary with ''?''/''*''/''+'' postfixes inside ''\\grammar{...}''.
-.parent metagrammar_sequence`,
-        def: seq(
-            rule("metagrammar_primary"),
-            rep(false, seq(rule("blank"), alt(lit("?"), lit("*"), lit("+")))),
-        ),
-        run: metagrammarPostfixRun,
-    },
-    metagrammar_primary: {
-        doc: `A string literal, rule name, kw()/op()/lit()/rule() call, or grouped alternative inside ''\\grammar{...}''.
-.parent metagrammar_postfix`,
-        def: altFirst(
-            seq(
-                lit("("),
-                rule("blank"),
-                rule("metagrammar_alternative"),
-                rule("blank"),
-                lit(")"),
-            ),
-            seq(
-                rule("name"),
-                rule("blank"),
-                lit("("),
-                rule("blank"),
-                alt(rule("string"), rule("name")),
-                rule("blank"),
-                lit(")"),
-            ),
-            rule("string"),
-            seq(rule("name"), lookahead(false, seq(rule("blank"), lit("::=")))),
-        ),
-        run: metagrammarPrimaryRun,
-    },
-};
-
-/**
- * The entry grammar.bk registers as the `\grammar` reader macro: braces are
- * part of this rule, definitions parse as CST, and the run handler builds the
- * PatchSet. Auxiliary rules ride along in `rules`.
- */
-export const metagrammarEntry = {
-    doc: `The ''\\grammar{...}'' reader macro: rule definitions as a ''PatchSet''.
-''grammar() += \\grammar{ shout ::= kw("shout") ":" expr }'' adds the rules.
-.parent reader_macro`,
-    def: seq(
-        ignored(lit("{")),
-        rule("blank"),
-        rule("metagrammar_definition"),
-        rep(
-            false,
-            seq(
-                rule("blank"),
-                opt(lit(";")),
-                rule("blank"),
-                rule("metagrammar_definition"),
-            ),
-        ),
-        rule("blank"),
-        opt(lit(";")),
-        rule("blank"),
-        ignored(lit("}")),
-    ),
-    run: metagrammarRun,
-    rules: metagrammarRules,
-};
-
 const registerReaderMacroBuiltin = new Builtin(
     function* (ctx, name, entryOrRule): TaskGen<any> {
         const target = currentModule(ctx);
         if (!target || typeof name !== "string" || !/^[^\d\W]\w*$/u.test(name))
-            return yield* metagrammarError(
+            return yield* handleError(
                 ctx,
-                `bad reader macro name ${String(name)}`,
+                new BTypeError("backolon.grammar.bad_reader_macro_name", [
+                    String(name),
+                ]),
             );
         // already registered? the alternative's head keyword says so
         const altDef: any = (target.grammar).some_reader_macro?.def;
@@ -619,24 +361,14 @@ const registerReaderMacroBuiltin = new Builtin(
         } else {
             const entry = toEntry(entryOrRule);
             if (!entry) return yield* badEntry(ctx, entryOrRule);
-            const { rules, ...rest } = entry as Entry & {
-                rules?: Record<string, Entry>;
-            };
             ruleName = `reader_macro_${name}`;
             ops.push({
                 op: "addRule",
                 name: ruleName,
-                entry: withDefaultRun(rest as Entry),
+                entry: withDefaultRun(entry),
             });
-            for (const [auxName, auxEntry] of Object.entries(rules ?? {}))
-                ops.push({
-                    op: "addRule",
-                    name: auxName,
-                    entry: withDefaultRun(auxEntry),
-                });
         }
-        // Insert before the invalid-macro fallback (selected by its head,
-        // the name rule) so altFirst tries registered macros first. The
+        // Insert before the invalid-macro fallback (the die alternative) so altFirst tries registered macros first. The
         // alternative is ordinary grammar: \name, then the macro's own rule
         // decides what syntax follows.
         ops.push({
@@ -647,7 +379,7 @@ const registerReaderMacroBuiltin = new Builtin(
                 cut(2),
                 rule(ruleName),
             ),
-            target: { rule: "name" },
+            target: { kind: "die" },
             where: "before",
         });
         yield* recordMany(ctx, target, ops);
@@ -662,7 +394,7 @@ const registerReaderMacroBuiltin = new Builtin(
         },
     } as Signature<["name", "entry"], never, [], never>,
     `Register a TeX-style reader macro ''\\name ...'' in the current module.
-The entry is a grammar entry (or combinator, or the name of an existing rule); its rule decides what syntax follows ''\\name'' and its run handler produces the value, like any other form. An entry may carry auxiliary rules in a ''rules'' record, added alongside it.
+The entry is a grammar entry (or combinator, or the name of an existing rule); its rule decides what syntax follows ''\\name'' and its run handler produces the value, like any other form. Auxiliary rules the entry references are installed first with ''grammar()'' patches, then the macro is registered.
 Registration is recorded as grammar patches, so other modules can use the macro by [[use]]ing this module.
 .func register_reader_macro(name, entry)
 ..param {string} name - the macro name, without the backslash
@@ -681,39 +413,12 @@ export class GrammarHandle extends Ref {
         return this;
     }
     override *set(ctx: Context, value: any): TaskGen<any> {
-        // compound assignment writes back the handle __iadd__ returned
         if (value === this) return value;
         return yield* handleError(
             ctx,
-            new BTypeError("backolon.grammar.not_a_patchset", [value]),
+            new BTypeError("backolon.grammar.not_an_entry", [value]),
         );
     }
-    /** Grammar() += patchset: add every rule in the set, atomically. */
-    readonly __iadd__ = new Builtin(
-        function* (this: GrammarHandle, ctx, form): TaskGen<any> {
-            const value = yield* ctx.task.eval(form as CSTNode<any>, ctx, []);
-            if (!(value instanceof PatchSet))
-                return yield* handleError(
-                    ctx,
-                    new BTypeError("backolon.grammar.not_a_patchset", [value]),
-                );
-            yield* recordMany(
-                ctx,
-                this.target,
-                Object.entries(value.entries).map(([name, entry]) => ({
-                    op: "addRule" as const,
-                    name,
-                    entry,
-                })),
-            );
-            return this;
-        },
-        {
-            head: ["patchset"],
-            tail: [],
-            byName: { patchset: { kind: "macro" } },
-        } as Signature<["patchset"], never, [], never>,
-    );
     readonly __getattr__ = new Builtin(
         (_ctx: Context, name: any) => new RuleHandle(this.target, name),
         ONE_ARG_SIG,
@@ -821,7 +526,6 @@ export const createGrammarModule = (vm: BackolonVM) =>
         {
             grammar: grammarBuiltin,
             register_reader_macro: registerReaderMacroBuiltin,
-            metagrammar: metagrammarEntry,
             ...COMBINATORS,
             rule_selector: selectorBuiltin(
                 "rule",
@@ -884,9 +588,6 @@ export const createGrammarModule = (vm: BackolonVM) =>
                     combinatorDoc(name),
                 ]),
             ),
-            metagrammar: `The entry registered as the ''\\grammar{...}'' reader macro.
-Its rule parses rule definitions and its run handler builds a ''PatchSet''; auxiliary metagrammar rules ride along in its ''rules'' record.
-.value {entry}`,
         },
         grammarCST,
     );

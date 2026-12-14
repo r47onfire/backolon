@@ -8,10 +8,11 @@ const e = Bun.escapeHTML;
 const memberId = (moduleName: string, memberName: string) =>
     `${moduleName}.${memberName}`;
 /**
- * Anchor id for a grammar rule: the grammar lives under the builtins module,
- * e.g. "core:builtins.**grammar**.while".
+ * Anchor id for a grammar rule, under the module whose patches define it,
+ * e.g. "core:builtins.__grammar__.while" or
+ * "core:grammar.__grammar__.metagrammar_primary".
  */
-const ruleId = (ruleName: string) => `core:builtins.__grammar__.${ruleName}`;
+const ruleId = (rule: RuleDocs) => `${rule.module}.__grammar__.${rule.name}`;
 
 /**
  * Resolves [[references]] in docstrings to anchors. Everything documented has a
@@ -24,10 +25,11 @@ class RefIndex {
     #byName = new Map<string, string>();
     #anchors = new Set<string>();
     constructor(docs: DocsData) {
-        for (const rule of docs.grammar) {
-            this.#byName.set(rule.name, `#${ruleId(rule.name)}`);
-            this.#anchors.add(ruleId(rule.name));
-        }
+        for (const mod of docs.modules)
+            for (const rule of mod.rules) {
+                this.#byName.set(rule.name, `#${ruleId(rule)}`);
+                this.#anchors.add(ruleId(rule));
+            }
         for (const mod of docs.modules) {
             this.#anchors.add(mod.name);
             for (const member of mod.members) {
@@ -38,7 +40,6 @@ class RefIndex {
                 this.#anchors.add(memberId(mod.name, member.name));
             }
         }
-        this.#anchors.add("core:builtins.__grammar__");
     }
     resolve(path: string): string {
         if (this.#anchors.has(path)) return `#${path}`;
@@ -161,11 +162,22 @@ function renderRule(rule: RuleDocs, refs: RefIndex): string {
               .map((t) => `<code>${e(JSON.stringify(t).slice(1, -1))}</code>`)
               .join(" | ")}</div>`
         : "";
+    const patches = rule.patches.length
+        ? `<div class="api-info">Grammar patches:<ul>${rule.patches
+              .map((patch) => `<li><code>${e(patch)}</code></li>`)
+              .join("")}</ul></div>`
+        : "";
+    const owner =
+        rule.module !== "core:builtins"
+            ? `<div class="api-info">Registered by <code>${e(rule.module)}</code> as a grammar patch.</div>`
+            : "";
     return [
-        `<div class="api-item syntax" id="${ruleId(rule.name)}">`,
+        `<div class="api-item syntax" id="${ruleId(rule)}">`,
         `<h3 class="api-signature"><code>${e(rule.name)}</code></h3>`,
         renderBody(rule.doc, refs),
+        owner,
         terminal,
+        patches,
         renderAllMeta(rule.doc, refs),
         "</div>",
     ].join("");
@@ -173,16 +185,21 @@ function renderRule(rule: RuleDocs, refs: RefIndex): string {
 
 /** The grammar sidebar tree, nested by .parent. */
 function renderRuleTree(rules: RuleDocs[]): string {
+    const names = new Set(rules.map((r) => r.name));
     const children = new Map<string | undefined, RuleDocs[]>();
     for (const rule of rules) {
-        const siblings = children.get(rule.parent) ?? [];
+        const parent =
+            rule.parent !== undefined && names.has(rule.parent)
+                ? rule.parent
+                : undefined;
+        const siblings = children.get(parent) ?? [];
         siblings.push(rule);
-        children.set(rule.parent, siblings);
+        children.set(parent, siblings);
     }
     const render = (parent: string | undefined, depth: number): string =>
         (children.get(parent) ?? [])
             .map((rule) => {
-                const link = `<a class="nav-entry syntax" href="#${ruleId(rule.name)}">${e(rule.name)}</a>`;
+                const link = `<a class="nav-entry syntax" href="#${ruleId(rule)}">${e(rule.name)}</a>`;
                 const c = render(rule.name, depth + 1);
                 if (!c) return link;
                 return `<details${depth < 2 ? " open" : ""}><summary>${link}</summary>${c}</details>`;
@@ -203,19 +220,14 @@ const byName = keyToComparator<{ name: string }>((a) => a.name);
 export function docsToHTML(docs: DocsData) {
     const refs = new RefIndex(docs);
     const moduleAnchor = (name: string) => name;
-    // the grammar is builtin, so it nests under the builtins module
-    const grammarIn = (modName: string) => modName === "core:builtins";
 
     let sidebar = "";
     for (const mod of docs.modules.toSorted(byName)) {
         sidebar += `<details open><summary><a href="#${moduleAnchor(mod.name)}">${e(mod.name)}</a></summary>`;
         for (const member of mod.members.toSorted(byName))
             sidebar += `<a class="nav-entry ${memberKind(member.doc)}" href="#${memberId(mod.name, member.name)}">${e(member.name)}</a>`;
-        if (grammarIn(mod.name)) {
-            sidebar += `<details open><summary><a href="#core:builtins.__grammar__">Grammar</a></summary>`;
-            sidebar += renderRuleTree(docs.grammar);
-            sidebar += "</details>";
-        }
+        // the module's own syntax rules, yellow entries beside its members
+        sidebar += renderRuleTree(mod.rules);
         sidebar += "</details>";
     }
 
@@ -224,11 +236,16 @@ export function docsToHTML(docs: DocsData) {
         html += `<section class="api-section"><h2 id="${moduleAnchor(mod.name)}"><code>${e(mod.name)}</code></h2>`;
         for (const member of mod.members.toSorted(byName))
             html += renderMember(mod.name, member, refs);
-        if (grammarIn(mod.name)) {
-            html += `<h3 id="core:builtins.__grammar__">Grammar</h3>`;
-            for (const rule of docs.grammar.toSorted(byName))
-                html += renderRule(rule, refs);
+        if (mod.patches.length) {
+            html += `<h3>Grammar patches</h3><ul>${mod.patches
+                .map(
+                    (patch) =>
+                        `<li><code>${e(patch.summary)}</code></li>`, 
+                )
+                .join("")}</ul>`;
         }
+        for (const rule of mod.rules.toSorted(byName))
+            html += renderRule(rule, refs);
         html += "</section>";
     }
 

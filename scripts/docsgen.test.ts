@@ -11,13 +11,9 @@ test("all resolve", async () => {
             (el) => el.id,
         ),
     );
-    // modules come before the grammar in both the sidebar and the page
-    expect(sidebar.indexOf("core:builtins")).toBeLessThan(
-        sidebar.indexOf("Grammar"),
-    );
-    expect(html.indexOf("core:builtins")).toBeLessThan(
-        html.indexOf('id="core:builtins.__grammar__"'),
-    );
+    // no separate Grammar heading: syntax rules sit in module sections
+    expect(sidebar).not.toContain(">Grammar<");
+    expect(html).not.toContain('id="core:builtins.__grammar__"');
     for (const el of parseHTML(sidebar + html).document.querySelectorAll(
         "[href]",
     )) {
@@ -26,6 +22,38 @@ test("all resolve", async () => {
         else expect(el.getAttribute("target")).toBe("_blank");
     }
     // every rule and member is a scroll target exactly once
-    for (const rule of docs.grammar)
-        expect(ids).toContain(`core:builtins.__grammar__.${rule.name}`);
+    for (const mod of docs.modules)
+        for (const rule of mod.rules)
+            expect(ids).toContain(`${mod.name}.__grammar__.${rule.name}`);
+});
+
+test("module grammar patches show up in docs", async () => {
+    const { compileAllBackolonDocs } = await import("./doc-extract");
+    const { docsToHTML } = await import("./build-docs");
+    const docs = compileAllBackolonDocs();
+    const builtins = docs.modules.find((m) => m.name === "core:builtins")!;
+    const grammarModule = docs.modules.find((m) => m.name === "core:grammar")!;
+    // base grammar (addRule patches onto empty) under builtins;
+    // core:grammar's \\rule registration and metagrammar rules under it
+    expect(builtins.rules.map((r) => r.name)).toContain("reader_macro");
+    expect(builtins.rules.map((r) => r.name)).toContain("some_reader_macro");
+    for (const name of [
+        "reader_macro_rule",
+        "metagrammar_alternative",
+        "metagrammar_primary",
+    ])
+        expect(grammarModule.rules.map((r) => r.name)).toContain(name);
+    expect(grammarModule.patches.map((p) => p.op)).toContain("addAlt");
+    expect(grammarModule.patches.map((p) => p.op)).toContain("addRule");
+    // anchored alternative shown in context on the base rule
+    const alt = builtins.rules.find((r) => r.name === "some_reader_macro")!;
+    expect(alt.patches.join(" ")).toContain("core:grammar");
+    expect(alt.patches.join(" ")).toContain("reader_macro_rule");
+    const { html, sidebar } = docsToHTML(docs);
+    expect(html).toContain("Grammar patches");
+    expect(html).toContain('id="core:grammar.__grammar__.reader_macro_rule"');
+    // sidebar: metagrammar rules nested under core:grammar, after builtins
+    expect(sidebar.indexOf("core:grammar")).toBeLessThan(
+        sidebar.indexOf("metagrammar_primary"),
+    );
 });

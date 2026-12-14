@@ -76,8 +76,7 @@ export type BackolonErrorArgs = {
     "backolon.grammar.no_alternative": [rule: string, selector: string];
     "backolon.grammar.ambiguous_alternative": [rule: string, selector: string];
     "backolon.grammar.last_alternative": [rule: string];
-    "backolon.grammar.not_a_patchset": [value: any];
-    "backolon.grammar.metagrammar": [detail: string];
+    "backolon.grammar.bad_reader_macro_name": [name: string];
 };
 
 export type BackolonErrorMessageKey = keyof BackolonErrorArgs;
@@ -192,9 +191,8 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
     "backolon.grammar.no_alternative": "no alternative in {0} matches {1}",
     "backolon.grammar.ambiguous_alternative":
         "more than one alternative in {0} matches {1}",
-    "backolon.grammar.not_a_patchset":
-        "expected a PatchSet (from \\grammar{...}), got {0|type}",
-    "backolon.grammar.metagrammar": "bad metagrammar: {0}",
+    "backolon.grammar.bad_reader_macro_name":
+        "bad reader macro name {0}",
     "backolon.grammar.last_alternative":
         "cannot remove the only alternative of {0}",
 });

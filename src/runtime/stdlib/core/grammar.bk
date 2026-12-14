@@ -1,2 +1,133 @@
+##[[
+    The metagrammar behind \rule{...}, defined in Backolon with the Nebula
+    combinators this module exposes, and installed as grammar patches on
+    this module. use()ing core:grammar pulls the rules and the reader
+    macro in; importing alone does not.
 
-register_reader_macro("grammar", metagrammar)
+    \rule{...} is combinator-level: it returns a combinator directly, so
+    it composes with every patch operation:
+
+        grammar().shout = \rule{ kw("shout") ":" expr }
+        grammar().block_expr += before(rule_selector("strong_block"), \rule{ shout })
+
+    Inside the braces: alternatives separated by |, sequences of postfix
+    items (blanks inserted between them, as hand-written rules do),
+    postfix ?/*/+ , and primaries: a string literal (lit), a name (rule
+    reference), kw("x")/op("x")/lit("x")/rule(name) calls, or ( alt ).
+    No run/doc hooks: an entry needing those is written as a record with
+    \rule{...} as its def.
+##]]
+
+(fn()
+    let named_children = fn(node) node.children |?> it.type != ()
+    let leaf_text = fn(node)
+        let out = node.text == () ? "" : node.text
+        for child = node.children
+            out += leaf_text(child)
+        end
+        out
+    end
+    let fail = fn(detail) throw ValueError::("bad \\rule{...}: \(detail)")
+
+    grammar().metagrammar_primary = [
+        doc: "A string literal, rule name, kw()/op()/lit()/rule() call, or grouped alternative inside ''\\\\rule{...}''.
+.parent metagrammar_postfix",
+        def: altFirst(
+            seq(lit("("), rule("blank"), rule("metagrammar_alternative"), rule("blank"), lit(")")),
+            seq(rule("name"), rule("blank"), lit("("), rule("blank"), alt(rule("string"), rule("name")), rule("blank"), lit(")")),
+            rule("string"),
+            rule("name"),
+        ),
+        run: fn(node)
+            let c = named_children(node)
+            let grouped = c |?> it.type == "metagrammar_alternative"
+            if #grouped > 0 then return macro grouped.0
+            let strings = c |?> it.type == "i_string" or it.type == "r_string"
+            let names = c |?> it.type == "name"
+            if #names == 0
+                let text = macro strings.0
+                return lit text
+            end
+            let name = leaf_text names.0
+            let is_call = false
+            for child = node.children
+                if child.text == "(" then is_call = true end
+            end
+            if !is_call then return rule name
+            let arg = #strings > 0 ? macro(strings.0) : leaf_text names.1
+            if name == "kw" then return kw "keyword", arg
+            if name == "op" then return op "operator", arg
+            if name == "lit" then return lit arg
+            if name == "rule" then return rule arg
+            fail "unknown combinator call \(name)(...)"
+        end
+    ]
+    grammar().metagrammar_postfix = [
+        doc: "A primary with ''?''/''\\*''/''+'' postfixes inside ''\\\\rule{...}''.
+.parent metagrammar_sequence",
+        def: seq(
+            rule("metagrammar_primary"),
+            rep(false, seq(rule("blank"), alt(lit("?"), lit("*"), lit("+")))),
+        ),
+        run: fn(node)
+            ## a lone string/name primary condenses away, leaving that node
+            let primary = named_children(node).0
+            let combinator = primary.type == "i_string" or primary.type == "r_string"
+                ? lit(macro(primary))
+                : primary.type == "name"
+                    ? rule(leaf_text(primary))
+                    : macro(primary)
+            for child = node.children
+                if child.text == "?" then combinator = opt(combinator)
+                else if child.text == "*" then combinator = rep(false, combinator)
+                else if child.text == "+" then combinator = rep(true, combinator) end
+            end
+            combinator
+        end
+    ]
+    grammar().metagrammar_sequence = [
+        doc: "A sequence of postfix items inside ''\\\\rule{...}''; blanks are inserted between items.
+.parent metagrammar_alternative",
+        def: seq(
+            rule("metagrammar_postfix"),
+            rep(false, seq(rule("blank"), rule("metagrammar_postfix"))),
+        ),
+        run: fn(node)
+            let items = []
+            for kid = named_children node
+                items += [macro(kid)]
+            end
+            if #items == 1 then return items.0
+            let spaced = []
+            for i = range #items
+                if i > 0 then spaced += [rule("blank")]
+                spaced += [items.(i)]
+            end
+            seq ...spaced
+        end
+    ]
+    grammar().metagrammar_alternative = [
+        doc: "Alternatives separated by ''|'' inside ''\\\\rule{...}''.
+.parent reader_macro",
+        def: seq(
+            rule("metagrammar_sequence"),
+            rep(false, seq(rule("blank"), lit("|"), rule("blank"), rule("metagrammar_sequence"))),
+        ),
+        run: fn(node)
+            let alts = []
+            for kid = named_children node
+                alts += [macro(kid)]
+            end
+            #alts == 1 ? alts.0 : alt ...alts
+        end
+    ]
+    register_reader_macro("rule", [
+        doc: "Metagrammar syntax for one combinator, returned directly.
+''grammar().shout = \\\\rule{ kw(\"shout\") \":\" expr }'' defines a rule; the combinator composes with any patch operation.
+.parent reader_macro",
+        def: ssep(rule("blank"), ignored(lit("{")), rule("metagrammar_alternative"), ignored(lit("}"))),
+        run: fn(node)
+            macro(named_children(node).0)
+        end
+    ])
+end)()

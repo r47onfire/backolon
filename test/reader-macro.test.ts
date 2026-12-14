@@ -24,25 +24,25 @@ describe("reader macros", () => {
             }
             expect(error?.name).toBe("BSyntaxError");
             expect(error?.message).toBe("backolon.syntax.fatal");
-            expect(error?.offense[0]).toBe("invalid reader macro");
-            // frame spans \foo, pointing at the name after the backslash
+            expect(error?.offense[0]).toBe("unknown reader macro");
+            // frame spans the backslash where the macro name was expected
             const frame = error?.traceback?.value;
-            expect(frame?.location?.begin).toBe(1);
-            expect(frame?.location?.end).toBe(4);
+            expect(frame?.location?.begin).toBe(0);
+            expect(frame?.location?.end).toBe(1);
         },
     );
 
     testTest(
         test,
-        "grammar() += \\grammar{...} adds all the rules",
+        "\\rule{...} returns a combinator for patches",
         async (vm) => {
             const mod = await runMain(
                 vm,
                 "metagrammar.bk",
                 [
                     'let g = use import "core:grammar"',
-                    'g.grammar() += \\grammar{ shout ::= kw("shout") ":" expr }',
-                    'g.grammar().block_expr += g.before(g.rule_selector("strong_block"), g.rule("shout"))',
+                    'g.grammar().shout = \\rule{ kw("shout") ":" expr }',
+                    'g.grammar().block_expr += g.before(g.rule_selector("strong_block"), \\rule{ shout })',
                     "let answer = shout: 1 + 2",
                 ].join("\n"),
             );
@@ -52,18 +52,16 @@ describe("reader macros", () => {
 
     testTest(
         test,
-        "metagrammar alternation, postfix, grouping, separators",
+        "metagrammar alternation, postfix, grouping, calls",
         async (vm) => {
             const mod = await runMain(
                 vm,
                 "metagrammar2.bk",
                 [
                     'let g = use import "core:grammar"',
-                    "g.grammar() += \\grammar{",
-                    '    shout ::= kw("shout") ":" expr;',
-                    '    whisper ::= kw("whisper") ":" expr',
-                    "}",
-                    'g.grammar().block_expr += g.before(g.rule_selector("strong_block"), g.alt(g.rule("shout"), g.rule("whisper")))',
+                    'g.grammar().shout = \\rule{ kw("shout") ":" expr }',
+                    'g.grammar().whisper = \\rule{ kw("whisper") ":" (expr | "nothing")? }',
+                    'g.grammar().block_expr += g.before(g.rule_selector("strong_block"), \\rule{ shout | whisper })',
                     "let answer = whisper: 4 + 5",
                 ].join("\n"),
             );
@@ -71,26 +69,18 @@ describe("reader macros", () => {
         },
     );
 
-    testTest(test, "patchset += is atomic on duplicate", async (vm) => {
-        expect(
-            runMain(
-                vm,
-                "atomic.bk",
-                [
-                    'let g = use import "core:grammar"',
-                    'g.grammar() += \\grammar{ fresh ::= "x"; expr ::= "y" }',
-                ].join("\n"),
-            ),
-        ).rejects.toThrow("backolon.grammar.rule_exists");
-    });
-
-    testTest(test, "plain record += is an error", (vm) => {
-        expect(() =>
-            evalIn(
-                vm,
-                'let g = import "core:grammar"\ng.grammar() += [foo: 1]',
-            ),
-        ).toThrow("backolon.grammar.not_a_patchset");
+    testTest(test, "\\rule in addAlt and entry record def", async (vm) => {
+        const mod = await runMain(
+            vm,
+            "rule-patches.bk",
+            [
+                'let g = use import "core:grammar"',
+                'g.grammar().shout = [def: \\rule{ kw("shout") ":" expr }, run: fn(node) 42 end]',
+                'g.grammar().block_expr += g.before(g.rule_selector("strong_block"), \\rule{ shout })',
+                "let answer = shout: 1",
+            ].join("\n"),
+        );
+        expect(mod.get("answer")).toBe(42);
     });
 
     testTest(

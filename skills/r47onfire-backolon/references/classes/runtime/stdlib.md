@@ -38,18 +38,6 @@ this).
 an expression). Override this in subclasses that need to skip evaluation
 of values.
 
-### `PatchSet`
-A set of new rules, as produced by \grammar{...}: grammar() += patchset adds
-every rule (strict addRule each, atomic -- validated as a whole before any is
-recorded). A plain record is not a PatchSet and += rejects it, so the
-whole-set operation cannot be confused with addAlt.
-```ts
-constructor(entries: Record<string, Entry>): PatchSet
-```
-**Properties:**
-- `entries: Record<string, Entry>`
-- `__getattr__: Builtin<Signature<["arg"], never, [], never>, any>`
-
 ### `GrammarHandle`
 The special object `grammar()` returns: members are rule handles.
 *extends `Ref`*
@@ -60,7 +48,6 @@ constructor(target: Module): GrammarHandle
 - `hasThis: boolean` — True if this reference can supply a "this" context.
 - `this_: GrammarHandle` — The value of the reference's "this" context, if hasThis is true.
 - `target: Module`
-- `__iadd__: Builtin<Signature<["patchset"], never, [], never>, any>` — Grammar() += patchset: add every rule in the set, atomically.
 - `__getattr__: Builtin<Signature<["arg"], never, [], never>, RuleHandle>`
 - `__setattr__: Builtin<Signature<["name", "value"], never, [], never>, any>`
 - `__delattr__: Builtin<Signature<["arg"], never, [], never>, any>`
