@@ -106,7 +106,7 @@ export class Lambda
 
         if (this.#isInternal) {
             // No return, so just TCO it I guess?
-            return new TailCall(this.body, bodyCtx.env);
+            return new TailCall(this.body, bodyCtx.env, bodyCtx);
         }
 
         let result: any;

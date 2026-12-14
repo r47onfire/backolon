@@ -282,7 +282,7 @@ A parenthesized name before the bindings makes it a named let: that name is a re
             alt(rule("let_loop_block"), rule("let_block"), rule("simple_let")),
         ),
         run: makeFormFunc(function* (ctx, node) {
-            return new TailCall(node.children[0]!, ctx.env);
+            return new TailCall(node.children[0]!, ctx.env, ctx);
         }),
     },
     // add a blank node before to prevent the single rule wrapped from being elided
@@ -2356,7 +2356,7 @@ Can contain multiple statements. Its value is the last expression's value, simil
             op("punctuation", ")"),
         ),
         run: makeFormFunc(function* (ctx, node) {
-            return new TailCall(node.children![0]!, ctx.env);
+            return new TailCall(node.children![0]!, ctx.env, ctx);
         }),
     },
     name: {

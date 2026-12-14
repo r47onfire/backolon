@@ -551,11 +551,15 @@ export class Task extends EventDispatcher<TaskEvents> {
                 );
                 for (;;) {
                     if (isWrapper(x))
-                        currentCtx = currentCtx.addTraceback(
-                            currentForm.type ?? undefined,
-                            currentForm.span,
-                            StackEntryKind.CONTROL_FLOW,
-                        );
+                        // the wrapper carries its producing form's context
+                        // to frame errors at where the wrapper was made
+                        currentCtx = x.ctx
+                            ? currentCtx.setTraceback(x.ctx.traceback)
+                            : currentCtx.addTraceback(
+                                  currentForm.type ?? undefined,
+                                  currentForm.span,
+                                  StackEntryKind.CONTROL_FLOW,
+                              );
                     if (x instanceof TailCall) {
                         currentForm = x.form;
                         currentCtx = currentCtx.setEnv(x.env);

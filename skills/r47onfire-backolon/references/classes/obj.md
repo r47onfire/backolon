@@ -114,9 +114,9 @@ wrapped null or undefined), while the assignment machinery resolves it back
 to the None inside.
 *extends `RefWrapper`*
 ```ts
-constructor(none: None): NoneWrapper
+constructor(none: None, ctx?: Context): NoneWrapper
 ```
-*Inherits 2 properties from `RefWrapper` — see [`RefWrapper`](../refwrapper.md)*
+*Inherits 3 properties from `RefWrapper` — see [`RefWrapper`](../refwrapper.md)*
 **Methods:**
 - `unwrap(ctx: Context): TaskGen<any>`
 
@@ -246,13 +246,24 @@ __unwrap__. Task.eval unwraps every value it returns, unless
 the wrapper is an instance of a wrapper class the caller is prepared to
 receive.
 ```ts
-constructor(): Wrapper
+constructor(ctx?: Context): Wrapper
 ```
 **Properties:**
 - `__unwrap__: Builtin<Signature<[], never, [], never>, any>` — Produce the wrapped value.
 
 The default value is a Builtin that simply calls unwrap; a
 subclass may replace it with another Callable after `super()`.
+
+Unwrapping adopts the traceback of the context the wrapper was created
+in, if it carries one: the wrapped value was produced there, so an error
+reading it blames the producing form, not whatever later code happened to
+unwrap it. The unwrap site's handlers and environment still apply -- only
+the traceback is the creation point's.
+- `ctx: Context` (optional) — The context the wrapper was created in, if any. A form's run handler
+receives a context already carrying that form's traceback frame, so
+passing it through is all a producing form has to do. Wrappers
+created outside of a builtin (rare, but possible), with no producing
+form, omit it and unwrap under the unwrap site's traceback.
 **Methods:**
 - `unwrap(ctx: Context): TaskGen<any>`
 
@@ -268,12 +279,12 @@ TailCall.__unwrap__ is the same evaluation with no whitelist, for any
 path that unwraps it outside of eval's inline handling.
 *extends `Wrapper`*
 ```ts
-constructor(form: CSTNode<any>, env: Env): TailCall
+constructor(form: CSTNode<any>, env: Env, ctx?: Context): TailCall
 ```
 **Properties:**
 - `form: CSTNode<any>` — The form to evaluate in the returning form's place.
 - `env: Env` — The environment to evaluate it in (a forwarder may cross scopes).
-*Inherits 1 properties from `Wrapper` — see [`Wrapper`](../wrapper.md)*
+*Inherits 2 properties from `Wrapper` — see [`Wrapper`](../wrapper.md)*
 **Methods:**
 - `unwrap(ctx: Context): TaskGen<any>`
 
@@ -285,12 +296,12 @@ MACRO_EXPANSION_RESULT traceback frame. A callable that wants its result
 treated as code to expand (rather than as a value) returns one of these.
 *extends `Wrapper`*
 ```ts
-constructor(form: CSTNode<any>): MacroWrapper
+constructor(form: CSTNode<any>, ctx?: Context): MacroWrapper
 ```
 **Properties:**
 - `name: string` (optional)
 - `form: CSTNode<any>` — The form to evaluate in the receiving code's place.
-*Inherits 1 properties from `Wrapper` — see [`Wrapper`](../wrapper.md)*
+*Inherits 2 properties from `Wrapper` — see [`Wrapper`](../wrapper.md)*
 **Methods:**
 - `unwrap(ctx: Context): TaskGen<any>`
 
@@ -301,10 +312,10 @@ unwrap is the reference's `__get__`), while a caller that whitelists wrappers
 reference inside.
 *extends `Wrapper`*
 ```ts
-constructor(ref: Ref): RefWrapper
+constructor(ref: Ref, ctx?: Context): RefWrapper
 ```
 **Properties:**
 - `ref: Ref`
-*Inherits 1 properties from `Wrapper` — see [`Wrapper`](../wrapper.md)*
+*Inherits 2 properties from `Wrapper` — see [`Wrapper`](../wrapper.md)*
 **Methods:**
 - `unwrap(ctx: Context): TaskGen<any>`

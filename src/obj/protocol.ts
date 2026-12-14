@@ -370,8 +370,8 @@ export class None
  * to the None inside.
  */
 export class NoneWrapper extends RefWrapper {
-    constructor(none: None) {
-        super(none);
+    constructor(none: None, ctx?: Context) {
+        super(none, ctx);
     }
 }
 

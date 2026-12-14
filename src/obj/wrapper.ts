@@ -20,9 +20,28 @@ export abstract class Wrapper {
      *
      * The default value is a {@link Builtin} that simply calls {@link unwrap}; a
      * subclass may replace it with another {@link Callable} after `super()`.
+     *
+     * Unwrapping adopts the traceback of the context the wrapper was created
+     * in, if it carries one: the wrapped value was produced there, so an error
+     * reading it blames the producing form, not whatever later code happened to
+     * unwrap it. The unwrap site's handlers and environment still apply -- only
+     * the traceback is the creation point's.
      */
-    readonly __unwrap__ = new Builtin((ctx) => this.unwrap(ctx), NO_ARGS_SIG);
-    constructor() {}
+    readonly __unwrap__ = new Builtin(
+        (ctx) =>
+            this.unwrap(this.ctx ? ctx.setTraceback(this.ctx.traceback) : ctx),
+        NO_ARGS_SIG,
+    );
+    constructor(
+        /**
+         * The context the wrapper was created in, if any. A form's run handler
+         * receives a context already carrying that form's traceback frame, so
+         * passing it through is all a producing form has to do. Wrappers
+         * created outside of a builtin (rare, but possible), with no producing
+         * form, omit it and unwrap under the unwrap site's traceback.
+         */
+        readonly ctx?: Context,
+    ) {}
     protected abstract unwrap(ctx: Context): TaskGen<any>;
 }
 /**
@@ -53,8 +72,9 @@ export class TailCall extends Wrapper {
         readonly form: CSTNode<any>,
         /** The environment to evaluate it in (a forwarder may cross scopes). */
         readonly env: Env,
+        ctx?: Context,
     ) {
-        super();
+        super(ctx);
     }
     protected *unwrap(ctx: Context): TaskGen<any> {
         return yield* ctx.task.eval(this.form, ctx.setEnv(this.env), []);
@@ -73,8 +93,9 @@ export class MacroWrapper extends Wrapper {
     constructor(
         /** The form to evaluate in the receiving code's place. */
         readonly form: CSTNode<any>,
+        ctx?: Context,
     ) {
-        super();
+        super(ctx);
     }
     protected *unwrap(ctx: Context): TaskGen<any> {
         return yield* ctx.task.eval(
@@ -96,8 +117,11 @@ export class MacroWrapper extends Wrapper {
  * reference inside.
  */
 export class RefWrapper extends Wrapper {
-    constructor(readonly ref: Ref) {
-        super();
+    constructor(
+        readonly ref: Ref,
+        ctx?: Context,
+    ) {
+        super(ctx);
     }
     protected *unwrap(ctx: Context): TaskGen<any> {
         return yield* callValue(ctx, this.ref.__get__, this.ref, []);

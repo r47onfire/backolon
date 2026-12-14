@@ -241,14 +241,16 @@ export const exprsImpl = makeFormFunc(function* (ctx, node) {
     const children = node.children!;
     for (let i = 0; i + 1 < children.length; i++)
         yield* ctx.task.eval(children[i]!, ctx, []);
-    return children.length > 0 ? new TailCall(last(children), ctx.env) : null;
+    return children.length > 0
+        ? new TailCall(last(children), ctx.env, ctx)
+        : null;
 });
 
 /** One loader round: an empty statement is Ellipsis, which the loader ignores. */
 export const nextExprImpl = makeFormFunc(function* (ctx, node) {
     const children = node.children!;
     return children.length > 0
-        ? new TailCall(last(children), ctx.env)
+        ? new TailCall(last(children), ctx.env, ctx)
         : Ellipsis;
 });
 
@@ -326,7 +328,7 @@ export const regexValue: FormImpl = function* (ctx, node) {
 };
 
 export const nameValue: FormImpl = function* (ctx, node) {
-    return new RefWrapper(new NameRef(ctx.env, leafText(node)));
+    return new RefWrapper(new NameRef(ctx.env, leafText(node)), ctx);
 };
 
 type CaptureImpl = (ctx: Context, node: CSTNode<any>) => TaskGen<any>;
@@ -376,14 +378,14 @@ export const indexingValue: FormImpl = function* (ctx, node) {
     let current = yield* ctx.task.eval(children[0]!, ctx, [NoneWrapper]);
     for (let i = 1; i + 1 < children.length; i += 2) {
         if (current instanceof NoneWrapper) return current;
-        if (current instanceof None) return new NoneWrapper(current);
+        if (current instanceof None) return new NoneWrapper(current, ctx);
         const op = children[i]!;
         const member = children[i + 1]!;
         if (
             op.type === "null_dot" &&
             (current === null || current === undefined)
         )
-            return new NoneWrapper(new None(current));
+            return new NoneWrapper(new None(current), ctx);
         const key =
             member.type === "name"
                 ? leafText(member)
@@ -395,7 +397,7 @@ export const indexingValue: FormImpl = function* (ctx, node) {
         current =
             i + 2 < children.length
                 ? yield* callValue(ctx, ref.__get__, ref, [])
-                : new RefWrapper(ref);
+                : new RefWrapper(ref, ctx);
     }
     return current;
 };
@@ -418,13 +420,13 @@ function* rootSection(
     if (form.type === "name")
         return makeValueForm(
             form.span,
-            new RefWrapper(new AttrRef(receiver, leafText(form))),
+            new RefWrapper(new AttrRef(receiver, leafText(form)), ctx),
         );
     if (form.type === "par_exp") {
         const key = yield* ctx.task.eval(form.children![0]!, ctx, []);
         return makeValueForm(
             form.span,
-            new RefWrapper(new ItemRef(receiver, key)),
+            new RefWrapper(new ItemRef(receiver, key), ctx),
         );
     }
     const children = form.children!;
@@ -806,6 +808,7 @@ export const ternaryImpl: FormImpl = function* (ctx, node) {
     return new TailCall(
         (yield* bool(ctx, cond)) ? thenNode! : elseNode!,
         ctx.env,
+        ctx,
     );
 };
 
@@ -919,6 +922,7 @@ export const thisImpl: FormImpl = function* (ctx, node) {
     } else key = yield* ctx.task.eval(operand, ctx, []);
     return new RefWrapper(
         isAttr ? new AttrRef(thisValue, key) : new ItemRef(thisValue, key),
+        ctx,
     );
 };
 
@@ -1135,13 +1139,13 @@ export const invertedPredicateImpl: FormImpl = function* (ctx, node) {
  */
 export const bodyExprsImpl: FormImpl = function* (ctx, node) {
     return node.children!.length > 0
-        ? new TailCall(node.children![0]!, ctx.env)
+        ? new TailCall(node.children![0]!, ctx.env, ctx)
         : null;
 };
 
 /** `do ... end` / `begin ... end`: a block; its body's value is its own. */
 export const doImpl: FormImpl = function* (ctx, node) {
-    return new TailCall(node.children![0]!, ctx.env);
+    return new TailCall(node.children![0]!, ctx.env, ctx);
 };
 
 /**
@@ -1152,9 +1156,9 @@ export const ifImpl: FormImpl = function* (ctx, node) {
     const { 0: condNode, 1: branch } = node.children!;
     const cond = yield* ctx.task.eval(condNode!, ctx, []);
     if (yield* bool(ctx, cond))
-        return new TailCall(branch!.children![0]!, ctx.env);
+        return new TailCall(branch!.children![0]!, ctx.env, ctx);
     if (branch!.type === "if_else")
-        return new TailCall(branch!.children![1]!, ctx.env);
+        return new TailCall(branch!.children![1]!, ctx.env, ctx);
     return null;
 };
 
@@ -1858,7 +1862,7 @@ export const letBlockImpl: FormImpl = function* (ctx, node) {
     const { 0: bindings, 1: body } = node.children!;
     const newCtx = ctx.setEnv(new Env([ctx.env]));
     yield* declareBindings(newCtx, bindings!);
-    return new TailCall(body!, newCtx.env);
+    return new TailCall(body!, newCtx.env, newCtx);
 };
 
 /**
@@ -1958,5 +1962,5 @@ export const derefImpl: FormImpl = function* (ctx, node) {
                 operand,
             ]),
         );
-    return new RefWrapper(operand as Ref);
+    return new RefWrapper(operand as Ref, ctx);
 };
