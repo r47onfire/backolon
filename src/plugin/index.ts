@@ -1,8 +1,8 @@
 import { CSTNode, parseToCST, Span } from "@r47onfire/nebula";
+import { condenseCST } from "@r47onfire/nebula/compile";
 import { BunPlugin } from "bun";
 import { deflateSync, strFromU8, strToU8 } from "fflate";
 import { readFileSync } from "fs";
-import { stringify } from "lib0/json";
 import { relative } from "path";
 import { NamespaceResolver, sloink } from "sloink";
 import { backolonGrammar } from "../runtime";
@@ -26,15 +26,10 @@ const plugin: BunPlugin = {
 export default plugin;
 
 export function toFrozen(src: string, moduleName: URL) {
-    const parsed = parseToCST(
-        src,
-        moduleName,
-        0,
-        "exprs",
-        backolonGrammar,
-        "exprs",
+    const parsed = condenseCST(
+        parseToCST(src, moduleName, 0, "exprs", backolonGrammar, "exprs"),
     );
-    const stringified = stringify(
+    const stringified = JSON.stringify(
         sloink(parsed, new NamespaceResolver({ CSTNode, Span })),
     );
     return `import { CSTNode, Span } from "@r47onfire/nebula";
@@ -46,8 +41,8 @@ import { unsloink, NamespaceResolver } from "sloink";
 ${src.replaceAll("*/", "*)")}
 
 */
-export const source = /* @__PURE__ */ strFromU8(inflateSync(strToU8(${stringify(strFromU8(deflateSync(strToU8(src))))})));
-export const ast = /* @__PURE__ */ unsloink(JSON.parse(${stringify(stringified)}), new NamespaceResolver({ CSTNode, Span }));
+export const source = /* @__PURE__ */ strFromU8(inflateSync(strToU8(${JSON.stringify(strFromU8(deflateSync(strToU8(src))))})));
+export const ast = /* @__PURE__ */ unsloink(JSON.parse(${JSON.stringify(stringified)}), new NamespaceResolver({ CSTNode, Span }));
 export default ast;
 `;
 }

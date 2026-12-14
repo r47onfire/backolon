@@ -94,7 +94,8 @@ const ONE_ARG_SIG: Signature<["arg"], never, [], never>
 ```
 
 ### `ONE_ARG_OPT_SIG`
-The signature of a function with one argument but it's optional and defaults to undefined.
+The signature of a function with one argument but it's optional and defaults
+to undefined.
 ```ts
 const ONE_ARG_OPT_SIG: Signature<["arg"], never, [], never>
 ```
@@ -214,6 +215,11 @@ const genBuiltin: Builtin<Signature<["arg"], never, [], never>, any>
 ### `yieldBuiltin`
 ```ts
 const yieldBuiltin: Builtin<Signature<["value"], never, [], never>, any>
+```
+
+### `throwBuiltin`
+```ts
+const throwBuiltin: Builtin<Signature<["arg"], never, [], never>, any>
 ```
 
 ## runtime/builtins
@@ -545,12 +551,5 @@ const forImpl: FormImpl
 
 ### `normalPipeImpl`
 `value |&gt; form`: evaluate the form with `it` bound to the value. The form is
-usually an expression that mentions `it`, which is how the value flows into
-it.
-```ts
-const normalPipeImpl: FormImpl
-```
-
-### `filterPipeImpl`
 
 <!-- truncated -->

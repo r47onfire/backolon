@@ -11,6 +11,13 @@
 | [ValueError](value-error.md) | Correct type, but invalid in some other way (e.g. repeating a sequence a
 non-integer number of times). |
 | [NameError](name-error.md) | Variable not found. |
+| [LookupError](lookup-error.md) | Base for failed lookups of an item of a collection.
+
+TODO: expose this in some kind of "types" module? |
+| [KeyError](key-error.md) | A mapping has no such key. |
+| [IndexError](index-error.md) | A sequence index is out of range. |
+| [AttributeError](attribute-error.md) | An object has no such attribute. |
+| [EOFError](eof-error.md) | Input ended where more was expected. |
 | [BSyntaxError](b-syntax-error.md) | Unparseable syntax or bad usage. |
 | [NotImplementedError](not-implemented-error.md) | Function is not implemented. |
 | [ImportError](import-error.md) | Base class for errors that occur when importing a module. |
