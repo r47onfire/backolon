@@ -17,6 +17,9 @@ shadow them
 - `watchers: Map<Identifier, RemovableSet<Callable<Signature<[], never, [], never>, void>>>` — Handler blocks registered with watch, by variable name. The
 handlers run (in the environment where the variable lives) whenever the
 variable is assigned.
+- `__getattribute__: Builtin<Signature<["arg"], never, [], never>, any>` — Member access prefers bindings over Javascript properties, so a module
+member named e.g. ''grammar'' is not shadowed by Module's own ''grammar''
+accessor. Non-binding properties still read through.
 - `__getattr__: Builtin<Signature<["arg"], never, [], never>, any>` — Member access on an environment looks up the bindings, following
 inheritance.
 - `__setattr__: Builtin<Signature<["a", "b"], never, [], never>, any>`
@@ -32,7 +35,11 @@ inheritance.
 - `watch(name: Identifier, handler: Callable<Signature<[], never, [], never>, void>): () => void` — Registers a handler block to be run whenever the named variable is
 assigned in this environment (reactive `always`-style watchers). Returns
 a handle that removes the watcher when called.
-- `get(name: Identifier): [value: any, exists: boolean]` — Look up the value, and return its value and whether it exists or not
+- `getC(name: Identifier): [value: any, exists: boolean]` — Look up the value, and return its value and whether it exists or not
+- `get(name: Identifier): any` — Look up the value, and return its value, or undefined if it doesn't exist
+(although undefined may itself be a valid value, so to check if it really
+exists, use getC or has.)
+- `has(name: Identifier): boolean` — True if this value exists in here or any parent.
 - `addG(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any> | Yielded, any, any>` — Defines the value in this scope. Note: bailing on trying to redefine a
 constant is not checked here. Only unshadowables is checked
 here.

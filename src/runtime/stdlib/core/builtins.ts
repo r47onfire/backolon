@@ -1,7 +1,6 @@
 import { CSTNode, parseToCST } from "@r47onfire/nebula";
 import { condenseCST } from "@r47onfire/nebula/compile";
 import { readFileSync } from "node:fs";
-import type { Documented } from "../doc";
 import {
     AttributeError,
     BackolonError,
@@ -23,62 +22,24 @@ import {
     RecursionError,
     RuntimeError,
     ValueError,
-} from "../errors/classes";
-import { Builtin, ONE_ARG_SIG, Signature } from "../obj/builtin_function";
-import { Ellipsis, NotImplemented } from "../obj/no_truth_value";
-import { bool, type Callable } from "../obj/protocol";
-import { Ref } from "../obj/ref";
-import { callValue } from "./call";
-import { MacroWrapper, RefWrapper } from "../obj/wrapper";
-import { Identifier, objectEntries, Writable } from "../utils";
-import { Block } from "./block";
-import { backolonGrammar } from "./builtins";
-import { GeneratorLambda, YieldAllFrom, Yielded } from "./generator";
-import { getIterator, nextItem } from "./iterate";
-import { Lambda } from "./lambda";
-import { currentModule, LazyBuiltinModule, Module } from "./modules/module";
-import stdlibAst from "./stdlib.bk";
-import { handleError } from "./trycatch";
-import { getVersion } from "./version.macro" with { type: "macro" };
-import type { BackolonVM, TaskGen } from "./vm";
-
-/**
- * Create and cache a builtin module from native `bindings` (installed as
- * constants, with `docs`), optionally with a Backolon body supplied as a thunk
- * returning its parsed CST -- the shape the .bk plugin's lazy exports take. The
- * body is run on first import.
- */
-export const moduleHelper = <T extends Identifier>(
-    vm: BackolonVM,
-    modName: string,
-    bindings: Record<T, any>,
-    docs: Partial<Record<T, string>> = {},
-    loadBody?: () => CSTNode<any>,
-) => {
-    const mod = vm.cacheModule(
-        new LazyBuiltinModule(
-            vm.builtins ? [vm.builtins] : [],
-            new URL(modName),
-            null,
-            loadBody,
-        ),
-    );
-    for (const [key, value] of objectEntries(bindings)) mod.const(key, value);
-    for (const [key, doc] of objectEntries(docs as Record<T, string>)) {
-        if (doc === undefined) continue;
-        mod.docs.set(key, doc);
-        // Try to set member.__doc__ if possible
-        const value = bindings[key];
-        if (
-            (typeof value === "object" || typeof value === "function") &&
-            value !== null &&
-            Reflect.isExtensible(value) &&
-            !Object.hasOwnProperty.call(value, "__doc__")
-        )
-            (value as Writable<Documented>).__doc__ = doc;
-    }
-    return mod;
-};
+} from "../../../errors/classes";
+import { Builtin, ONE_ARG_SIG, Signature } from "../../../obj/builtin_function";
+import { Ellipsis, NotImplemented } from "../../../obj/no_truth_value";
+import { bool } from "../../../obj/protocol";
+import { Ref } from "../../../obj/ref";
+import { MacroWrapper, RefWrapper } from "../../../obj/wrapper";
+import { Block } from "../../block";
+import { backolonGrammar } from "../../builtins";
+import { callValue } from "../../call";
+import { GeneratorLambda, YieldAllFrom, Yielded } from "../../generator";
+import { getIterator, nextItem } from "../../iterate";
+import { Lambda } from "../../lambda";
+import { currentModule, Module } from "../../modules/module";
+import { handleError } from "../../trycatch";
+import type { BackolonVM, TaskGen } from "../../vm";
+import { moduleHelper } from "../moduleHelper";
+// @ts-expect-error
+import builtinsAst from "./builtins.bk";
 
 /**
  * `import(spec)`: load the module at `spec` and return it. A string specifier
@@ -198,45 +159,6 @@ export const boolBuiltin = new Builtin(
 .func bool(x)
 ..param {any} x - the value to test
 ..returns {boolean} whether the value is truthy`,
-);
-
-/** `sys.add_audit_hook(hook)`: see {@link BackolonVM.addAuditHook}. */
-export const addAuditHookBuiltin = new Builtin(
-    (ctx, hook) => {
-        ctx.task.vm.addAuditHook(hook as Callable<any, any>);
-    },
-    ONE_ARG_SIG,
-    `Register a function as an audit hook.
-The hook is called synchronously, as ''hook(event, payload)'', on every audit event: operations that reach outside the sandbox, such as reading or writing a host object's properties (''object_get_prop'', ''object_set_prop'', ''object_del_prop''), calling or constructing JavaScript functions (''call_js_function'', ''construct_js_function''), and loop iterations (''loop_check''; payload is the iteration count).
-Registering a hook is itself audited (the ''add_audit_hook'' event).
-Hooks are not re-entered while they run.
-.func add_audit_hook(hook)
-..param {function} hook - called with the event name and payload on every audit event
-...throws any - throw an error to cancel the operation
-..returns {undefined}`,
-);
-
-/** `sys.audit(event, args)`: see {@link BackolonVM.emit}. */
-export const raiseAuditEventBuiltin = new Builtin(
-    (ctx, event: any, args: any[]) => {
-        ctx.task.vm.emit(event, ...args);
-    },
-    {
-        head: ["event"] as const,
-        tail: [] as const,
-        posRest: "args",
-        byName: {
-            event: { kind: "normal" },
-            args: { kind: "normal" },
-        },
-    },
-    `Raise an audit event, as if the operation it names were happening.
-Every registered audit hook is called with the event name and payload.
-See [[add_audit_hook]].
-.func audit(event, ...args)
-..param {string} event - the event name
-..param ...args - the event payload items, passed to the hooks
-..returns {undefined}`,
 );
 
 /**
@@ -422,22 +344,22 @@ declare global {
     const BUNDLE: boolean | undefined;
 }
 /**
- * The parsed stdlib.bk. Bundled, the .bk plugin already turned it into a frozen
- * CST; unbundled, parse the file text here, at most once per process (parsing
- * per VM wastes a LOT of time, especially in tests that create a new VM per
- * test)
+ * The parsed builtins.bk. Bundled, the .bk plugin already turned it into a
+ * frozen CST; unbundled, parse the file text here, at most once per process
+ * (parsing per VM wastes a LOT of time, especially in tests that create a new
+ * VM per test)
  */
-let cachedStdlibCST: CSTNode<any> | undefined;
-const stdlibCST: () => CSTNode<any> =
+let cachedBuiltinsCST: CSTNode<any> | undefined;
+const builtinsCST: () => CSTNode<any> =
     typeof BUNDLE !== "undefined" && BUNDLE
         ? // bundled, the plugin's lazy ast function is already the thunk
-          (stdlibAst as () => CSTNode<any>)
+          (builtinsAst as () => CSTNode<any>)
         : () =>
-              (cachedStdlibCST ??= condenseCST(
+              (cachedBuiltinsCST ??= condenseCST(
                   parseToCST(
                       // unbundled, the .bk import is the file's path
-                      readFileSync(stdlibAst as unknown as string, "utf8"),
-                      new URL("core:builtins/stdlib.bk"),
+                      readFileSync(builtinsAst as unknown as string, "utf8"),
+                      new URL("core:builtins/builtins.bk"),
                       0,
                       "exprs",
                       backolonGrammar,
@@ -569,58 +491,9 @@ Not to be confused with the [[NotImplemented]] singleton, which protocol methods
 .class
 ..extends MathError`,
         },
-        stdlibCST,
+        builtinsCST,
     );
     // Builtins is the root of everything
     (builtins.parents as any) = [];
     return builtins;
-};
-
-/** The version of this Backolon implementation. */
-const VERSION = getVersion();
-
-const byteorder =
-    new Uint8Array(new Uint16Array([0x0102]).buffer)[0] === 0x02
-        ? "little"
-        : "big";
-export const createSysModule = (vm: BackolonVM) => {
-    const host = vm.hostInfo();
-    const features = new Set(
-        ["backolon", host.runtime, host.platform, host.arch].filter(
-            (name) => name !== "unknown",
-        ),
-    );
-    return moduleHelper(
-        vm,
-        "core:sys",
-        {
-            modules: vm.modules,
-            add_audit_hook: addAuditHookBuiltin,
-            audit: raiseAuditEventBuiltin,
-            implementation: Object.freeze({
-                name: "backolon",
-                version: VERSION,
-            }),
-            platform: host.platform,
-            byteorder,
-            features,
-        },
-        {
-            modules: `The live registry of loaded modules, keyed by module URL.
-Importing a module adds it here; the builtins module and this module are already in it.
-.value {Record<string, Module>}`,
-            implementation: `What is running this code.
-.value {object}
-..prop {string} name - the implementation's name, "backolon"
-..prop {string} version - the implementation's version`,
-            platform: `The host platform, as the host reports it: for example "linux", "darwin", or "win32".
-"unknown" when the host does not say, as in a browser.
-.value {string}`,
-            byteorder: `The host's byte order: "little" or "big".
-.value {string}`,
-            features: `A set of trait names describing this implementation and its host: the implementation, runtime, platform, and architecture, omitting whatever the host does not report.
-Test for a trait with ''in'' or ''has'', as in ''sys.features has "linux"''.
-.value {[[Set#core:builtins.__grammar__.rich_collection]]<string>}`,
-        },
-    );
 };

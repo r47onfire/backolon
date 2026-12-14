@@ -116,7 +116,7 @@ export class NameRef extends Ref {
         super();
     }
     override *get(ctx: Context): TaskGen<any> {
-        const { 0: value, 1: exists } = this.env.get(this.name);
+        const { 0: value, 1: exists } = this.env.getC(this.name);
         if (!exists) {
             return yield* handleError(
                 ctx,

@@ -1,0 +1,465 @@
+import {
+    adopt,
+    alt,
+    altFirst,
+    ambient,
+    bind,
+    cut,
+    die,
+    donate,
+    if_,
+    ignored,
+    joined,
+    kw,
+    lit,
+    lookahead,
+    no,
+    nonempty,
+    nothing,
+    op,
+    opt,
+    param,
+    regex,
+    rep,
+    rule,
+    sameline,
+    seq,
+    ssep,
+    tag,
+    try_,
+    yes,
+    type AltSelector,
+    type GrammarCombinator,
+    type GrammarEntry,
+} from "@r47onfire/nebula";
+import { BTypeError } from "../../../errors/classes";
+import { Builtin, ONE_ARG_SIG, Signature } from "../../../obj/builtin_function";
+import { Ref } from "../../../obj/ref";
+import type { BackolonGrammarHooks } from "../../builtins/hooks";
+import type { Context } from "../../context";
+import { currentModule, Module } from "../../modules/module";
+import { applyGrammarPatches, type PatchOp } from "../../modules/patch";
+import { handleError } from "../../trycatch";
+import type { BackolonVM, TaskGen } from "../../vm";
+import { moduleHelper } from "../moduleHelper";
+
+/**
+ * The `core:grammar` module: script-level grammar patching.
+ *
+ * Nothing here is in scope until imported:
+ *
+ *     let g = import("core:grammar");
+ *     g.grammar().shout = g.seq(g.kw("keyword", "shout"), g.rule("expr"));
+ *
+ * `grammar()` with no argument targets the calling module; `grammar(module)`
+ * targets that module explicitly. Operations are recorded in the target
+ * module's patch list (so importers apply them with `use`) and also applied to
+ * the target's own grammar immediately, so later statements in the same file
+ * parse with the new syntax. Importing a module never applies its patches; only
+ * `use` does.
+ *
+ * A rule handle (`grammar().foo`) acts like a reference to the rule:
+ *
+ * - `grammar().foo = entry` -- addRule (strict: error if it exists)
+ * - `grammar().foo += alt` -- addAlt at the end (anchor with `before(selector,
+ *   alt)` / `after(selector, alt)`)
+ * - `grammar().foo -= selector` -- removeAlt
+ * - `del grammar().foo` -- removeRule
+ * - `grammar().foo.attrs = {...}` -- overrideAttrs
+ * - `grammar().foo.replace(selector, alt)` -- overrideAlt
+ * - `grammar().foo.override(entry)` -- overrideRule
+ * - `grammar().foo.insert_above(name, entry)` -- insertAbove
+ * - Reading `grammar().foo` -- the rule handle itself; `.entry` is the current
+ *   entry, `.attrs` its metadata
+ *
+ * An entry is either a combinator (wrapped as `{def}`) or an entry object
+ * `{def, doc, run, ...}` carrying {@link BackolonGrammarHooks} metadata.
+ * Selectors are built with `rule_selector(name)`, `kind_selector(kind)`, and
+ * `payload_selector(text)`.
+ */
+
+type Entry = GrammarEntry<string, BackolonGrammarHooks>;
+
+const isCombinator = (v: any): v is GrammarCombinator<any, any> =>
+    typeof v === "object" && v !== null && typeof v.op === "string";
+
+const toEntry = (v: any): Entry | undefined =>
+    isCombinator(v)
+        ? ({ def: v } as Entry)
+        : v && isCombinator(v.def)
+          ? v
+          : undefined;
+
+/** Record a patch on the target module and apply it to its grammar now. */
+function* record(ctx: Context, target: Module, op: PatchOp): TaskGen<any> {
+    let grammar;
+    try {
+        grammar = applyGrammarPatches(target.grammar, [op]);
+    } catch (e) {
+        return yield* handleError(ctx, e as any);
+    }
+    target.patches.push(op);
+    target.grammar = grammar;
+    target.memo = {};
+    return null;
+}
+
+const badEntry = (ctx: Context, v: any) =>
+    handleError(ctx, new BTypeError("backolon.grammar.not_an_entry", [v]));
+
+/** Anchored alternative wrapper for `+= before(selector, alt)`. */
+class AnchoredAlt {
+    constructor(
+        readonly where: "before" | "after",
+        readonly target: AltSelector,
+        readonly body: GrammarCombinator<any, any>,
+    ) {}
+}
+
+/**
+ * A reference to one rule of a target module's grammar. Reading it gives the
+ * handle; assignment hooks record patch operations (see module docs).
+ */
+export class RuleHandle extends Ref {
+    override hasThis = true;
+    override this_ = this;
+    constructor(
+        readonly target: Module,
+        readonly name: string,
+    ) {
+        super();
+    }
+    override *get(_ctx: Context): TaskGen<any> {
+        return this;
+    }
+    override *set(ctx: Context, value: any): TaskGen<any> {
+        // compound assignment writes back the handle __iadd__/__isub__
+        // returned; that operation already recorded itself
+        if (value === this) return value;
+        const entry = toEntry(value);
+        if (!entry) return yield* badEntry(ctx, value);
+        yield* record(ctx, this.target, {
+            op: "addRule",
+            name: this.name,
+            entry,
+        });
+        return value;
+    }
+    override *del(ctx: Context): TaskGen<any> {
+        return yield* record(ctx, this.target, {
+            op: "removeRule",
+            name: this.name,
+        });
+    }
+    /** Current entry, or undefined if the rule does not exist. */
+    get entry(): Entry | undefined {
+        return (this.target.grammar as any)[this.name];
+    }
+    readonly __iadd__ = new Builtin(
+        function* (this: RuleHandle, ctx, form): TaskGen<any> {
+            const value = yield* ctx.task.eval(form as any, ctx, []);
+            const anchored = value instanceof AnchoredAlt ? value : undefined;
+            const body = anchored ? anchored.body : value;
+            if (!isCombinator(body)) return yield* badEntry(ctx, value);
+            yield* record(ctx, this.target, {
+                op: "addAlt",
+                rule: this.name,
+                body: body as any,
+                ...(anchored
+                    ? { target: anchored.target, where: anchored.where }
+                    : {}),
+            });
+            return this;
+        },
+        {
+            head: ["alt"],
+            tail: [],
+            byName: { alt: { kind: "macro" } },
+        } as Signature<["alt"], never, [], never>,
+    );
+    readonly __isub__ = new Builtin(
+        function* (this: RuleHandle, ctx, form): TaskGen<any> {
+            const selector = yield* ctx.task.eval(form as any, ctx, []);
+            yield* record(ctx, this.target, {
+                op: "removeAlt",
+                rule: this.name,
+                target: selector as any,
+            });
+            return this;
+        },
+        {
+            head: ["selector"],
+            tail: [],
+            byName: { selector: { kind: "macro" } },
+        } as Signature<["selector"], never, [], never>,
+    );
+    readonly __getattr__ = new Builtin((ctx: Context, name: any) => {
+        if (name === "entry") return this.entry;
+        if (name === "attrs") {
+            const { def, params, ...attrs } = (this.entry ?? {}) as any;
+            return attrs;
+        }
+        if (name === "name") return this.name;
+        return handleError(
+            ctx,
+            new BTypeError("backolon.eval.no_attribute", [this, name]),
+        );
+    }, ONE_ARG_SIG);
+    readonly __setattr__ = new Builtin(
+        function* (this: RuleHandle, ctx, name: any, value): TaskGen<any> {
+            if (name !== "attrs")
+                return yield* handleError(
+                    ctx,
+                    new BTypeError("backolon.eval.no_attribute", [this, name]),
+                );
+            yield* record(ctx, this.target, {
+                op: "overrideAttrs",
+                name: this.name,
+                attrs: value as any,
+            });
+            return value;
+        },
+        {
+            head: ["name", "value"],
+            tail: [],
+            byName: { name: { kind: "normal" }, value: { kind: "normal" } },
+        } as Signature<["name", "value"], never, [], never>,
+    );
+    /** OverrideAlt: replace the selected alternative. */
+    readonly replace = new Builtin(
+        function* (this: RuleHandle, ctx, selector, alt): TaskGen<any> {
+            if (!isCombinator(alt)) return yield* badEntry(ctx, alt);
+            yield* record(ctx, this.target, {
+                op: "overrideAlt",
+                rule: this.name,
+                target: selector as any,
+                body: alt as any,
+            });
+            return this;
+        },
+        {
+            head: ["selector", "alt"],
+            tail: [],
+            byName: {
+                selector: { kind: "normal" },
+                alt: { kind: "normal" },
+            },
+        } as Signature<["selector", "alt"], never, [], never>,
+        `Replace the selected alternative of this rule.
+.func replace(selector, alt)
+..param {selector} selector - which alternative, from [[rule_selector]], [[kind_selector]], or [[payload_selector]]
+..param {combinator} alt - the replacement alternative
+..returns {RuleHandle} this handle`,
+    );
+    /** OverrideRule: replace the whole entry. */
+    readonly override = new Builtin(
+        function* (this: RuleHandle, ctx, value): TaskGen<any> {
+            const entry = toEntry(value);
+            if (!entry) return yield* badEntry(ctx, value);
+            yield* record(ctx, this.target, {
+                op: "overrideRule",
+                name: this.name,
+                entry,
+            });
+            return this;
+        },
+        ONE_ARG_SIG,
+        `Replace this rule's entry outright.
+.func override(entry)
+..param {combinator | entry} entry - the new definition
+..returns {RuleHandle} this handle`,
+    );
+    /** InsertAbove: new rule above this one in the reference chain. */
+    readonly insert_above = new Builtin(
+        function* (this: RuleHandle, ctx, name: any, value): TaskGen<any> {
+            const entry = toEntry(value);
+            if (!entry) return yield* badEntry(ctx, value);
+            yield* record(ctx, this.target, {
+                op: "insertAbove",
+                above: this.name,
+                name,
+                entry,
+            });
+            return new RuleHandle(this.target, name);
+        },
+        {
+            head: ["name", "entry"],
+            tail: [],
+            byName: { name: { kind: "normal" }, entry: { kind: "normal" } },
+        } as Signature<["name", "entry"], never, [], never>,
+        `Define a new rule directly above this one: references to this rule elsewhere are rewritten to the new rule, whose definition should reach this rule as its fallback.
+.func insert_above(name, entry)
+..param {string} name - the new rule's name
+..param {combinator | entry} entry - its definition
+..returns {RuleHandle} a handle to the new rule`,
+    );
+}
+
+/** The special object `grammar()` returns: members are rule handles. */
+export class GrammarHandle {
+    constructor(readonly target: Module) {}
+    readonly __getattr__ = new Builtin(
+        (_ctx: Context, name: any) => new RuleHandle(this.target, name),
+        ONE_ARG_SIG,
+    );
+    readonly __setattr__ = new Builtin(
+        function* (this: GrammarHandle, ctx, name: any, value): TaskGen<any> {
+            // compound assignment writes back the handle __iadd__ returned
+            if (
+                value instanceof RuleHandle &&
+                (value as RuleHandle).target === this.target &&
+                (value as RuleHandle).name === name
+            )
+                return value;
+            return yield* new RuleHandle(this.target, name).set(ctx, value);
+        },
+        {
+            head: ["name", "value"],
+            tail: [],
+            byName: { name: { kind: "normal" }, value: { kind: "normal" } },
+        } as Signature<["name", "value"], never, [], never>,
+    );
+    readonly __delattr__ = new Builtin(function* (
+        this: GrammarHandle,
+        ctx,
+        name: any,
+    ): TaskGen<any> {
+        return yield* new RuleHandle(this.target, name).del(ctx);
+    }, ONE_ARG_SIG);
+}
+
+const grammarBuiltin = new Builtin(
+    function* (ctx, target): TaskGen<any> {
+        const mod = target ?? currentModule(ctx);
+        if (!(mod instanceof Module))
+            return yield* handleError(
+                ctx,
+                new BTypeError("backolon.import.use_type", [target]),
+            );
+        return new GrammarHandle(mod);
+    },
+    {
+        head: ["target"],
+        tail: [],
+        byName: { target: { kind: "normal", opt: true } },
+    } as Signature<["target"], never, [], never>,
+    `The grammar patch handle for a module.
+Members are rule handles, and assignment on them records grammar patches.
+Operations apply to the target's grammar immediately and are recorded for importers, who apply them with [[use]].
+''grammar().foo = entry'' adds a rule, ''grammar().foo += alt'' adds an alternative, ''grammar().foo -= selector'' removes one, ''del grammar().foo'' removes the rule, ''grammar().foo.attrs = {...}'' replaces metadata.
+.func grammar(module)
+..param {Module} [module=current module] - the module whose grammar to patch; defaults to the calling module
+..returns {GrammarHandle} the handle`,
+);
+
+const selectorBuiltin = (kind: "rule" | "kind" | "payload", doc: string) =>
+    new Builtin(
+        (_ctx: Context, value: any) => ({ [kind]: value }),
+        ONE_ARG_SIG,
+        doc,
+    );
+
+/** Every Nebula combinator factory, exposed as a module member. */
+export const COMBINATORS = {
+    lit,
+    regex,
+    kw,
+    op,
+    ignored,
+    donate,
+    adopt,
+    rule,
+    param,
+    ambient,
+    bind,
+    seq,
+    ssep,
+    alt,
+    no,
+    altFirst,
+    opt,
+    rep,
+    joined,
+    if_,
+    tag,
+    cut,
+    lookahead,
+    nonempty,
+    sameline,
+    nothing,
+    yes,
+    try_,
+    die,
+} as const;
+
+const combinatorDoc = (name: string) =>
+    `The Nebula ''${name}'' combinator factory.
+[Nebula documentation](https://r47onfire.github.io/nebula/functions/nebula.${name}.html)
+.func ${name}(...)
+..returns {combinator} the combinator`;
+
+export const createGrammarModule = (vm: BackolonVM) =>
+    moduleHelper(
+        vm,
+        "core:grammar",
+        {
+            grammar: grammarBuiltin,
+            ...COMBINATORS,
+            rule_selector: selectorBuiltin(
+                "rule",
+                `Select the alternative whose head references the named rule.
+.func rule_selector(name)
+..param {string} name - the referenced rule
+..returns {selector} the selector`,
+            ),
+            kind_selector: selectorBuiltin(
+                "kind",
+                `Select the alternative whose combinator operation is the given kind, such as ''"sequence"''.
+.func kind_selector(kind)
+..param {string} kind - the combinator operation name
+..returns {selector} the selector`,
+            ),
+            payload_selector: selectorBuiltin(
+                "payload",
+                `Select the alternative whose head matches the given text (a literal, keyword option, or operator symbol).
+.func payload_selector(text)
+..param {string} text - the head text to match
+..returns {selector} the selector`,
+            ),
+            before: new Builtin(
+                (_ctx: Context, target: any, body: any) =>
+                    new AnchoredAlt("before", target, body),
+                {
+                    head: ["selector", "alt"],
+                    tail: [],
+                    byName: {
+                        selector: { kind: "normal" },
+                        alt: { kind: "normal" },
+                    },
+                } as Signature<["selector", "alt"], never, [], never>,
+                `Anchor an alternative addition before the selected alternative
+''grammar().foo += before(selector, alt)''.
+.func before(selector, alt)
+..returns {anchored} pass to ''+='' on a rule handle`,
+            ),
+            after: new Builtin(
+                (_ctx: Context, target: any, body: any) =>
+                    new AnchoredAlt("after", target, body),
+                {
+                    head: ["selector", "alt"],
+                    tail: [],
+                    byName: {
+                        selector: { kind: "normal" },
+                        alt: { kind: "normal" },
+                    },
+                } as Signature<["selector", "alt"], never, [], never>,
+                `Anchor an alternative addition after the selected alternative.
+''grammar().foo += after(selector, alt)''.
+.func after(selector, alt)
+..returns {anchored} pass to ''+='' on a rule handle`,
+            ),
+        },
+        Object.fromEntries(
+            Object.keys(COMBINATORS).map((name) => [name, combinatorDoc(name)]),
+        ),
+    );

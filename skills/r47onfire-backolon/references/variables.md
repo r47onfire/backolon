@@ -153,101 +153,6 @@ invocation, so `@` forms in the body can reach it.
 const THIS_KEY: typeof THIS_KEY
 ```
 
-### `importBuiltin`
-`import(spec)`: load the module at `spec` and return it. A string specifier
-is resolved against the current module's URL first (the URL is constructed
-here, not by the caller); a URL object is used as-is. Importing only loads
-and returns the module -- in particular it never applies the module's grammar
-patches (that is `use`).
-```ts
-const importBuiltin: Builtin<Signature<["arg"], never, [], never>, any>
-```
-
-### `useBuiltin`
-`use(module)`: apply a module's recorded grammar patches to the current
-scope. Returns the module, so `use(import("..."))` chains.
-```ts
-const useBuiltin: Builtin<Signature<["arg"], never, [], never>, any>
-```
-
-### `printBuiltin`
-`print(...)`: the default print, which just calls
-BackolonVM.printhook.
-```ts
-const printBuiltin: Builtin<{ head: []; tail: []; posRest: string; kwRest: string; byName: { data: { kind: "normal" }; options: { kind: "normal" } } }, void>
-```
-
-### `inputBuiltin`
-`input(...)`: the default input, which just calls
-BackolonVM.inputhook.
-```ts
-const inputBuiltin: Builtin<{ head: ["prompt", "from"]; tail: []; byName: { prompt: { kind: "normal"; opt: true }; from: { kind: "normal"; opt: true } } }, string>
-```
-
-### `boolBuiltin`
-`bool(x)`: the truthiness protocol bool
-```ts
-const boolBuiltin: Builtin<Signature<["arg"], never, [], never>, boolean>
-```
-
-### `addAuditHookBuiltin`
-`sys.add_audit_hook(hook)`: see BackolonVM.addAuditHook.
-```ts
-const addAuditHookBuiltin: Builtin<Signature<["arg"], never, [], never>, void>
-```
-
-### `raiseAuditEventBuiltin`
-`sys.audit(event, args)`: see BackolonVM.emit.
-```ts
-const raiseAuditEventBuiltin: Builtin<{ head: ["event"]; tail: []; posRest: string; byName: { event: { kind: "normal" }; args: { kind: "normal" } } }, void>
-```
-
-### `genBuiltin`
-`gen(fn)`: turn a function into a generator function. Calling the result does
-not run the body; it returns a generator iterator whose `__next__(send?)`
-runs the body to its next [[yield]], returning the yielded value, or Ellipsis
-once the body finishes. The generator function itself is iterable (its
-`__iter__` calls it with no arguments), and so is the generator it returns.
-```ts
-const genBuiltin: Builtin<Signature<["arg"], never, [], never>, any>
-```
-
-### `yieldBuiltin`
-```ts
-const yieldBuiltin: Builtin<Signature<["value"], never, [], never>, any>
-```
-
-### `fromBuiltin`
-```ts
-const fromBuiltin: Builtin<Signature<["value"], never, [], never>, any>
-```
-
-### `throwBuiltin`
-```ts
-const throwBuiltin: Builtin<Signature<["arg"], never, [], never>, any>
-```
-
-### `macroBuiltin`
-`macro(form)`: wrap a form so that wherever the result lands -- typically the
-caller of the function returning it -- it is evaluated there, in that code's
-environment, instead of here. The form may be a template (`{...}`, whose
-unquotes already ran here), a quoted form (`` `... ``, which quotes a name to
-its text and anything else to a block), or a macro parameter's form forwarded
-as-is.
-```ts
-const macroBuiltin: Builtin<Signature<["form"], never, [], never>, any>
-```
-
-### `delBuiltin`
-`del(target)`: delete the location target denotes -- a variable binding, a
-member, or an item -- through its reference's `__del__`. The parameter
-whitelists the reference wrapper (the `&param` kind), so `del(x)` deletes x's
-binding rather than reading it; a reference value passed directly (`del(&x)`,
-`del(r)`) deletes through that reference.
-```ts
-const delBuiltin: Builtin<Signature<["target"], never, [], never>, any>
-```
-
 ## runtime/builtins
 
 ### `backolonGrammar`
@@ -545,5 +450,99 @@ const bodyExprsImpl: FormImpl
 ```
 
 ### `doImpl`
+`do ... end` / `begin ... end`: a block; its body's value is its own.
+```ts
+const doImpl: FormImpl
+```
+
+### `ifImpl`
+`if cond then ... else ... end`: the taken branch is the value; an untaken
+branch without an `else` is `null`.
+```ts
+const ifImpl: FormImpl
+```
+
+### `whileImpl`
+`while cond ... end`: re-evaluates the condition before each iteration; the
+value is the last body value, or `null` if the body never ran. `break(value)`
+ends the loop early and supplies its value instead.
+```ts
+const whileImpl: FormImpl
+```
+
+### `forImpl`
+`for pattern = iterable ... end`: the header is an assignment node whose
+target is the loop pattern and whose value form is the iterable, evaluated
+once. Each item is destructured into the pattern before the body runs. Lists
+yield their items, strings their characters, Sets their values, and Maps
+their `[key, value]` entries; the value is the last body value.
+```ts
+const forImpl: FormImpl
+```
+
+### `normalPipeImpl`
+`value |&gt; form`: evaluate the form with `it` bound to the value. The form is
+usually an expression that mentions `it`, which is how the value flows into
+it.
+```ts
+const normalPipeImpl: FormImpl
+```
+
+### `filterPipeImpl`
+`values |?&gt; form`: keep the items the form, evaluated with `it` bound to each
+item in turn, is truthy for. The result is the same kind of collection as the
+input.
+```ts
+const filterPipeImpl: FormImpl
+```
+
+### `reducePipeImpl`
+`values |+&gt;[seed] form`: fold the items into one value. The seed form (an
+exprs, so an empty bracket starts from null) is the initial accumulator; the
+step form runs per item with `_` bound to the accumulator so far and `it` to
+the item, and its value is the next accumulator.
+```ts
+const reducePipeImpl: FormImpl
+```
+
+### `mapPipeImpl`
+`values |*&gt; form`: replace each item with the form's value, evaluated with
+`it` bound to the item. A Map keeps its keys and maps its entries' values; a
+string maps to a list of the results, since they need not be characters.
+```ts
+const mapPipeImpl: FormImpl
+```
+
+### `withImpl`
+`with manager ... end`, after Python's `with` -- and, because Backolon errors
+are resumable, Scheme's dynamic-wind.
+
+The header is a manager expression; if it is an assignment or a bare name,
+`__enter__`'s result is bound to that variable for the body's duration. For
+the body's duration a catch-all handler is registered: when an error is
+routed to it, `__exit__` is called with the error. A truthy verdict
+suppresses the error and ends the `with` early with the verdict as its value;
+a falsy one declines, leaving the error to propagate -- possibly to be
+resumed by an outer handler, which lands execution back inside the body with
+the `with` still in effect. An error that unwinds as a throw is offered to
+`__exit__` the same way, unless the handler already presented it. On every
+other exit -- normal completion, `break`/`continue`, an unsuppressed throw --
+`__exit__` runs with `null`; non-error exits cannot be suppressed.
+```ts
+const withImpl: FormImpl
+```
+
+### `alwaysImpl`
+`always @(names...) ... end`: reactive watchers. Only variable names can be
+watched -- only `Env` can store watchers, and it stores them per name. The
+body runs once at registration, then again whenever any watched name is
+assigned (watchers fire on assignment, not on `let`). The watchers are
+registered after the first run, so the body's own assignments during it don't
+retrigger it. The value is the first run's value.
+```ts
+const alwaysImpl: FormImpl
+```
+
+### `fnImpl`
 
 <!-- truncated -->

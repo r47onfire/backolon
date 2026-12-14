@@ -42,11 +42,32 @@ export class Env implements Subscriptable, Container {
         RemovableSet<Callable<typeof NO_ARGS_SIG, void>>
     >();
     /**
+     * Member access prefers bindings over Javascript properties, so a module
+     * member named e.g. ''grammar'' is not shadowed by Module's own ''grammar''
+     * accessor. Non-binding properties still read through.
+     */
+    readonly __getattribute__ = new Builtin(function* (
+        this: Env,
+        ctx,
+        name: any,
+    ) {
+        const { 0: value, 1: exists } = this.getC(name);
+        if (exists) return value;
+        if (Reflect.has(this, name)) {
+            const result = Reflect.get(this, name);
+            return typeof result === "function" ? result.bind(this) : result;
+        }
+        return yield* handleError(
+            ctx,
+            new AttributeError("backolon.eval.no_attribute", [this, name]),
+        );
+    }, ONE_ARG_SIG);
+    /**
      * Member access on an environment looks up the bindings, following
      * inheritance.
      */
     readonly __getattr__ = new Builtin(function* (this: Env, ctx, name: any) {
-        const { 0: value, 1: exists } = this.get(name);
+        const { 0: value, 1: exists } = this.getC(name);
         if (exists) return value;
         return yield* handleError(
             ctx,
@@ -70,7 +91,7 @@ export class Env implements Subscriptable, Container {
     readonly __delitem__ = this.__delattr__;
 
     readonly __contains__ = new Builtin(function* (this: Env, _ctx, name: any) {
-        return this.get(name)[1];
+        return this.has(name);
     }, ONE_ARG_SIG);
 
     constructor(
@@ -102,10 +123,22 @@ export class Env implements Subscriptable, Container {
             .push(handler);
     }
     /** Look up the value, and return its value and whether it exists or not */
-    get(name: Identifier): [value: any, exists: boolean] {
+    getC(name: Identifier): [value: any, exists: boolean] {
         const e = this.find(name);
         if (!e) return [, false];
         return [e.bindings.get(name), true];
+    }
+    /**
+     * Look up the value, and return its value, or undefined if it doesn't exist
+     * (although undefined may itself be a valid value, so to check if it really
+     * exists, use {@link getC} or {@link has}.)
+     */
+    get(name: Identifier): any {
+        return this.getC(name)[0];
+    }
+    /** True if this value exists in here or any parent. */
+    has(name: Identifier): boolean {
+        return this.getC(name)[1];
     }
     /**
      * Defines the value in this scope. Note: bailing on trying to redefine a

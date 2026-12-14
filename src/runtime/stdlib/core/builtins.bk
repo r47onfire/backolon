@@ -2,7 +2,7 @@
     The Backolon standard library, written in Backolon.
     Loaded at VM creation as an addendum to the builtins module.
     All of these values are constants, even though normally executing them wouldn't be.
-    You must redeclare them for them to be comments.
+    You must redeclare them to override them.
 ##]]
 
 let range = gen fn(a, b = (), step = 1)

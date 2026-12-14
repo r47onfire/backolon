@@ -11,7 +11,7 @@ import type { TaskGen } from "../vm";
 
 /** The module the calling code lexically belongs to, if any. */
 export const currentModule = (ctx: Context): Module | undefined =>
-    ctx.env.get("__module__")[0] as Module | undefined;
+    ctx.env.get("__module__") as Module | undefined;
 
 /**
  * A Backolon module: one loaded (or still loading) source file, with its own
@@ -59,7 +59,7 @@ export class Module extends Env {
     }
 
     get grammar() {
-        return this.get("__grammar__")[0] as typeof backolonGrammar;
+        return this.get("__grammar__") as typeof backolonGrammar;
     }
 
     set grammar(g: typeof backolonGrammar) {
@@ -67,7 +67,7 @@ export class Module extends Env {
     }
 
     get memo() {
-        return this.get("__memo__")[0] as Memo<any>;
+        return this.get("__memo__") as Memo<any>;
     }
 
     set memo(g: Memo<any>) {
@@ -75,7 +75,7 @@ export class Module extends Env {
     }
 
     get frozen() {
-        return this.get("__frozen__")[0] as boolean;
+        return this.get("__frozen__") as boolean;
     }
 
     set frozen(g: boolean) {

@@ -364,7 +364,7 @@ describe.each(objectEntries(TESTS))("%s", (_, list) => {
         if (node === "BAD") {
             const cst = parse(str);
             checkSource(cst, str);
-            expect(errorNodes(cst).length > 0 || cst.span.end < str.length).toBe(true);
+            expect(errorNodes(cst).length > 0 || cst.span.end < str.length).toBeTrue();
             return;
         }
         expect(toAST(parsesFully(str))).toEqual(node);
@@ -414,9 +414,9 @@ describe("blank wrappers", () => {
         // elides to it, so their positions hold blank nodes whose
         // droppability is blank's own
         const types = nodeTypes(parsesFully("let a = 1, b = 2"));
-        expect(types.has("blank_required")).toBe(false);
-        expect(types.has("blank_sameline")).toBe(false);
-        expect(types.has("blank")).toBe(true);
+        expect(types.has("blank_required")).toBeFalse();
+        expect(types.has("blank_sameline")).toBeFalse();
+        expect(types.has("blank")).toBeTrue();
     });
 
     test("stripping blank's ignored brings comments back at condense", () => {

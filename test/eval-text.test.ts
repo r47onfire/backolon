@@ -29,7 +29,7 @@ describe("evalText (REPL cells)", () => {
         }
         expect(caught).toBeInstanceOf(NameError);
         const frame = (caught as NameError).traceback?.value;
-        expect(frame?.leaf).toBe(true);
+        expect(frame?.leaf).toBeTrue();
         if (frame?.leaf) {
             expect(frame.location.file.href).toBe("repl:cell-1");
             // innermost frame is where it was raised, in the body...
@@ -41,7 +41,7 @@ describe("evalText (REPL cells)", () => {
         while (node?.value.leaf && node.value.kind !== StackEntryKind.FUNCTION)
             node = node.next;
         const outer = node?.value;
-        expect(outer?.leaf).toBe(true);
+        expect(outer?.leaf).toBeTrue();
         if (outer?.leaf) expect(outer.location.startLine).toBe(1);
     });
 
@@ -55,7 +55,7 @@ describe("evalText (REPL cells)", () => {
             caught = e;
         }
         const frame = (caught as BTypeError).traceback?.value;
-        expect(frame?.leaf).toBe(true);
+        expect(frame?.leaf).toBeTrue();
         if (frame?.leaf) expect(frame.location.startLine).toBe(0);
     });
 

@@ -68,7 +68,7 @@ describe("rule ops", () => {
                 body: rule("yup"),
             },
         ]);
-        expect(evalWith(patched, "yup")).toBe(true);
+        expect(evalWith(patched, "yup")).toBeTrue();
         expect(typesIn(parseWith(backolonGrammar, "yup"))).not.toContain(
             "boolean",
         );
@@ -87,7 +87,7 @@ describe("rule ops", () => {
                 },
             },
         ]);
-        expect(evalWith(patched, "yes")).toBe(true);
+        expect(evalWith(patched, "yes")).toBeTrue();
         expect(typesIn(parseWith(patched, "true"))).not.toContain("boolean");
     });
     test("removeRule", () => {
@@ -168,7 +168,7 @@ describe("alt ops", () => {
         expect(typesIn(parseWith(patched, "a and b")).has("logical_and")).toBe(
             false,
         );
-        expect(evalWith(patched, "true && false")).toBe(false);
+        expect(evalWith(patched, "true && false")).toBeFalse();
     });
     test("addAlt", () => {
         const patched = applyGrammarPatches(backolonGrammar, [
@@ -199,7 +199,7 @@ describe("alt ops", () => {
                 body: op("operator", "orelse"),
             },
         ]);
-        expect(evalWith(patched, "false orelse true")).toBe(true);
+        expect(evalWith(patched, "false orelse true")).toBeTrue();
         expect(typesIn(parseWith(patched, "a || b")).has("logical_or")).toBe(
             false,
         );
@@ -324,7 +324,7 @@ describe("Module#includeSyntax", () => {
                 [],
             ),
         );
-        expect(value).toBe(false);
+        expect(value).toBeFalse();
         // a fresh module is unaffected
         const other = vm.createAndCacheModule(
             new URL("test:///other.bk"),

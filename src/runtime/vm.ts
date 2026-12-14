@@ -18,7 +18,9 @@ import { Yielded } from "./generator";
 import { Importer } from "./modules/importer";
 import { loadModuleText } from "./modules/loader";
 import { currentModule, LazyBuiltinModule, Module } from "./modules/module";
-import { createBuiltinsModule, createSysModule } from "./stdlib";
+import { createBuiltinsModule } from "./stdlib/core/builtins";
+import { createGrammarModule } from "./stdlib/core/grammar";
+import { createSysModule } from "./stdlib/core/sys";
 import { TaskEvents } from "./taskEvents";
 import { handleError, upgradeError } from "./trycatch";
 
@@ -39,13 +41,10 @@ export abstract class BackolonVM extends EventDispatcher<
     builtins: LazyBuiltinModule;
     constructor(public importer: Importer) {
         super();
-        // stdlib.bk is the builtins module's Backolon body, supplied as a
-        // thunk like any lazy builtin module's -- but builtins is the root
-        // of everything, so its body runs eagerly here instead of on first
-        // import.
         this.builtins = createBuiltinsModule(this);
         createSysModule(this);
-        // Force the module to be loaded.
+        createGrammarModule(this);
+        // Force the builtins module to be loaded.
         const task = new Task(this, "__builtins__", 0);
         task.gen = this.builtins.ensureLoaded(
             new Context(task, this.builtins, null, null),
@@ -276,7 +275,7 @@ export abstract class BackolonVM extends EventDispatcher<
      * with a module.
      */
     #scopedEnv(env: Env, module?: Module): Env {
-        const found = env.get("__module__")[0] as Module | undefined;
+        const found = env.get("__module__") as Module | undefined;
         const mod = module ?? found ?? this.anonymousModule();
         return found === mod ? env : new Env([mod, env]);
     }

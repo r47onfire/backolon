@@ -70,6 +70,7 @@ export type BackolonErrorArgs = {
     "backolon.import.use_type": [obj: any];
     "backolon.import.frozen": [];
     "backolon.grammar.rule_exists": [name: string];
+    "backolon.grammar.not_an_entry": [value: any];
     "backolon.grammar.no_such_rule": [name: string];
     "backolon.grammar.no_alternative": [rule: string, selector: string];
     "backolon.grammar.ambiguous_alternative": [rule: string, selector: string];
@@ -181,6 +182,8 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
     "backolon.import.frozen":
         "cannot call use() in a frozen (precompiled) module",
     "backolon.grammar.rule_exists": "grammar rule {0} is already defined",
+    "backolon.grammar.not_an_entry":
+        "expected a combinator or grammar entry, got {0|type}",
     "backolon.grammar.no_such_rule": "no grammar rule named {0}",
     "backolon.grammar.no_alternative": "no alternative in {0} matches {1}",
     "backolon.grammar.ambiguous_alternative":

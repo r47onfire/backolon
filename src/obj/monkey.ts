@@ -591,9 +591,8 @@ objectMethod(
         if (badIndex) return yield* handleError(ctx, badIndex);
         // Reflect.* throws on primitives; box them (8 .8, "x".length)
         if (Reflect.has(Object(this), name)) {
-            let result = Reflect.get(Object(this), name);
-            if (typeof result === "function") result = result.bind(this);
-            return result;
+            const result = Reflect.get(Object(this), name);
+            return typeof result === "function" ? result.bind(this) : result;
         }
         return yield* callValue(ctx, this.__getattr__, this, [name], true);
     }, ONE_ARG_SIG),

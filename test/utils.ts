@@ -66,7 +66,7 @@ export class TestVM extends BackolonVM {
                 null_ ? new NullFinder() : new TestFinder(),
             ]),
         );
-        this.print = this.builtins.get("print")[0];
+        this.print = this.builtins.get("print");
     }
     *printhook(
         ctx: Context,

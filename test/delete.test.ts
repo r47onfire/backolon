@@ -45,7 +45,7 @@ test("env member", () => {
     const env = new Module([], new URL("test:///env.bk"), null);
     env.add("thing", 42);
     evalIn(vm, "let r = &env.thing\nr.__del__()", { env });
-    expect(env.get("thing")[1]).toBe(false);
+    expect(env.has("thing")).toBeFalse();
 });
 test("None", () => {
     const vm = makeBareVM();

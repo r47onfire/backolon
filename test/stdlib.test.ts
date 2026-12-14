@@ -28,7 +28,7 @@ describe("core:builtins", () => {
             "NotImplemented",
             "URL",
         ])
-            expect(vm.builtins.get(name)[1]).toBeTrue();
+            expect(vm.builtins.has(name)).toBeTrue();
     });
     test("bool", () => {
         const vm = makeVMWithBuiltins();
@@ -95,12 +95,12 @@ describe("core:builtins", () => {
             const c = evalIn(vm, 'import("test:///foo.bk")');
             // same path, different query: distinct modules, own __argv__
             expect(a).not.toBe(b);
-            expect(a.get("seen")[0]).toBe("1");
-            expect(b.get("seen")[0]).toBe("9");
-            expect(c.get("seen")[0]).toBeNull();
-            expect(a.get("__argv__")[0]).toBeInstanceOf(URLSearchParams);
-            expect(a.get("__argv__")[0].get("y")).toBe("2");
-            expect(c.get("__argv__")[0].toString()).toBe("");
+            expect(a.get("seen")).toBe("1");
+            expect(b.get("seen")).toBe("9");
+            expect(c.get("seen")).toBeNull();
+            expect(a.get("__argv__")).toBeInstanceOf(URLSearchParams);
+            expect(a.get("__argv__").get("y")).toBe("2");
+            expect(c.get("__argv__").toString()).toBe("");
             // same query again: cached, same module
             expect(evalIn(vm, 'import("test:///foo.bk?x=1&y=2")')).toBe(a);
         });
@@ -196,18 +196,18 @@ describe("core:sys", () => {
     test("platform information", () => {
         const vm = makeVMWithBuiltins();
         const sys = vm.getModule(new URL("core:sys"))!;
-        expect(sys.get("platform")[0]).toBe(process.platform);
+        expect(sys.get("platform")).toBe(process.platform);
         expect(evalIn(vm, 'import("core:sys").platform')).toBe(
             process.platform,
         );
-        const order = sys.get("byteorder")[0];
+        const order = sys.get("byteorder");
         expect(["little", "big"]).toContain(order);
         expect(order).toBe(
             new Uint8Array(new Uint16Array([0x0102]).buffer)[0] === 0x02
                 ? "little"
                 : "big",
         );
-        const implementation = sys.get("implementation")[0];
+        const implementation = sys.get("implementation");
         expect(implementation.name).toBe("backolon");
         expect(typeof implementation.version).toBe("string");
         expect(evalIn(vm, 'import("core:sys").implementation.name')).toBe(
@@ -217,10 +217,10 @@ describe("core:sys", () => {
     test("features is the Lisp-style trait set", () => {
         const vm = makeVMWithBuiltins();
         const sys = vm.getModule(new URL("core:sys"))!;
-        const features = sys.get("features")[0];
+        const features = sys.get("features");
         expect(features).toBeInstanceOf(Set);
-        expect(features.has("backolon")).toBe(true);
-        expect(features.has(process.platform)).toBe(true);
+        expect(features.has("backolon")).toBeTrue();
+        expect(features.has(process.platform)).toBeTrue();
         // and a script tests membership the same way
         expect(evalIn(vm, '"backolon" in import("core:sys").features')).toBe(
             true,
@@ -237,11 +237,11 @@ describe("core:sys", () => {
         }
         const vm = new OtherVM(false);
         const sys = vm.getModule(new URL("core:sys"))!;
-        expect(sys.get("platform")[0]).toBe("console");
-        const features = sys.get("features")[0];
-        expect(features.has("console")).toBe(true);
-        expect(features.has("wasm")).toBe(true);
-        expect(features.has("game")).toBe(true);
+        expect(sys.get("platform")).toBe("console");
+        const features = sys.get("features");
+        expect(features.has("console")).toBeTrue();
+        expect(features.has("wasm")).toBeTrue();
+        expect(features.has("game")).toBeTrue();
     });
 });
 
@@ -303,8 +303,8 @@ describe("interleaved module loading", () => {
                 "let answer = 2 >< 4",
             ].join("\n"),
         );
-        expect(mod.get("before")[0]).toBe(42);
-        expect(mod.get("answer")[0]).toBe(3);
+        expect(mod.get("before")).toBe(42);
+        expect(mod.get("answer")).toBe(3);
     });
 
     test("without the use(), the same statement is not the new syntax", async () => {
@@ -347,7 +347,7 @@ describe("LazyBuiltinModule", () => {
         expect(calls).toBe(1);
         // body bindings are constants, like the native ones, and carry docs
         expect(mod.constants.has("answer")).toBeTrue();
-        expect(mod.get("double")[0].__doc__).toContain("Doubles x.");
+        expect(mod.get("double").__doc__).toContain("Doubles x.");
     });
 
     test("pure Backolon module: empty natives", () => {

@@ -28,38 +28,38 @@ const has = (
     );
 
 test("half of a name", () => {
-    expect(has(partial("pri"), "rule", "name", "pri")).toBe(true);
-    expect(has(partial("(fn() one(); tw"), "rule", "name", "tw")).toBe(true);
+    expect(has(partial("pri"), "rule", "name", "pri")).toBeTrue();
+    expect(has(partial("(fn() one(); tw"), "rule", "name", "tw")).toBeTrue();
 });
 
 test("half of a keyword", () => {
     const expected = partial("whi");
-    expect(has(expected, "keyword", "while", "whi")).toBe(true);
-    expect(has(expected, "rule", "name", "whi")).toBe(true);
+    expect(has(expected, "keyword", "while", "whi")).toBeTrue();
+    expect(has(expected, "rule", "name", "whi")).toBeTrue();
 });
 
 test("dot goes to name and cascade", () => {
     const expected = partial("player.");
-    expect(has(expected, "rule", "name", "")).toBe(true);
-    expect(has(expected, "opsym", "..", ".")).toBe(true);
+    expect(has(expected, "rule", "name", "")).toBeTrue();
+    expect(has(expected, "opsym", "..", ".")).toBeTrue();
 });
 
 test("completion of pipe", () => {
     const expected = partial("a |");
-    expect(has(expected, "opsym", "|>", "|")).toBe(true);
-    expect(has(expected, "opsym", "|?>", "|")).toBe(true);
-    expect(has(expected, "opsym", "|*>", "|")).toBe(true);
-    expect(has(expected, "opsym", "|+>", "|")).toBe(true);
+    expect(has(expected, "opsym", "|>", "|")).toBeTrue();
+    expect(has(expected, "opsym", "|?>", "|")).toBeTrue();
+    expect(has(expected, "opsym", "|*>", "|")).toBeTrue();
+    expect(has(expected, "opsym", "|+>", "|")).toBeTrue();
 });
 
 test("partial list", () => {
     const expected = partial("let x = [1, 2, ");
-    expect(has(expected, "rule", "name", "")).toBe(true);
-    expect(has(expected, "keyword", "fn", "")).toBe(true);
+    expect(has(expected, "rule", "name", "")).toBeTrue();
+    expect(has(expected, "keyword", "fn", "")).toBeTrue();
 });
 
 test("inside a string", () => {
-    expect(has(partial('let x = "hel'), "rule", "i_body", "hel")).toBe(true);
+    expect(has(partial('let x = "hel'), "rule", "i_body", "hel")).toBeTrue();
 });
 
 test("suggestions are always correct", () => {
@@ -67,11 +67,11 @@ test("suggestions are always correct", () => {
     // only reachable through error repair of the unclosed collection
     const expected = partial("[a,");
     for (const op of ["<", ">", "<=", ">=", "==", "!="])
-        expect(has(expected, "opsym", op, "")).toBe(false);
-    expect(has(expected, "rule", "name", "")).toBe(true);
-    expect(has(expected, "opsym", "]", "")).toBe(true);
+        expect(has(expected, "opsym", op, "")).toBeFalse();
+    expect(has(expected, "rule", "name", "")).toBeTrue();
+    expect(has(expected, "opsym", "]", "")).toBeTrue();
 });
 
 test("error recovery doesn't break everything after it", () => {
-    expect(has(partial("one(<); pri"), "rule", "name", "pri")).toBe(true);
+    expect(has(partial("one(<); pri"), "rule", "name", "pri")).toBeTrue();
 });

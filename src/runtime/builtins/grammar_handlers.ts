@@ -882,7 +882,7 @@ export const optionImpl: FormImpl = function* (ctx, node) {
         member.type === "name"
             ? leafText(member)
             : yield* ctx.task.eval(member, ctx, []);
-    const { 0: options } = ctx.env.get(OPTIONS_KEY);
+    const { 0: options } = ctx.env.getC(OPTIONS_KEY);
     if (options === undefined || !Reflect.has(options, name))
         return yield* handleError(
             ctx,
@@ -901,7 +901,7 @@ export const optionImpl: FormImpl = function* (ctx, node) {
  * or assigned through.
  */
 export const thisImpl: FormImpl = function* (ctx, node) {
-    const { 0: thisValue, 1: found } = ctx.env.get(THIS_KEY);
+    const { 0: thisValue, 1: found } = ctx.env.getC(THIS_KEY);
     if (!found || thisValue === undefined || thisValue === null)
         return yield* handleError(
             ctx,
