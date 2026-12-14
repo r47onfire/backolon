@@ -52,7 +52,7 @@ export abstract class BackolonVM extends EventDispatcher<
     modules: Record<string, Module> = {};
     /** Load stdlib.bk as an addendum to the builtins module */
     #loadStdlib() {
-        this.eval(stdlibCST, this.builtins, this.builtins);
+        this.eval(stdlibCST(), this.builtins, this.builtins);
         // the addendum's bindings are constants, like the native ones
         const { bindings, constants } = this.builtins;
         bindings.keys().forEach((k) => constants.add(k));
@@ -601,7 +601,7 @@ declare global {
  */
 const stdlibCST =
     typeof BUNDLE !== "undefined" && BUNDLE
-        ? (stdlibAst as CSTNode<any>)
+        ? (stdlibAst as () => CSTNode<any>)
         : ((): CSTNode<any> => {
               return condenseCST(
                   parseToCST(
@@ -614,4 +614,4 @@ const stdlibCST =
                       "exprs",
                   ),
               );
-          })();
+          });

@@ -41,8 +41,9 @@ import { unsloink, NamespaceResolver } from "sloink";
 ${src.replaceAll("*/", "*)")}
 
 */
-export const source = /* @__PURE__ */ strFromU8(inflateSync(Uint8Array.fromBase64(${JSON.stringify(deflateSync(strToU8(src)).toBase64())})));
-export const ast = /* @__PURE__ */ unsloink(${stringified}, new NamespaceResolver({ CSTNode, Span }));
+let _sourceCache, _astCache;
+export const source = /* @__PURE__ */ () => _sourceCache ??= strFromU8(inflateSync(Uint8Array.fromBase64(${JSON.stringify(deflateSync(strToU8(src)).toBase64())})));
+export const ast = /* @__PURE__ */ () => _astCache ??= unsloink(${stringified}, new NamespaceResolver({ CSTNode, Span }));
 export default ast;
 `;
 }
