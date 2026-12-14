@@ -36,13 +36,13 @@ export function doargs<P extends Signature>(
     sig: P,
     args: readonly CSTNode<any>[],
     computed?: false,
-): TaskGen<[any[], Readonly<Partial<Record<Identifier, CSTNode<any>>>> | null]>;
+): TaskGen<[any[], ReadonlyMap<Identifier, CSTNode<any>> | null]>;
 export function doargs<P extends Signature>(
     ctx: Context,
     sig: P,
     args: readonly any[],
     computed: true,
-): TaskGen<[any[], Readonly<Partial<Record<Identifier, CSTNode<any>>>> | null]>;
+): TaskGen<[any[], ReadonlyMap<Identifier, CSTNode<any>> | null]>;
 export function* doargs<P extends Signature>(
     ctx: Context,
     { head, tail, byName, posRest, kwRest, closureEnv }: P,

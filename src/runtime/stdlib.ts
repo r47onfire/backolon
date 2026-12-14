@@ -358,7 +358,7 @@ export const macroBuiltin = new Builtin(
             // A quoted name is its own text; expand it back into a name
             // form so it resolves where the result lands. Attribute it to
             // the argument expression, like usual.
-            const argForm = ctx.argForms?.form;
+            const argForm = ctx.argForms?.get("form");
             const quoted = argForm?.children?.[0];
             const top = ctx.traceback?.value;
             const span =

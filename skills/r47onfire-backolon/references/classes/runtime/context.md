@@ -14,7 +14,7 @@ actually change -- a new environment, a new stack entry, a new handler -- and
 a context captured at one point of the evaluation describes that point
 forever.
 ```ts
-constructor(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, callSite: Span | null, argForms: Readonly<Record<Identifier, CSTNode<any> | undefined>> | null): Context
+constructor(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers: LinkedList<TryCatchHandler>, callSite: Span | null, argForms: ReadonlyMap<Identifier, CSTNode<any> | undefined> | null): Context
 ```
 **Properties:**
 - `task: Task`
@@ -22,7 +22,7 @@ constructor(task: Task, env: Env, traceback: LinkedList<StackTreeNode>, handlers
 - `traceback: LinkedList<StackTreeNode>`
 - `handlers: LinkedList<TryCatchHandler>`
 - `callSite: Span | null` — Where the call currently being made was written, if known.
-- `argForms: Readonly<Record<Identifier, CSTNode<any> | undefined>> | null` — The argument forms the current call's parameters were bound from, by
+- `argForms: ReadonlyMap<Identifier, CSTNode<any> | undefined> | null` — The argument forms the current call's parameters were bound from, by
 parameter name, for callees that need an argument's location (see
 doargs). Null for a computed call, and a parameter filled from a
 splat or a computed value has no entry.
@@ -31,6 +31,6 @@ splat or a computed value has no entry.
 - `addTraceback(name: Identifier | undefined, location: Span, kind: StackEntryKind): Context` — Add a new traceback entry
 - `setTraceback(tb: LinkedList<StackTreeNode>): Context`
 - `withCallSite(callSite: Span): Context` — Record where the call being made was written
-- `withArgForms(argForms: Readonly<Partial<Record<Identifier, CSTNode<any>>>> | null): Context` — Record the argument forms the call being made was bound from
+- `withArgForms(argForms: ReadonlyMap<Identifier, CSTNode<any>> | null): Context` — Record the argument forms the call being made was bound from
 - `addHandler(handler: TryCatchHandler): Context` — Install a new error handler
 - `setHandlers(handlers: LinkedList<TryCatchHandler>): Context` — Replace the error handlers

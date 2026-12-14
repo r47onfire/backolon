@@ -32,8 +32,9 @@ export class Context {
          * doargs). Null for a computed call, and a parameter filled from a
          * splat or a computed value has no entry.
          */
-        readonly argForms: Readonly<
-            Record<Identifier, CSTNode<any> | undefined>
+        readonly argForms: ReadonlyMap<
+            Identifier,
+            CSTNode<any> | undefined
         > | null = null,
     ) {
         Object.freeze(this);
@@ -83,7 +84,7 @@ export class Context {
     }
     /** Record the argument forms the call being made was bound from */
     withArgForms(
-        argForms: Readonly<Partial<Record<Identifier, CSTNode<any>>>> | null,
+        argForms: ReadonlyMap<Identifier, CSTNode<any>> | null,
     ): Context {
         if (argForms === this.argForms) return this;
         return new Context(
