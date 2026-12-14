@@ -519,6 +519,57 @@ describe("macro results", () => {
             }),
         ).toBe(6);
     });
+    describe("macro()", () => {
+        testTest(test, "expands in the caller", (vm) => {
+            expect(
+                vm.evalStr("let x = 5; let f = fn() macro(`x) end; f()"),
+            ).toBe(5);
+            // the callee's own x does not capture the expansion
+            expect(
+                vm.evalStr(
+                    "let x = 5; let f = fn() let x = 99; macro(`x) end; f()",
+                ),
+            ).toBe(5);
+            // explicit return carries it too
+            expect(
+                vm.evalStr("let x = 7; let f = fn() return macro(`x) end; f()"),
+            ).toBe(7);
+        });
+        testTest(test, "forwards a macro parameter", (vm) => {
+            expect(
+                vm.evalStr("let x = 5; let f = fn(`v) macro(v) end; f(x + 1)"),
+            ).toBe(6);
+        });
+        testTest(test, "of a template unquotes here, expands there", (vm) => {
+            expect(
+                vm.evalStr(
+                    "let f = fn(y) macro({x + $y}) end; let x = 1; f(10)",
+                ),
+            ).toBe(11);
+            expect(
+                vm.evalStr(
+                    "let f = fn() macro({x; x + 1}) end; let x = 3; f()",
+                ),
+            ).toBe(4);
+        });
+        testTest(test, "of a non-form is a TypeError", (vm) => {
+            expectEvalError(vm, "macro(5)", "backolon.macro.not_a_form");
+        });
+        testTest(test, "expansion is attributed to the function", (vm) => {
+            let caught: any;
+            try {
+                vm.evalStr(
+                    "let f = fn() macro(`missing_name) end; f()",
+                    {},
+                    true,
+                );
+            } catch (e) {
+                caught = e;
+            }
+            expect(caught).toBeInstanceOf(NameError);
+            expect(caught.toString()).toContain("<macro f>");
+        });
+    });
     testTest(test, "error carries a macro frame", (vm) => {
         let caught: any;
         try {

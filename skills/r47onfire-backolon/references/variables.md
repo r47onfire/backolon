@@ -227,6 +227,17 @@ const fromBuiltin: Builtin<Signature<["value"], never, [], never>, any>
 const throwBuiltin: Builtin<Signature<["arg"], never, [], never>, any>
 ```
 
+### `macroBuiltin`
+`macro(form)`: wrap a form so that wherever the result lands -- typically the
+caller of the function returning it -- it is evaluated there, in that code's
+environment, instead of here. The form may be a template (`{...}`, whose
+unquotes already ran here), a quoted form (`` `... ``, which quotes a name to
+its text and anything else to a block), or a macro parameter's form forwarded
+as-is.
+```ts
+const macroBuiltin: Builtin<Signature<["arg"], never, [], never>, any>
+```
+
 ## runtime/builtins
 
 ### `backolonGrammar`
@@ -541,19 +552,5 @@ const ifImpl: FormImpl
 value is the last body value, or `null` if the body never ran. `break(value)`
 ends the loop early and supplies its value instead.
 ```ts
-const whileImpl: FormImpl
-```
-
-### `forImpl`
-`for pattern = iterable ... end`: the header is an assignment node whose
-target is the loop pattern and whose value form is the iterable, evaluated
-once. Each item is destructured into the pattern before the body runs. Lists
-yield their items, strings their characters, Sets their values, and Maps
-their `[key, value]` entries; the value is the last body value.
-```ts
-const forImpl: FormImpl
-```
-
-### `normalPipeImpl`
 
 <!-- truncated -->

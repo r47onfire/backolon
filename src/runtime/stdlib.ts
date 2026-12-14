@@ -1,3 +1,4 @@
+import { CSTNode } from "@r47onfire/nebula";
 import type { Documented } from "../doc";
 import {
     AttributeError,
@@ -24,7 +25,9 @@ import {
 import { Builtin, ONE_ARG_SIG, Signature } from "../obj/builtin_function";
 import { Ellipsis, NotImplemented } from "../obj/no_truth_value";
 import { bool, type Callable } from "../obj/protocol";
+import { MacroWrapper } from "../obj/wrapper";
 import { Identifier, objectEntries, Writable } from "../utils";
+import { Block } from "./block";
 import { GeneratorLambda, YieldAllFrom, Yielded } from "./generator";
 import { getIterator, nextItem } from "./iterate";
 import { Lambda } from "./lambda";
@@ -310,6 +313,50 @@ Construct errors with the error classes, e.g. \`throw ValueError::()\` or with a
 ..throws [[TypeError]] - the argument is not a [[BaseBackolonError]] instance`,
 );
 
+/**
+ * `macro(form)`: wrap a form so that wherever the result lands -- typically the
+ * caller of the function returning it -- it is evaluated there, in that code's
+ * environment, instead of here. The form may be a template (`{...}`, whose
+ * unquotes already ran here), a quoted form (`` `... ``, which quotes a name to
+ * its text and anything else to a block), or a macro parameter's form forwarded
+ * as-is.
+ */
+export const macroBuiltin = new Builtin(
+    function* (ctx, form): TaskGen<any> {
+        if (form instanceof CSTNode) return new MacroWrapper(form, ctx);
+        if (form instanceof Block) {
+            const forms = form.forms;
+            if (forms.length === 1) return new MacroWrapper(forms[0]!, ctx);
+            // A template of several statements expands to all of them, in
+            // order, as one sequence form.
+            return new MacroWrapper(
+                new CSTNode(forms[0]!.span, "exprs", forms),
+                ctx,
+            );
+        }
+        if (typeof form === "string") {
+            // A quoted name is its own text; expand it back into a name
+            // form so it resolves where the result lands.
+            const top = ctx.traceback?.value;
+            const span =
+                ctx.callSite ?? (top?.leaf ? top.location : undefined)!;
+            const leaf = new CSTNode(span, null, [], false, null, form);
+            return new MacroWrapper(new CSTNode(span, "name", [leaf]), ctx);
+        }
+        return yield* handleError(
+            ctx,
+            new BTypeError("backolon.macro.not_a_form", [form]),
+        );
+    },
+    ONE_ARG_SIG,
+    `Wrap a form to be evaluated where the result lands, not here.
+Returning \`macro(form)\` from a function makes the call evaluate form in the caller's environment, like a macro expansion: names in form resolve at the call site, not in the function. The form can be a template \`{...}\` (its unquotes run here, embedding values), a quoted form, or a macro parameter forwarded as-is.
+.func macro(form)
+..param {block | string | CSTNode} form - the form to expand at the receiving site; a string is a quoted name
+..returns {any} whatever form evaluates to where it lands
+..throws [[TypeError]] - the argument is not a form`,
+);
+
 export const createBuiltinsModule = (vm: BackolonVM) => {
     const builtins = moduleHelper(
         vm,
@@ -324,6 +371,7 @@ export const createBuiltinsModule = (vm: BackolonVM) => {
             yield: yieldBuiltin,
             from: fromBuiltin,
             throw: throwBuiltin,
+            macro: macroBuiltin,
             NotImplemented,
             Ellipsis,
             URL,

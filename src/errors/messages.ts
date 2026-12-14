@@ -46,6 +46,7 @@ export type BackolonErrorArgs = {
     "backolon.eval.no_key": [obj: any, key: any];
     "backolon.eval.index_out_of_range": [obj: any, index: any];
     "backolon.throw.not_an_error": [obj: any];
+    "backolon.macro.not_a_form": [obj: any];
     "backolon.eval.no_length": [obj: any];
     "backolon.eval.bad_length": [obj: any, bad: any];
     "backolon.eval.not_a_boolean": [obj: any, bad: any];
@@ -145,6 +146,8 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
     "backolon.eval.index_out_of_range": "{0|type} index {1} out of range",
     "backolon.throw.not_an_error":
         "errors must inherit from BaseBackolonError (got {0|type})",
+    "backolon.macro.not_a_form":
+        "macro() needs a quoted form, a template, or a macro parameter's form, got {0|type}",
     "backolon.eval.bad_length":
         "{1|type} returned by {0|type}.__len__ can't be interpreted as a length",
     "backolon.eval.no_length": "{0|type} object has no length",
