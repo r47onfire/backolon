@@ -6,5 +6,5 @@ proseWrap = "always"
 jsdoc = true
 ignorePatterns = ["jeb/**", "skills/**", "nebula/**"]
 [[fmt.overrides]]
-files = ["test/grammar.test.ts"]
+files = ["test/grammar.test.ts", "test/docs.test.ts"]
 options = { printWidth = 100000000 }

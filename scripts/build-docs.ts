@@ -40,11 +40,10 @@ class RefIndex {
         }
         this.#anchors.add("core:builtins.__grammar__");
     }
-    resolve(path: string): [href: string, target?: string | undefined] {
-        if (/^https?:/.test(path)) return [path, "_blank"];
-        if (this.#anchors.has(path)) return [`#${path}`];
+    resolve(path: string): string {
+        if (this.#anchors.has(path)) return `#${path}`;
         if (!this.#byName.has(path)) throw new Error("Unknown name " + path);
-        return [this.#byName.get(path)!];
+        return this.#byName.get(path)!;
     }
 }
 
@@ -71,12 +70,16 @@ function renderNode(node: DocNode, refs: RefIndex): string {
             const [index, ...items] = rest;
             return `<li${index !== undefined ? ` value="${index}"` : ""}>${simple(items)}</li>`;
         }
+        case "a": {
+            const [href, ...display] = rest as [string, ...DocNode[]];
+            return `<a href="${e(href)}" target="_blank">${simple(display)}</a>`;
+        }
         case "r": {
             const [display, path] = rest as [string, string | undefined];
-            const [href, target] = refs.resolve(path ?? display);
+            const href = refs.resolve(path ?? display);
             if (!href)
                 return `<a class="redlink"><code>${e(display)}</code></a>`;
-            return `<a href="${e(href)}"${target ? ` target="${e(target)}"` : ""}><code>${e(display)}</code></a>`;
+            return `<a href="${e(href)}"><code>${e(display)}</code></a>`;
         }
     }
 }

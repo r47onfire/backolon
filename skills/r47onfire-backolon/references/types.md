@@ -13,8 +13,10 @@ Documentation tree markup node
 - `o` = ordered list (numbers)
 - `l` = list item
 - `r` = reference to another function/macro
+- `a` = external link: href, then display nodes (normal text markup, not
+  code-styled like a reference)
 ```ts
-string | ["i", ...DocNode[]] | ["b", ...DocNode[]] | ["p", ...DocNode[]] | ["c", ...DocNode[]] | ["u", ...DocNode[]] | ["o", ...DocNode[]] | ["l", index: number | null, ...DocNode[]] | ["r", code: string] | ["r", display: string, path: string]
+string | ["i", ...DocNode[]] | ["b", ...DocNode[]] | ["p", ...DocNode[]] | ["c", ...DocNode[]] | ["u", ...DocNode[]] | ["o", ...DocNode[]] | ["l", index: number | null, ...DocNode[]] | ["r", code: string] | ["r", display: string, path: string] | ["a", href: string, ...DocNode[]]
 ```
 
 ### `DocMetadata`
@@ -373,7 +375,5 @@ references shaped like the target. It's the mirror image of
 `destructure`, used by old-assignment (`&lt;-`) so the target is resolved
 once, read for its old value, and written through the same references. A
 composite pattern captures each subpattern (by calling `captureTarget` in
-builtins/destructure.ts) and assembles the results into the pattern's
-shape -- a list of captures for a list pattern, an object of captures by
 
 <!-- truncated -->

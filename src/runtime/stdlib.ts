@@ -460,11 +460,11 @@ When a dunder method returns \`NotImplemented\`, the operation falls back to the
 .throws [[TypeError]] - when testing for truthiness`,
             Ellipsis: `The exhaustion sentinel.
 An iterator's \`__next__\` returns Ellipsis when there are no more items.
-Based on Bob Nystrom's [["Well Done" sentinel idea#https://journal.stuffwithstuff.com/2013/04/17/well-done/]].
+Based on Bob Nystrom's ["Well Done" sentinel idea](https://journal.stuffwithstuff.com/2013/04/17/well-done/).
 You can [[yield]] it manually to stop iteration early.
 .value
 .throws [[TypeError]] - when testing for truthiness`,
-            URL: `The global Javascript [[URL#https://developer.mozilla.org/en-US/docs/Web/API/URL/URL]] object.
+            URL: `The global Javascript [\`URL\`](https://developer.mozilla.org/en-US/docs/Web/API/URL/URL) object.
 Construct one with \`URL::("...")\`, or \`URL::("relative", base)\`.
 .class
 ..param {string | URL} url - the URL to parse, absolute unless a base is given

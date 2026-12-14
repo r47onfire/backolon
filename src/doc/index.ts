@@ -1,6 +1,7 @@
 import { isArray, last } from "lib0/array";
 import { isString } from "lib0/function";
 import { stringify } from "lib0/json";
+import { max } from "lib0/math";
 
 /**
  * Documentation tree markup node
@@ -13,6 +14,8 @@ import { stringify } from "lib0/json";
  * - `o` = ordered list (numbers)
  * - `l` = list item
  * - `r` = reference to another function/macro
+ * - `a` = external link: href, then display nodes (normal text markup, not
+ *   code-styled like a reference)
  */
 export type DocNode =
     | string
@@ -24,7 +27,8 @@ export type DocNode =
     | ["o", ...DocNode[]]
     | ["l", index: number | null, ...DocNode[]]
     | ["r", code: string]
-    | ["r", display: string, path: string];
+    | ["r", display: string, path: string]
+    | ["a", href: string, ...DocNode[]];
 
 /** Documentation metadata tags, from header */
 export interface DocMetadata {
@@ -124,7 +128,7 @@ export const paramTag: DocMetadataParser = firstLineRegex(
             flags.push("rest");
             fullName = fullName.slice(3);
         }
-        if (fullName.startsWith("@")) {
+        if (fullName.startsWith("`")) {
             flags.push("macro");
             fullName = fullName.slice(1);
         }
@@ -132,7 +136,7 @@ export const paramTag: DocMetadataParser = firstLineRegex(
             flags.push("block");
             fullName = fullName.slice(1);
         }
-        if (fullName.startsWith("@") && !flags.includes("macro")) {
+        if (fullName.startsWith("`") && !flags.includes("macro")) {
             flags.push("macro");
             fullName = fullName.slice(1);
         }
@@ -422,11 +426,14 @@ export const parseHeaderAndSummary = (
 
 /**
  * Parses the inline markup of a single line into {@link DocNode}s. Supports
- * `**bold**`, `*italic*`, `` `code` ``, and `[[reference]]`s (optionally
+ * `**bold**`, `*italic*`, `` `code` ``, `[[reference]]`s (optionally
  * `[[display#path]]`, where path is a full dotted anchor like
- * `core:builtins.__grammar__.while`, or a URL); a backslash escapes the
- * following character so it is treated as literal text. If the URL needs to
- * include `]]` then it should be percent-encoded as `%5D%5D`.
+ * `core:builtins.__grammar__.while`), and Markdown-style external links
+ * `[display](url)` -- the display is itself inline markup, rendered as normal
+ * text rather than code like a reference. A backslash escapes the following
+ * character so it is treated as literal text. Parentheses in a link URL may
+ * nest if balanced; an unbalanced one should be percent-encoded (`%28`/`%29`),
+ * as should `]]` in a reference path (`%5D%5D`).
  */
 export const parseInline = (s: string): DocNode[] => {
     const root = [0] as any as DocNode[];
@@ -443,7 +450,9 @@ export const parseInline = (s: string): DocNode[] => {
             }
         }
     };
-    const startNode = (t: Exclude<Exclude<DocNode, string>[0], "r" | "l">) => {
+    const startNode = (
+        t: Exclude<Exclude<DocNode, string>[0], "r" | "l" | "a">,
+    ) => {
         const n: DocNode = [t];
         last(stack)!.push(n);
         stack.push(n as DocNode[]);
@@ -467,6 +476,35 @@ export const parseInline = (s: string): DocNode[] => {
                 else last(stack).push(["r", match[1]!, match[2]!]);
                 i = j + 2;
                 continue;
+            }
+        }
+        // [display](url) external link
+        // (but also ignore normal brackets in the text)
+        if (s.startsWith("[", i)) {
+            let j = i + 1;
+            while (j < s.length && s[j] !== "]") {
+                if (s[j] === "\\") j++;
+                j++;
+            }
+            if (j > i + 1 && s[j + 1] === "(") {
+                let depth = 1,
+                    k = j + 2;
+                while (k < s.length && depth > 0) {
+                    if (s[k] === "\\") k++;
+                    else if (s[k] === "(") depth++;
+                    else if (s[k] === ")") depth--;
+                    k++;
+                }
+                const url = s.slice(j + 2, k - 1);
+                if (depth === 0 && url && !/\s/.test(url)) {
+                    last(stack).push([
+                        "a",
+                        url.replace(/\\([()\\])/g, "$1"),
+                        ...parseInline(s.slice(i + 1, j)),
+                    ]);
+                    i = k;
+                    continue;
+                }
             }
         }
         // **bold**
@@ -494,8 +532,8 @@ export const parseInline = (s: string): DocNode[] => {
             continue;
         }
         // plain text to next delimiter
-        const next = s.slice(i).search(/(\*\*|[*`]|\[\[|\\)/);
-        const end = next === -1 ? s.length : i + next;
+        const next = s.slice(i).search(/(\*\*|[*`\[\\])/);
+        const end = next === -1 ? s.length : i + max(next, 1);
         pushText(s.slice(i, end));
         i = end;
     }
