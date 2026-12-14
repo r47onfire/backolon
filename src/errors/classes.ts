@@ -55,6 +55,16 @@ export class BTypeError extends BackolonError {}
 export class ValueError extends BackolonError {}
 /** Variable not found. */
 export class NameError extends BackolonError {}
+/** Base for failed lookups of an item of a collection. */
+export class LookupError extends BackolonError {}
+/** A mapping has no such key. */
+export class KeyError extends LookupError {}
+/** A sequence index is out of range. */
+export class IndexError extends LookupError {}
+/** An object has no such attribute. */
+export class AttributeError extends LookupError {}
+/** Input ended where more was expected. */
+export class EOFError extends BackolonError {}
 /** Unparseable syntax or bad usage. */
 export class BSyntaxError extends BackolonError {}
 /** Function is not implemented. */

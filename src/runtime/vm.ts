@@ -1,5 +1,6 @@
 import { EventDispatcher, insertionSort } from "@r47onfire/game-math";
-import { CSTNode } from "@r47onfire/nebula";
+import { CSTNode, parseToCST } from "@r47onfire/nebula";
+import { condenseCST } from "@r47onfire/nebula/compile";
 import {
     BaseBackolonError,
     BSyntaxError,
@@ -14,10 +15,10 @@ import { BackolonAuditEvents } from "./audit";
 import { callValue } from "./call";
 import { Context } from "./context";
 import { Env } from "./env";
+import { Yielded } from "./generator";
 import { Importer } from "./modules/importer";
 import { loadModuleText } from "./modules/loader";
 import { currentModule, Module } from "./modules/module";
-import { Yielded } from "./generator";
 import { createBuiltinsModule, createSysModule } from "./stdlib";
 import { TaskEvents } from "./taskEvents";
 import { handleError, upgradeError } from "./trycatch";
@@ -42,8 +43,17 @@ export abstract class BackolonVM extends EventDispatcher<
         this.builtins = createBuiltinsModule(this);
         this.modules[this.builtins.id.href] = this.builtins;
         createSysModule(this);
+        this.#loadStdlib();
     }
     modules: Record<string, Module> = {};
+    /**
+     * Load stdlib.bk (embedded at build time by stdlib.macro.ts) as the
+     * core:stdlib module. It is plain Backolon with no async operations, so it
+     * runs to completion synchronously here.
+     */
+    #loadStdlib() {
+        // TODO: use plugin to load CST of stdlib.bk and add everything to the builtins module
+    }
     /** Script audit hooks, in registration order (see addAuditHook). */
     #auditHooks: Callable<any, any>[] = [];
     /** Whether script audit hooks are currently running (see {@link emit}). */

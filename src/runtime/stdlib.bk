@@ -1,0 +1,168 @@
+##[[
+    The Backolon standard library, written in Backolon.
+    Loaded at VM creation as an addendum to the builtins module.
+    All of these values are constants, even though normally executing them wouldn't be.
+    You must redeclare them for them to be comments.
+##]]
+
+let range = gen fn(a, b = (), step = 1)
+    "Yields numbers from start (default 0) up to but not including stop, by step.
+.func range(stop)
+..param {number} stop - the exclusive end
+..returns {generator} the numbers 0, 1, ... below stop
+.func range(start, stop, step)
+..param {number} start - the first number yielded
+..param {number} stop - the exclusive end
+..param {number} [step=1] - how much to add each time; may be negative
+..returns {generator<number>} start, start + step, ... towards stop"
+    let start = b == () ? 0 : a
+    let stop = b == () ? a : b
+    let i = start
+    while step > 0 ? i < stop : i > stop
+        yield(i)
+        i = i + step
+    end
+end
+
+let enumerate = gen fn(iterable, start = 0)
+    "Yields [index, item] pairs for each item of iterable, counting from start.
+.func enumerate(iterable, start)
+..param {iterable<T>} iterable - the items to count
+..param {number} [start=0] - the first index
+..returns {generator<[number, T>]} [index, item] pairs"
+    let i = start
+    for item = iterable
+        yield [i, item]
+        i = i + 1
+    end
+end
+
+let zip = gen fn(...iterables)
+    "Yields [a_item, b_item, c_item, ...] pairs, stopping when any iterable runs out.
+.func zip(...iterables)
+..param {iterable<T>} ...a - iterables
+..returns {generator<T[]>} lists of items"
+    let iterators = iterables |*> it.__iter__()
+    while true
+        let group = iterators |*> it.__next__()
+        if Ellipsis in group then return()
+        yield group
+    end
+end
+
+let reversed = fn(iterable)
+    "The items of iterable as a list, in reverse order.
+.func reversed(iterable)
+..param {iterable<T>} iterable - the items to reverse
+..returns {array<T>} the items, last first"
+    let out = []
+    for item = iterable
+        out = [item] + out
+    end
+    out
+end
+
+let sorted = fn(iterable) do
+    "The items of iterable as a list, in sorted order. The input is not changed.
+.func sorted(iterable)
+..param {iterable<T>} iterable - the items to sort
+..returns {array<T>} the items in ascending order"
+    let out = [...iterable]
+    out.sort() ## TODO - use native compare methods
+    out
+end
+
+let map = gen fn(f, iterable)
+    "Yields f(item) for each item of iterable.
+.func map(f, iterable)
+..param {function} f - applied to each item
+..param {any} iterable - the items to map over
+..returns {generator} the mapped items"
+    iterable |*> f it
+end
+
+let filter = gen fn(f, iterable)
+    "Yields each item of iterable for which f(item) is truthy.
+.func filter(f, iterable)
+..param {function} f - the predicate
+..param {any} iterable - the items to filter
+..returns {generator} the items that pass"
+    iterable |?> f it
+end
+
+let all = fn(iterable)
+    "Whether every item of iterable is truthy. True for an empty iterable.
+.func all(iterable)
+..param {any} iterable - the items to test
+..returns {boolean} whether all items are truthy"
+    for item = iterable do
+        if !item then
+            return no
+        end
+    end
+    yes
+end
+
+let any = fn(iterable)
+    "Whether any item of iterable is truthy. False for an empty iterable.
+.func any(iterable)
+..param {any} iterable - the items to test
+..returns {boolean} whether any item is truthy"
+    for item = iterable do
+        if item then return yes
+    end
+    no
+end
+
+let sum = fn(iterable, start = 0)
+    "The sum of the items of iterable, plus start.
+.func sum(iterable, start)
+..param {any} iterable - the numbers to add
+..param {number} [start=0] - added to the total
+..returns {number} the total"
+    iterable |+>[start] _ + it
+end
+
+let min = fn(iterable) do
+    "The smallest item of iterable.
+.func min(iterable)
+..param {any} iterable - the items to compare
+..returns {any} the smallest item"
+    iterable |+>[] _ == () or _ < it ? it : _
+end
+
+let max = fn(iterable) do
+    "The largest item of iterable.
+.func max(iterable)
+..param {any} iterable - the items to compare
+..returns {any} the largest item"
+    iterable |+>[] _ == () or _ > it ? it : _
+end
+
+let abs = fn(x) do
+    "The absolute value of x.
+.func abs(x)
+..param {number} x - the number
+..returns {number} x if it is not negative, -x otherwise"
+    +x
+end
+
+let divmod = fn(a, b) do
+    "The quotient and remainder of a divided by b, as [quotient, remainder].
+The quotient rounds towards negative infinity, so the remainder has the sign of b.
+.func divmod(a, b)
+..param {number} a - the dividend
+..param {number} b - the divisor
+..returns {list} [quotient, remainder]"
+    let r = a % b
+    if r != 0 and (r < 0) != (b < 0) then r += b
+    [(a - r) / b, r]
+end
+
+let ord = fn(s) do
+    "The Unicode code point of the first character of s.
+.func ord(s)
+..param {string} s - a string of length at least 1
+..returns {number} the code point"
+    s.codePointAt(0)
+end

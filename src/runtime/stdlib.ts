@@ -1,13 +1,17 @@
 import type { Documented } from "../doc";
 import {
+    AttributeError,
     BackolonError,
     BaseBackolonError,
     BSyntaxError,
     BTypeError,
     CircularImportError,
     DivideByZeroError,
+    EOFError,
     ImportError,
+    IndexError,
     KeyboardInterrupt,
+    KeyError,
     MathError,
     ModuleNotFoundError,
     NameError,
@@ -255,6 +259,25 @@ Yielding outside a generator is an error.
 ..throws [[RuntimeError]] - if called from outside of a generator`,
 );
 
+export const throwBuiltin = new Builtin(
+    function* (ctx, error): TaskGen<any> {
+        if (!(error instanceof BaseBackolonError))
+            return yield* handleError(
+                ctx,
+                new BTypeError("backolon.throw.not_an_error", [error]),
+            );
+        return yield* handleError(ctx, error);
+    },
+    ONE_ARG_SIG,
+    `Raise an error, as if it had just occurred here.
+The error goes through the usual handler machinery, so an enclosing try can catch it -- and resume it, in which case the resume value is the value of the throw call.
+Construct errors with the error classes, e.g. \`throw ValueError::()\` or with a message key and offense, \`throw KeyError::("backolon.eval.no_key", [map, key])\`.
+.func throw(error)
+..param {BaseBackolonError} error - the error instance to raise
+..returns {any} the resume value, if a handler resumes the throw
+..throws [[TypeError]] - the argument is not a [[BaseBackolonError]] instance`,
+);
+
 export const createBuiltinsModule = (vm: BackolonVM) => {
     const builtins = moduleHelper(
         vm,
@@ -267,6 +290,7 @@ export const createBuiltinsModule = (vm: BackolonVM) => {
             bool: boolBuiltin,
             gen: genBuiltin,
             yield: yieldBuiltin,
+            throw: throwBuiltin,
             NotImplemented,
             Ellipsis,
             URL,
@@ -278,6 +302,10 @@ export const createBuiltinsModule = (vm: BackolonVM) => {
             TypeError: BTypeError,
             ValueError,
             NameError,
+            KeyError,
+            IndexError,
+            AttributeError,
+            EOFError,
             SyntaxError: BSyntaxError,
             NotImplementedError,
             ImportError,
@@ -329,7 +357,19 @@ Raised by the host to interrupt a running task. It is not a subclass of [[Backol
             ValueError: `A value of the right type, but invalid in some other way, such as repeating a sequence a non-integer number of times.
 .class
 ..extends BackolonError`,
-            NameError: `A name that is not bound in any enclosing scope, or an attribute that does not exist.
+            NameError: `A name that is not bound in any enclosing scope.
+.class
+..extends BackolonError`,
+            KeyError: `A mapping has no such key.
+.class
+..extends BackolonError`,
+            IndexError: `A list or string index is out of range.
+.class
+..extends BackolonError`,
+            AttributeError: `An object has no such attribute.
+.class
+..extends BackolonError`,
+            EOFError: `Input ended where more was expected.
 .class
 ..extends BackolonError`,
             SyntaxError: `Syntax that could not be parsed, or a form used where the grammar does not allow it.

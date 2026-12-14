@@ -1,5 +1,5 @@
 import { RemovableSet } from "@r47onfire/game-math";
-import { NameError, BTypeError } from "../errors/classes";
+import { AttributeError, NameError, BTypeError } from "../errors/classes";
 import {
     Container,
     Subscriptable,
@@ -50,7 +50,7 @@ export class Env implements Subscriptable, Container {
         if (exists) return value;
         return yield* handleError(
             ctx,
-            new NameError("backolon.eval.no_attribute", [name]),
+            new AttributeError("backolon.eval.no_attribute", [this, name]),
         );
     }, ONE_ARG_SIG);
     readonly __setattr__ = new Builtin(function* (

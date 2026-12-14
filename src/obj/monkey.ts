@@ -1,9 +1,11 @@
 import { isArray } from "lib0/array";
 import { add, max } from "lib0/math";
 import {
+    AttributeError,
     BTypeError,
     DivideByZeroError,
-    NameError,
+    IndexError,
+    KeyError,
     OverflowError,
     ValueError,
 } from "../errors/classes";
@@ -437,9 +439,14 @@ Map.prototype.__contains__ = Set.prototype.__contains__ = new Builtin(
 // through the default __getattribute__) stay its own properties and methods.
 Map.prototype.__getitem__ = new Builtin(function* (
     this: Map<unknown, unknown>,
-    _ctx,
+    ctx,
     key,
 ) {
+    if (!this.has(key))
+        return yield* handleError(
+            ctx,
+            new KeyError("backolon.eval.no_key", [this, key]),
+        );
     return this.get(key);
 }, ONE_ARG_SIG);
 
@@ -536,6 +543,27 @@ objectMethod(
     }, ONE_ARG_SIG),
 );
 
+/**
+ * The IndexError for an out-of-range integer index into a list or string, or
+ * undefined if this access is not one.
+ */
+const indexError = (obj: any, key: any) => {
+    const index =
+        typeof key === "number"
+            ? key
+            : typeof key === "string" && /^-?\d+$/.test(key)
+              ? Number(key)
+              : undefined;
+    if (
+        index !== undefined &&
+        Number.isInteger(index) &&
+        (isArray(obj) || typeof obj === "string") &&
+        (index < 0 || index >= obj.length)
+    )
+        return new IndexError("backolon.eval.index_out_of_range", [obj, index]);
+    return undefined;
+};
+
 // The default attribute access: an existing property (own or inherited) is
 // the attribute; anything else is up to __getattr__, which by default does
 // not exist. Item access, both writes, and both deletions go straight
@@ -544,6 +572,8 @@ objectMethod(
     "__getattribute__",
     new Builtin(function* (this: any, ctx, name: any) {
         ctx.task.vm.emit("object_get_prop", [name, this]);
+        const badIndex = indexError(this, name);
+        if (badIndex) return yield* handleError(ctx, badIndex);
         // Reflect.* throws on primitives; box them (8 .8, "x".length)
         if (Reflect.has(Object(this), name)) {
             let result = Reflect.get(Object(this), name);
@@ -559,7 +589,7 @@ objectMethod(
     new Builtin(function* (this: any, ctx, name: any) {
         return yield* handleError(
             ctx,
-            new NameError("backolon.eval.no_attribute", [this, name]),
+            new AttributeError("backolon.eval.no_attribute", [this, name]),
         );
     }, ONE_ARG_SIG),
 );
@@ -576,6 +606,8 @@ objectMethod(
     "__getitem__",
     new Builtin(function* (this: any, ctx, key: any) {
         ctx.task.vm.emit("object_get_prop", [key, this]);
+        const badIndex = indexError(this, key);
+        if (badIndex) return yield* handleError(ctx, badIndex);
         return Reflect.get(Object(this), key);
     }, ONE_ARG_SIG),
 );

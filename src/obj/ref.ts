@@ -1,5 +1,5 @@
 import type { CSTNode } from "@r47onfire/nebula";
-import { NameError, BTypeError } from "../errors";
+import { AttributeError, NameError, BTypeError } from "../errors";
 import { callValue } from "../runtime/call";
 import type { Context } from "../runtime/context";
 import type { Env } from "../runtime/env";
@@ -163,7 +163,7 @@ export abstract class MemberRef extends Ref {
         if (this.container === null || this.container === undefined)
             return yield* handleError(
                 ctx,
-                new NameError("backolon.eval.no_attribute", [
+                new AttributeError("backolon.eval.no_attribute", [
                     this.container,
                     this.key,
                 ]),
@@ -180,7 +180,7 @@ export abstract class MemberRef extends Ref {
         if (this.container === null || this.container === undefined)
             return yield* handleError(
                 ctx,
-                new NameError("backolon.eval.no_attribute", [
+                new AttributeError("backolon.eval.no_attribute", [
                     this.container,
                     this.key,
                 ]),
@@ -197,7 +197,7 @@ export abstract class MemberRef extends Ref {
         if (this.container === null || this.container === undefined)
             return yield* handleError(
                 ctx,
-                new NameError("backolon.eval.no_attribute", [
+                new AttributeError("backolon.eval.no_attribute", [
                     this.container,
                     this.key,
                 ]),

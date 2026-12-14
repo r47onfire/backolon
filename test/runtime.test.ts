@@ -1,11 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import {
     ARGUMENTS_SIG,
+    AttributeError,
     BackolonErrorMessageKey,
     Block,
     BTypeError,
     Builtin,
+    IndexError,
     ItemRef,
+    KeyError,
     Lambda,
     MacroWrapper,
     Module,
@@ -20,7 +23,15 @@ import {
     type Signature,
     type TaskGen,
 } from "../src";
-import { MAIN, main, parseSource, testTest, TestVM, vfsURL } from "./utils";
+import {
+    evalIn,
+    MAIN,
+    main,
+    parseSource,
+    testTest,
+    TestVM,
+    vfsURL,
+} from "./utils";
 
 /**
  * Evaluate `src`, expecting the given result value and printed lines. The
@@ -265,6 +276,33 @@ describe("variables", () => {
         );
     });
 });
+describe("errors", () => {
+    describe("throw", () => {
+        testTest(test, "throw and catch", (vm) => {
+            expect(
+                evalIn(
+                    vm,
+                    "try\n    throw ValueError::() \ncatch ValueError\n    42\nend",
+                ),
+            ).toBe(42);
+        });
+
+        testTest(test, "throw can be resumed", (vm) => {
+            expect(
+                evalIn(
+                    vm,
+                    "try throw(ValueError::()) + 1 catch e = ValueError do resume(41) end end",
+                ),
+            ).toBe(42);
+        });
+
+        testTest(test, "throw of a non-error is a TypeError", (vm) => {
+            expect(() => evalIn(vm, "throw 5")).toThrow(
+                "backolon.throw.not_an_error",
+            );
+        });
+    });
+});
 describe("loops", () => {
     testTest(test, "break and continue", (vm) => {
         expect(
@@ -397,53 +435,52 @@ describe("lambdas", () => {
             [],
         );
     });
+    describe("callable from Javascript", () => {
+        testTest(test, "instanceof", (vm) => {
+            const f = vm.evalStr("fn(a, b) a + b end");
+            expect(typeof f).toBe("function");
+            expect(f).toBeInstanceOf(Lambda);
+            expect(f).toBeInstanceOf(NativelyCallable);
+        });
+        testTest(test, "call", (vm) => {
+            const add = vm.evalStr("fn(a, b) a + b end");
+            expect(add(2, 3)).toBe(5);
+        });
+        testTest(test, "defaults and rest parameters", (vm) => {
+            const f = vm.evalStr("fn(a, b = 10, ...rest) [a, b, rest] end");
+            expect(f(1)).toEqual([1, 10, []]);
+            expect(f(1, 2, 3, 4)).toEqual([1, 2, [3, 4]]);
+        });
+        testTest(test, "closures", (vm) => {
+            const counter = vm.evalStr("let n = 0; fn() n = n + 1 end");
+            counter();
+            counter();
+            expect(counter()).toBe(3);
+        });
+        testTest(test, "curried", (vm) => {
+            const adder = vm.evalStr("fn(a) fn(b) a + b end");
+            expect(adder(2)(3)).toBe(5);
+        });
+        testTest(test, "inout", (vm) => {
+            const twice = (f: any, x: any) => f(f(x));
+            expectEval(vm, "twice(fn(x) x * 3 end, 2)", 18, [], { twice });
+        });
+        testTest(test, "errors bubble up", (vm) => {
+            const f = vm.evalStr("fn() missing_name end");
+            let caught: any;
+            try {
+                f();
+            } catch (e) {
+                caught = e;
+            }
+            expect(caught).toBeInstanceOf(NameError);
+            expect(caught.message).toBe("backolon.variable.nonexistent");
+        });
+        testTest(test, "builtins cannot be called from JS", (vm) => {
+            expect(() => (vm.print as any)(1)).toThrow(NotImplementedError);
+        });
+    });
 });
-describe("lambdas callable from Javascript", () => {
-    testTest(test, "instanceof", (vm) => {
-        const f = vm.evalStr("fn(a, b) a + b end");
-        expect(typeof f).toBe("function");
-        expect(f).toBeInstanceOf(Lambda);
-        expect(f).toBeInstanceOf(NativelyCallable);
-    });
-    testTest(test, "call", (vm) => {
-        const add = vm.evalStr("fn(a, b) a + b end");
-        expect(add(2, 3)).toBe(5);
-    });
-    testTest(test, "defaults and rest parameters", (vm) => {
-        const f = vm.evalStr("fn(a, b = 10, ...rest) [a, b, rest] end");
-        expect(f(1)).toEqual([1, 10, []]);
-        expect(f(1, 2, 3, 4)).toEqual([1, 2, [3, 4]]);
-    });
-    testTest(test, "closures", (vm) => {
-        const counter = vm.evalStr("let n = 0; fn() n = n + 1 end");
-        counter();
-        counter();
-        expect(counter()).toBe(3);
-    });
-    testTest(test, "curried", (vm) => {
-        const adder = vm.evalStr("fn(a) fn(b) a + b end");
-        expect(adder(2)(3)).toBe(5);
-    });
-    testTest(test, "inout", (vm) => {
-        const twice = (f: any, x: any) => f(f(x));
-        expectEval(vm, "twice(fn(x) x * 3 end, 2)", 18, [], { twice });
-    });
-    testTest(test, "errors bubble up", (vm) => {
-        const f = vm.evalStr("fn() missing_name end");
-        let caught: any;
-        try {
-            f();
-        } catch (e) {
-            caught = e;
-        }
-        expect(caught).toBeInstanceOf(NameError);
-        expect(caught.message).toBe("backolon.variable.nonexistent");
-    });
-    testTest(test, "builtins cannot be called from JS", (vm) => {
-        expect(() => (vm.print as any)(1)).toThrow(NotImplementedError);
-    });
-});
-
 describe("macro results", () => {
     const makeExpand = () => {
         const x = new Builtin(
@@ -729,6 +766,26 @@ describe("collections", () => {
     });
     testTest(test, "mixed list and map items are an error", (vm) => {
         expectEvalError(vm, "[1, 2, 3: 4]", "backolon.eval.mixed_list_and_map");
+    });
+    testTest(test, "missing attribute is AttributeError, catchable", (vm) => {
+        expect(
+            evalIn(
+                vm,
+                "let m = [a: 1]\ntry\n    m.b\ncatch AttributeError\n    42\nend",
+            ),
+        ).toBe(42);
+        expect(() => evalIn(vm, "let m = [a: 1]\nm.b")).toThrow(AttributeError);
+    });
+
+    testTest(test, "missing map key is KeyError", (vm) => {
+        expect(() => evalIn(vm, 'let m = %[a: 1]\nm.("b")')).toThrow(KeyError);
+        expect(evalIn(vm, 'let m = %[a: 1]\nm.("a")')).toBe(1);
+    });
+
+    testTest(test, "out-of-range index is IndexError", (vm) => {
+        expect(() => evalIn(vm, "[1, 2].5")).toThrow(IndexError);
+        expect(() => evalIn(vm, '"ab".5')).toThrow(IndexError);
+        expect(evalIn(vm, "[1, 2].1")).toBe(2);
     });
 });
 describe("string interpolation", () => {
@@ -1127,7 +1184,9 @@ describe("member access", () => {
         (vm) => {
             expectEval(vm, 'let m = %[get: 42]; m.("get")', 42, []);
             expectEval(vm, "let m = %[get: 42]; m.size", 1, []);
-            expectEval(vm, 'let m = %[get: 42]; m.("size")', undefined, []);
+            expect(() => evalIn(vm, 'let m = %[get: 42]; m.("size")')).toThrow(
+                "backolon.eval.no_key",
+            );
             expectEval(vm, 'let m = %[]; m.("k") = 7; m.("k")', 7, []);
         },
     );
@@ -1436,5 +1495,64 @@ describe("audit events", () => {
             "let i = 1; while i > 0 do i += 1 end",
             "backolon.eval.panic",
         );
+    });
+});
+describe("self-defined stdlib", () => {
+    testTest(test, "range forms and laziness", (vm) => {
+        expect(evalIn(vm, "[...range(4)]")).toEqual([0, 1, 2, 3]);
+        expect(evalIn(vm, "[...range(1, 10, 3)]")).toEqual([1, 4, 7]);
+        expect(evalIn(vm, "[...range(5, 0, -2)]")).toEqual([5, 3, 1]);
+        // lazy: taking two from a huge range does not run it all
+        expect(
+            evalIn(
+                vm,
+                "let it = range(1000000000).__iter__()\n[it.__next__(), it.__next__()]",
+            ),
+        ).toEqual([0, 1]);
+    });
+
+    testTest(test, "enumerate and zip", (vm) => {
+        expect(evalIn(vm, '[...enumerate(["a", "b"], 1)]')).toEqual([
+            [1, "a"],
+            [2, "b"],
+        ]);
+        expect(evalIn(vm, "[...zip([1, 2, 3], [4, 5])]")).toEqual([
+            [1, 4],
+            [2, 5],
+        ]);
+    });
+
+    testTest(test, "reversed and sorted do not mutate input", (vm) => {
+        expect(evalIn(vm, "reversed([1, 2, 3])")).toEqual([3, 2, 1]);
+        expect(
+            evalIn(vm, "let a = [3, 1, 2]\nlet b = sorted(a)\n[a, b]"),
+        ).toEqual([
+            [3, 1, 2],
+            [1, 2, 3],
+        ]);
+    });
+
+    testTest(test, "map and filter are generators", (vm) => {
+        expect(evalIn(vm, "[...map(fn(x) x * 2, [1, 2])]")).toEqual([2, 4]);
+        expect(evalIn(vm, "[...filter(fn(x) x > 1, [1, 2, 3])]")).toEqual([
+            2, 3,
+        ]);
+    });
+
+    testTest(test, "all, any, sum, min, max, abs, divmod, ord", (vm) => {
+        // .all(...) parses as a call option, so bind it first
+        expect(evalIn(vm, "all([1, true])")).toBeTrue();
+        expect(evalIn(vm, "any([0, false, 2])")).toBeTrue();
+        expect(evalIn(vm, "sum([1, 2, 3], 10)")).toBe(16);
+        expect(evalIn(vm, "min([3, 1, 2])")).toBe(1);
+        expect(evalIn(vm, "max([3, 1, 2])")).toBe(3);
+        expect(evalIn(vm, "abs(-5)")).toBe(5);
+        expect(evalIn(vm, "divmod(-7, 3)")).toEqual([-3, 2]);
+        expect(evalIn(vm, "divmod(7, -3)")).toEqual([-3, -2]);
+        expect(evalIn(vm, 'ord("a")')).toBe(97);
+    });
+
+    testTest(test, "stdlib functions carry docstrings", (vm) => {
+        expect(evalIn(vm, "range.__doc__")).toContain(".func range(stop)");
     });
 });
