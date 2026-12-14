@@ -54,7 +54,7 @@
                 if child.text == "(" then is_call = true end
             end
             if !is_call then return rule name
-            let arg = #strings > 0 ? macro(strings.0) : leaf_text names.1
+            let arg = #strings > 0 ? macro(strings.0) : leaf_text(names.1)
             if name == "kw" then return kw "keyword", arg
             if name == "op" then return op "operator", arg
             if name == "lit" then return lit arg
@@ -118,7 +118,7 @@
             for kid = named_children node
                 alts += [macro(kid)]
             end
-            #alts == 1 ? alts.0 : alt ...alts
+            #alts == 1 ? alts.0 : alt(...alts)
         end
     ]
     register_reader_macro("rule", [

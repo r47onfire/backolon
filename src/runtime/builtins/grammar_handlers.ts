@@ -38,7 +38,7 @@ import { OPTIONS_KEY } from "../doargs";
 import { Env, gensym } from "../env";
 import { getIterator, iterateAll, lazyIterate, nextItem } from "../iterate";
 import { Lambda, THIS_KEY } from "../lambda";
-import { currentModule } from "../modules/module";
+import { currentModule, LazyBuiltinModule } from "../modules/module";
 import { Signal } from "../signal";
 import {
     Handled,
@@ -623,12 +623,28 @@ export const collectionDestructure: DestructureImpl = function* (
             ctx,
             new BTypeError("backolon.variable.destructure_mismatch", [value]),
         );
-    if (children.some((item) => item.type === "kw")) {
+    if (
+        children.some(
+            (item) =>
+                item.type === "kw" || item.type === "collection_shorthand",
+        )
+    ) {
         if (value === null || typeof value !== "object")
             return yield* mismatch();
+        // Destructuring a module is the import-from idiom
+        // (let [`name:] = import "..."): a lazy builtin module's body must
+        // have run before its members can be read.
+        if (value instanceof LazyBuiltinModule)
+            yield* value.ensureLoaded(ctx);
         for (const item of children) {
-            if (item.type !== "kw") continue;
-            const { 0: keyNode, 1: subpattern } = item.children!;
+            if (item.type !== "kw" && item.type !== "collection_shorthand")
+                return yield* mismatch();
+            // A shorthand item [`name:] binds the member of that name to the
+            // variable of that name; a kw item [key: pattern] binds by key.
+            const { 0: keyNode, 1: subpattern } =
+                item.type === "kw"
+                    ? item.children!
+                    : [item.children![0]!, item.children![0]!];
             const ref = new AttrRef(value, leafText(keyNode!));
             yield* destructure(
                 ctx,
@@ -652,12 +668,21 @@ export const collectionDestructure: DestructureImpl = function* (
  */
 export const collectionCapture: CaptureImpl = function* (ctx, node) {
     const children = node.children!;
-    if (children.some((item) => item.type === "kw")) {
+    if (
+        children.some(
+            (item) =>
+                item.type === "kw" || item.type === "collection_shorthand",
+        )
+    ) {
         const obj: Record<string, CapturedTarget> = {};
         for (let i = 0; i < children.length; i++) {
             const item = children[i]!;
-            if (item.type !== "kw") continue;
-            const { 0: keyNode, 1: subpattern } = item.children!;
+            if (item.type !== "kw" && item.type !== "collection_shorthand")
+                continue;
+            const { 0: keyNode, 1: subpattern } =
+                item.type === "kw"
+                    ? item.children!
+                    : [item.children![0]!, item.children![0]!];
             obj[leafText(keyNode!)] = yield* captureTarget(ctx, subpattern!);
         }
         return obj;

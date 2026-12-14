@@ -137,6 +137,48 @@ describe("reader macros", () => {
         expect(mod.get("answer")).toBe(42);
     });
 
+    testTest(
+        test,
+        "import-from idiom destructures a lazy builtin module",
+        async (vm) => {
+            const mod = await runMain(
+                vm,
+                "import-from.bk",
+                [
+                    'let [`register_reader_macro:, `seq:, `rule:] = import "core:grammar"',
+                    'register_reader_macro("twice", [def: seq(rule("blank"), rule("expr")), run: fn(node) 42 end])',
+                    "let answer = \\twice 1 + 2",
+                ].join("\n"),
+            );
+            expect(mod.get("answer")).toBe(42);
+        },
+    );
+
+    testTest(
+        test,
+        "import-from idiom destructures a script module, alias and nested",
+        async (vm) => {
+            vfs(vm, {
+                "test:///lib.bk": "let answer = 42\nlet nested = [x: 7]",
+            });
+            const mod = await runMain(
+                vm,
+                "import-from-script.bk",
+                [
+                    'let [`answer:, `nested: [`x:]] = import "test:///lib.bk"',
+                    "let total = answer + x",
+                ].join("\n"),
+            );
+            expect(mod.get("total")).toBe(49);
+        },
+    );
+
+    testTest(test, "destructuring a missing module member errors", (vm) => {
+        expect(() =>
+            evalIn(vm, 'let [`nope:] = import "core:grammar"'),
+        ).toThrow("backolon.eval.no_attribute");
+    });
+
     testTest(test, "duplicate reader macro registration is an error", (vm) => {
         expect(() =>
             evalIn(

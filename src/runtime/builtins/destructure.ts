@@ -6,7 +6,7 @@ import { directAssign, nodeToRef } from "../../obj/protocol";
 import { AttrRef, Ref } from "../../obj/ref";
 import { objectEntries } from "../../utils";
 import { callValue } from "../call";
-import { currentModule } from "../modules/module";
+import { currentModule, LazyBuiltinModule } from "../modules/module";
 import { handleError } from "../trycatch";
 import { type TaskGen } from "../vm";
 
@@ -126,6 +126,7 @@ export function* writeCaptured(
         return;
     }
     if (value === null || typeof value !== "object") return yield* mismatch();
+    if (value instanceof LazyBuiltinModule) yield* value.ensureLoaded(ctx);
     const entries = objectEntries(captured as Record<string, any>);
     for (let i = 0; i < entries.length; i++) {
         const { 0: key, 1: item } = entries[i]!;
