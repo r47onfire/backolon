@@ -19,8 +19,7 @@ let range = gen fn(a, b = (), step = 1)
     let stop = b == () ? a : b
     let i = start
     while step > 0 ? i < stop : i > stop
-        yield(i)
-        i = i + step
+        yield i <- i + step
     end
 end
 
@@ -33,7 +32,7 @@ let enumerate = gen fn(iterable, start = 0)
     let i = start
     for item = iterable
         yield [i, item]
-        i = i + 1
+        i += 1
     end
 end
 
@@ -96,9 +95,7 @@ let all = fn(iterable)
 ..param {any} iterable - the items to test
 ..returns {boolean} whether all items are truthy"
     for item = iterable do
-        if !item then
-            return no
-        end
+        if !item then return no
     end
     yes
 end
@@ -123,7 +120,7 @@ let sum = fn(iterable, start = 0)
     iterable |+>[start] _ + it
 end
 
-let min = fn(iterable) do
+let min = fn(iterable)
     "The smallest item of iterable.
 .func min(iterable)
 ..param {any} iterable - the items to compare
@@ -131,7 +128,7 @@ let min = fn(iterable) do
     iterable |+>[] _ == () or _ < it ? it : _
 end
 
-let max = fn(iterable) do
+let max = fn(iterable)
     "The largest item of iterable.
 .func max(iterable)
 ..param {any} iterable - the items to compare
@@ -139,7 +136,7 @@ let max = fn(iterable) do
     iterable |+>[] _ == () or _ > it ? it : _
 end
 
-let abs = fn(x) do
+let abs = fn(x)
     "The absolute value of x.
 .func abs(x)
 ..param {number} x - the number
@@ -147,7 +144,7 @@ let abs = fn(x) do
     +x
 end
 
-let divmod = fn(a, b) do
+let divmod = fn(a, b)
     "The quotient and remainder of a divided by b, as [quotient, remainder].
 The quotient rounds towards negative infinity, so the remainder has the sign of b.
 .func divmod(a, b)
@@ -159,7 +156,7 @@ The quotient rounds towards negative infinity, so the remainder has the sign of 
     [(a - r) / b, r]
 end
 
-let ord = fn(s) do
+let ord = fn(s)
     "The Unicode code point of the first character of s.
 .func ord(s)
 ..param {string} s - a string of length at least 1
