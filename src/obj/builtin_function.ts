@@ -220,6 +220,16 @@ export const ONE_ARG_SIG: Signature<["arg"], never, [], never> = {
 };
 
 /**
+ * The signature of a function with one argument but it's optional and defaults
+ * to undefined.
+ */
+export const ONE_ARG_OPT_SIG: Signature<["arg"], never, [], never> = {
+    head: ["arg"],
+    tail: [],
+    byName: { arg: { kind: "normal", opt: true } },
+};
+
+/**
  * The signature of a raw function, called through its `__call__`: every
  * argument is collected into the `arguments` positional rest parameter.
  */

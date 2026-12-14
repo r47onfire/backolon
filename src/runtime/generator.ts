@@ -20,7 +20,7 @@ export class Yielded {
 }
 
 /**
- * A running generator. Wraps a parked {@link TaskGen} and provides the 
+ * A running generator. Wraps a parked {@link TaskGen} and provides the
  *
  * `__next__(send?)` steps the parked generator: a {@link Yielded} value is
  * returned to the caller and the generator stays parked; a promise is
@@ -39,7 +39,7 @@ export class BackolonGenerator implements Iterable, Iterator {
         return this;
     }, NO_ARGS_SIG);
 
-    __next__ = new Builtin(
+    __next__: Builtin<any, any> = new Builtin(
         function* (this: BackolonGenerator, _ctx, send): TaskGen<any> {
             if (this.#done) return Ellipsis;
             let resume: any = send;

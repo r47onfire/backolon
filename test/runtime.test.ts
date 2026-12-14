@@ -265,6 +265,36 @@ describe("variables", () => {
         );
     });
 });
+describe("loops", () => {
+    testTest(test, "break and continue", (vm) => {
+        expect(
+            vm.evalStr(
+                "let out = []\n" +
+                    "for x = [1, 2, 3, 4] do if x == 3 then break() end; out = out + [x] end\n" +
+                    "out",
+            ),
+        ).toEqual([1, 2]);
+        expect(
+            vm.evalStr(
+                "let out = []\n" +
+                    "for x = [1, 2, 3] do if x == 2 then continue() end; out = out + [x] end\n" +
+                    "out",
+            ),
+        ).toEqual([1, 3]);
+        expect(
+            vm.evalStr(
+                "let i = 0\nwhile true do i += 1; if i > 2 then break(i * 10) end end",
+            ),
+        ).toBe(30);
+        expect(
+            vm.evalStr(
+                "let out = []\nlet i = 0\n" +
+                    "while i < 4 do i += 1; if i == 2 then continue() end; out = out + [i] end\n" +
+                    "out",
+            ),
+        ).toEqual([1, 3, 4]);
+    });
+});
 describe("lambdas", () => {
     testTest(test, "create and call lambdas", (vm) => {
         expectEval(vm, "(fn() 1 end)()", 1, []);
@@ -829,9 +859,9 @@ describe("pipes", () => {
         expectEval(vm, "[] |+>[42] _ + it", 42, []);
     });
     testTest(test, "pipes error", (vm) => {
-        expectEvalError(vm, "5 |?> it", "backolon.call.splat.not_iterable");
-        expectEvalError(vm, "5 |*> it", "backolon.call.splat.not_iterable");
-        expectEvalError(vm, "5 |+>[0] _", "backolon.call.splat.not_iterable");
+        expectEvalError(vm, "5 |?> it", "backolon.eval.not_iterable");
+        expectEvalError(vm, "5 |*> it", "backolon.eval.not_iterable");
+        expectEvalError(vm, "5 |+>[0] _", "backolon.eval.not_iterable");
     });
 });
 describe.skipIf(Boolean(process.env.NO_RECURSION_STRESS))(

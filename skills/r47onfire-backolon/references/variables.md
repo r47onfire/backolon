@@ -93,6 +93,12 @@ other side is passed as the `this` value).
 const ONE_ARG_SIG: Signature<["arg"], never, [], never>
 ```
 
+### `ONE_ARG_OPT_SIG`
+The signature of a function with one argument but it's optional and defaults to undefined.
+```ts
+const ONE_ARG_OPT_SIG: Signature<["arg"], never, [], never>
+```
+
 ### `ARGUMENTS_SIG`
 The signature of a raw function, called through its `__call__`: every
 argument is collected into the `arguments` positional rest parameter.
@@ -527,18 +533,12 @@ ends the loop early and supplies its value instead.
 const whileImpl: FormImpl
 ```
 
-### `yieldImpl`
-`yield expr` (or bare `yield`, yielding null): hand a value to the
-generator's consumer and park until its next `__next__(send)`, whose argument
-becomes this form's value. The Yielded wrapper JS-yielded here is what
-distinguishes a script yield from a promise park in the TaskGen chain;
-reaching the main task driver with one is the yield-outside-a-generator
-error.
-```ts
-const yieldImpl: FormImpl
-```
-
 ### `forImpl`
+`for pattern = iterable ... end`: the header is an assignment node whose
+target is the loop pattern and whose value form is the iterable, evaluated
+once. Each item is destructured into the pattern before the body runs. Lists
+yield their items, strings their characters, Sets their values, and Maps
+their `[key, value]` entries; the value is the last body value.
 ```ts
 const forImpl: FormImpl
 ```
@@ -552,6 +552,5 @@ const normalPipeImpl: FormImpl
 ```
 
 ### `filterPipeImpl`
-`values |?&gt; form`: keep the items the form, evaluated with `it` bound to each
 
 <!-- truncated -->

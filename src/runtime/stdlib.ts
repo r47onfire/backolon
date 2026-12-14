@@ -21,13 +21,12 @@ import { Builtin, ONE_ARG_SIG, Signature } from "../obj/builtin_function";
 import { Ellipsis, NotImplemented } from "../obj/no_truth_value";
 import { bool, type Callable } from "../obj/protocol";
 import { Identifier, objectEntries, Writable } from "../utils";
-import { BLOCK_SIG } from "./block";
 import { GeneratorLambda, Yielded } from "./generator";
 import { Lambda } from "./lambda";
 import { currentModule, Module } from "./modules/module";
 import { handleError } from "./trycatch";
 import { getVersion } from "./version.macro" with { type: "macro" };
-import type { BackolonVM } from "./vm";
+import type { BackolonVM, TaskGen } from "./vm";
 
 export const moduleHelper = <T extends Identifier>(
     vm: BackolonVM,
@@ -239,7 +238,7 @@ Calling the result does not run the body; it returns a generator whose \`__next_
 );
 
 export const yieldBuiltin = new Builtin(
-    function* (ctx, value) {
+    function* (ctx, value): TaskGen<any> {
         return yield new Yielded(value);
     },
     {

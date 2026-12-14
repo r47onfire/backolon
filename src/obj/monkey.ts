@@ -523,7 +523,7 @@ objectMethod(
         if (typeof method !== "function")
             return yield* handleError(
                 ctx,
-                new BTypeError("backolon.generator.not_iterable", [this]),
+                new BTypeError("backolon.eval.not_iterable", [this]),
             );
         return new JSIterator(method.call(this));
     }, NO_ARGS_SIG),

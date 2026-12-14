@@ -28,7 +28,6 @@ export type BackolonErrorArgs = {
     "backolon.call.too_many_arguments": [];
     "backolon.call.unknown_keyword": [name: Identifier];
     "backolon.call.no_such_option": [name: Identifier, options: Identifier[]];
-    "backolon.call.splat.not_iterable": [obj: any];
     "backolon.call.kw_splat.not_a_mapping": [obj: any];
     "backolon.call.kw_splat.lazy_computed": [obj: any];
     "backolon.block.not_a_mapping": [obj: any];
@@ -41,7 +40,7 @@ export type BackolonErrorArgs = {
     "backolon.eval.async": [];
     "backolon.eval.yield_outside_generator": [];
     "backolon.generator.not_a_function": [obj: any];
-    "backolon.generator.not_iterable": [obj: any];
+    "backolon.eval.not_iterable": [obj: any];
     "backolon.eval.no_this": [];
     "backolon.eval.no_attribute": [obj: any, name: string];
     "backolon.eval.no_length": [obj: any];
@@ -115,8 +114,6 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
     "backolon.call.unknown_keyword": "unknown keyword argument {0}",
     "backolon.call.no_such_option":
         "{1.length|switch{0}{option not valid here}{no such option {0} (available options are: {1|join(, )}}}",
-    "backolon.call.splat.not_iterable":
-        "{0|type} cannot be unpacked because it is not iterable",
     "backolon.call.kw_splat.not_a_mapping":
         "{0|type} cannot be unpacked because it does not represent a mapping",
     "backolon.call.kw_splat.lazy_computed":
@@ -138,7 +135,7 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
         "yield outside a generator (wrap the fn in gen(...))",
     "backolon.generator.not_a_function":
         "gen() needs a function defined with fn, got {0|type}",
-    "backolon.generator.not_iterable": "{0|type} is not iterable",
+    "backolon.eval.not_iterable": "{0|type} is not iterable",
     "backolon.eval.no_this": "no this in scope for @",
     "backolon.eval.no_attribute": "{0|type} object has no attribute {1}",
     "backolon.eval.bad_length":

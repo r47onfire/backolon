@@ -9,6 +9,7 @@ import { type Identifier, objectEntries } from "../utils";
 import { Block } from "./block";
 import type { Context } from "./context";
 import { Env } from "./env";
+import { iterateAll } from "./iterate";
 import { handleError } from "./trycatch";
 import type { TaskGen } from "./vm";
 
@@ -271,15 +272,11 @@ export function* doargs<P extends Signature>(
                 );
         } else if (g.kind === "splat") {
             const value = yield* ctx.task.eval(g.form, ctx, []);
-            if (
-                typeof value === "string" ||
-                !(Symbol.iterator in Object(value))
-            )
-                return yield* handleError(
-                    tbParam(undefined, g.form.span),
-                    new BTypeError("backolon.call.splat.not_iterable", value),
-                );
-            for (const item of value) {
+            for (const item of yield* iterateAll(
+                tbParam(undefined, g.form.span),
+                value,
+                false,
+            )) {
                 pool.push(item);
                 poolFromValue.push(true);
             }

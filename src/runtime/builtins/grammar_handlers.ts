@@ -9,9 +9,9 @@ import {
     BTypeError,
 } from "../../errors/classes";
 import {
-    ARGUMENTS_SIG,
     Builtin,
     NO_ARGS_SIG,
+    ONE_ARG_OPT_SIG,
     Signature,
     type ParamKind,
     type SignatureParam,
@@ -36,10 +36,10 @@ import { callValue, constructValue } from "../call";
 import type { Context } from "../context";
 import { OPTIONS_KEY } from "../doargs";
 import { Env, gensym } from "../env";
+import { getIterator, iterateAll, lazyIterate, nextItem } from "../iterate";
 import { Lambda, THIS_KEY } from "../lambda";
 import { currentModule } from "../modules/module";
 import { Signal } from "../signal";
-import { Yielded } from "../generator";
 import {
     Handled,
     handleError,
@@ -598,15 +598,7 @@ export const collectionValue: FormImpl = function* (ctx, node) {
         const item = children[i]!;
         if (item.type === "splat") {
             const value = yield* ctx.task.eval(item.children![0]!, ctx, []);
-            if (
-                typeof value === "string" ||
-                !(Symbol.iterator in Object(value))
-            )
-                return yield* handleError(
-                    ctx,
-                    new BTypeError("backolon.call.splat.not_iterable", value),
-                );
-            arr.push(...value);
+            arr.push(...(yield* iterateAll(ctx, value, false)));
         } else arr.push(yield* ctx.task.eval(item, ctx, []));
     }
     return arr;
@@ -1173,27 +1165,15 @@ export const ifImpl: FormImpl = function* (ctx, node) {
  * `break`/`continue` function can be passed into other calls and still affect
  * the loop it was created for -- and only that loop.
  */
-class BreakSignal extends Error {
+class Break extends Signal {
     constructor(
-        readonly tag: symbol,
+        tag: symbol,
         readonly value: any,
     ) {
-        super("break!");
+        super(tag);
     }
 }
-class ContinueSignal extends Error {
-    constructor(readonly tag: symbol) {
-        super("continue!");
-    }
-}
-
-/** A `break`/`continue` function for one loop, tagged with its identity. */
-const loopControl = (tag: symbol, isBreak: boolean): Builtin<any, never> =>
-    new Builtin((_ctx: any, args: any[]) => {
-        if (isBreak)
-            throw new BreakSignal(tag, args.length > 0 ? args[0] : null);
-        throw new ContinueSignal(tag);
-    }, ARGUMENTS_SIG);
+class Continue extends Signal {}
 
 /**
  * The environment a loop body runs in: the current one, plus the loop's own
@@ -1205,8 +1185,18 @@ const loopEnv = (ctx: Context, tag: symbol): Env =>
     new Env(
         [ctx.env],
         new Map([
-            ["break", loopControl(tag, true)],
-            ["continue", loopControl(tag, false)],
+            [
+                "break",
+                new Builtin((_ctx: any, arg) => {
+                    throw new Break(tag, arg);
+                }, ONE_ARG_OPT_SIG),
+            ],
+            [
+                "continue",
+                new Builtin<any, any>(() => {
+                    throw new Continue(tag);
+                }, NO_ARGS_SIG),
+            ],
         ]),
     );
 
@@ -1227,29 +1217,15 @@ export const whileImpl: FormImpl = function* (ctx, node) {
             try {
                 result = yield* ctx.task.eval(body!, bodyCtx, []);
             } catch (e) {
-                if (e instanceof ContinueSignal && e.tag === tag) continue;
+                if (e instanceof Continue && e.tag === tag) continue;
                 throw e;
             }
         }
     } catch (e) {
-        if (e instanceof BreakSignal && e.tag === tag) return e.value;
+        if (e instanceof Break && e.tag === tag) return e.value;
         throw e;
     }
     return result;
-};
-
-/**
- * `yield expr` (or bare `yield`, yielding null): hand a value to the
- * generator's consumer and park until its next `__next__(send)`, whose argument
- * becomes this form's value. The Yielded wrapper JS-yielded here is what
- * distinguishes a script yield from a promise park in the TaskGen chain;
- * reaching the main task driver with one is the yield-outside-a-generator
- * error.
- */
-export const yieldImpl: FormImpl = function* (ctx, node) {
-    const operand = node.children?.[0];
-    const value = operand ? yield* ctx.task.eval(operand, ctx, []) : null;
-    return yield new Yielded(value);
 };
 
 /**
@@ -1259,71 +1235,30 @@ export const yieldImpl: FormImpl = function* (ctx, node) {
  * yield their items, strings their characters, Sets their values, and Maps
  * their `[key, value]` entries; the value is the last body value.
  */
-/**
- * The items a `for` loop (or a filter/map pipe) iterates over, or null if the
- * value is not iterable: a Map yields its `[key, value]` entries, a string its
- * characters, a list or Set its elements, and anything else with a JS iterator
- * itself.
- */
-const isIterable = (x: unknown): x is Iterable<any> =>
-    typeof (x as any)?.[Symbol.iterator] === "function";
-
 export const forImpl: FormImpl = function* (ctx, node) {
     const { 0: header, 1: body } = node.children!;
     const { 0: pattern, 1: iterableNode } = header!.children!;
     const iterable = yield* ctx.task.eval(iterableNode!, ctx, []);
-    // Python-style protocol first: __iter__ gives an iterator whose
-    // __next__ returns Ellipsis when exhausted. The default __iter__
-    // adapts Javascript iterables, so lists/strings/Sets/Maps come
-    // through here too; NotImplemented means not iterable at all.
-    let iterator: any;
-    if (
-        iterable !== null &&
-        iterable !== undefined &&
-        typeof iterable.__iter__ === "function"
-    )
-        iterator = yield* callValue(ctx, iterable.__iter__, iterable, [], true);
-    if (iterator === undefined || iterator === NotImplemented) {
-        if (!isIterable(iterable))
-            return yield* handleError(
-                ctx,
-                new BTypeError("backolon.call.splat.not_iterable", [iterable]),
-            );
-        iterator = iterable[Symbol.iterator]();
-        // adapt the JS iterator to the __next__/Ellipsis shape
-        const jsIterator = iterator;
-        iterator = {
-            __next__: new Builtin(function* () {
-                const step = jsIterator.next();
-                return step.done ? Ellipsis : step.value;
-            }, NO_ARGS_SIG),
-        };
-    }
+    const iterator = yield* getIterator(ctx, iterable);
     const tag = gensym("for");
     const bodyCtx = ctx.setEnv(loopEnv(ctx, tag));
     let result: any = null;
     let iterations = 0;
     try {
         for (;;) {
-            const item = yield* callValue(
-                ctx,
-                iterator.__next__,
-                iterator,
-                [],
-                true,
-            );
+            const item = yield* nextItem(ctx, iterator);
             if (item === Ellipsis) break;
             ctx.task.vm.emit("loop_check", ++iterations);
             yield* destructure(bodyCtx, pattern!, item, true);
             try {
                 result = yield* ctx.task.eval(body!, bodyCtx, []);
             } catch (e) {
-                if (e instanceof ContinueSignal && e.tag === tag) continue;
+                if (e instanceof Continue && e.tag === tag) continue;
                 throw e;
             }
         }
     } catch (e) {
-        if (e instanceof BreakSignal && e.tag === tag) return e.value;
+        if (e instanceof Break && e.tag === tag) return e.value;
         throw e;
     }
     return result;
@@ -1358,14 +1293,11 @@ export const normalPipeImpl: FormImpl = function* (ctx, node) {
 export const filterPipeImpl: FormImpl = function* (ctx, node) {
     const { 0: lhs, 1: form } = node.children!;
     const iterable = yield* ctx.task.eval(lhs!, ctx, []);
-    if (!isIterable(iterable))
-        return yield* handleError(
-            ctx,
-            new BTypeError("backolon.call.splat.not_iterable", [iterable]),
-        );
     function* keep(item: any): TaskGen<boolean> {
         return yield* bool(ctx, yield* evalWithIt(ctx, form!, item));
     }
+    // Collection in, same collection out; any other iterable (a
+    // generator, say) stays lazy and returns an iterable.
     if (iterable instanceof Map) {
         const out = new Map();
         for (const entry of iterable)
@@ -1382,9 +1314,14 @@ export const filterPipeImpl: FormImpl = function* (ctx, node) {
         for (const item of iterable) if (yield* keep(item)) out.add(item);
         return out;
     }
-    const out: any[] = [];
-    for (const item of iterable) if (yield* keep(item)) out.push(item);
-    return out;
+    if (isArray(iterable)) {
+        const out: any[] = [];
+        for (const item of iterable) if (yield* keep(item)) out.push(item);
+        return out;
+    }
+    return yield* lazyIterate(ctx, iterable, function* (item) {
+        return (yield* keep(item)) ? item : Ellipsis;
+    });
 };
 
 /**
@@ -1396,13 +1333,14 @@ export const filterPipeImpl: FormImpl = function* (ctx, node) {
 export const reducePipeImpl: FormImpl = function* (ctx, node) {
     const { 0: lhs, 1: seedNode, 2: form } = node.children!;
     const iterable = yield* ctx.task.eval(lhs!, ctx, []);
-    if (!isIterable(iterable))
-        return yield* handleError(
-            ctx.addTraceback(undefined, lhs!.span, StackEntryKind.CONTROL_FLOW),
-            new BTypeError("backolon.call.splat.not_iterable", [iterable]),
-        );
+    const iterator = yield* getIterator(
+        ctx.addTraceback(undefined, lhs!.span, StackEntryKind.CONTROL_FLOW),
+        iterable,
+    );
     let acc = yield* ctx.task.eval(seedNode!, ctx, []);
-    for (const item of iterable) {
+    for (;;) {
+        const item = yield* nextItem(ctx, iterator);
+        if (item === Ellipsis) break;
         acc = yield* ctx.task.eval(
             form!,
             ctx.setEnv(
@@ -1428,11 +1366,8 @@ export const reducePipeImpl: FormImpl = function* (ctx, node) {
 export const mapPipeImpl: FormImpl = function* (ctx, node) {
     const { 0: lhs, 1: form } = node.children!;
     const iterable = yield* ctx.task.eval(lhs!, ctx, []);
-    if (!isIterable(iterable))
-        return yield* handleError(
-            ctx,
-            new BTypeError("backolon.call.splat.not_iterable", [iterable]),
-        );
+    // Collection in, same collection out (a string maps to a list, since
+    // results need not be characters); any other iterable stays lazy.
     if (iterable instanceof Map) {
         const out = new Map();
         for (const { 0: key, 1: value } of iterable)
@@ -1445,18 +1380,24 @@ export const mapPipeImpl: FormImpl = function* (ctx, node) {
             out.add(yield* evalWithIt(ctx, form!, item));
         return out;
     }
-    const out: any[] = [];
-    for (const item of iterable) out.push(yield* evalWithIt(ctx, form!, item));
-    return out;
+    if (isArray(iterable) || typeof iterable === "string") {
+        const out: any[] = [];
+        for (const item of iterable)
+            out.push(yield* evalWithIt(ctx, form!, item));
+        return out;
+    }
+    return yield* lazyIterate(ctx, iterable, function* (item) {
+        return yield* evalWithIt(ctx, form!, item);
+    });
 };
 
 /** Thrown by a `with` handler when `__exit__` suppresses an error. */
-class SuppressSignal extends Error {
+class Suppress extends Signal {
     constructor(
-        readonly tag: symbol,
+        tag: symbol,
         readonly value: any,
     ) {
-        super("with __exit__ suppressed an error");
+        super(tag);
     }
 }
 
@@ -1509,8 +1450,7 @@ export const withImpl: FormImpl = function* (ctx, node) {
             const error = injected[0] as BaseBackolonError;
             presented.add(error);
             const verdict = yield* callExit(h_ctx, error);
-            if (yield* bool(h_ctx, verdict))
-                throw new SuppressSignal(tag, verdict);
+            if (yield* bool(h_ctx, verdict)) throw new Suppress(tag, verdict);
             return yield* handleError(h_ctx, error);
         }, BLOCK_SIG),
     };
@@ -1518,7 +1458,7 @@ export const withImpl: FormImpl = function* (ctx, node) {
     try {
         result = yield* ctx.task.eval(body!, ctx.addHandler(handler), []);
     } catch (e) {
-        if (e instanceof SuppressSignal && e.tag === tag) return e.value;
+        if (e instanceof Suppress && e.tag === tag) return e.value;
         if (e instanceof BaseBackolonError) {
             // An error the handler already presented to __exit__ was
             // declined there; don't present it twice. Any other thrown

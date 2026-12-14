@@ -8,13 +8,13 @@ describe("generators", () => {
             evalIn(
                 vm,
                 [
-                    "let range = gen fn(n)",
+                    "let range = gen(fn(n) do",
                     "    let i = 0",
                     "    while i < n do",
                     "        yield i",
                     "        i = i + 1",
                     "    end",
-                    "end",
+                    "end)",
                     "let out = []",
                     "for x = range(4) do out = out + [x] end",
                     "out",
@@ -70,11 +70,11 @@ describe("generators", () => {
         ).toEqual([1, 42]);
     });
 
-    testTest(test, "bare yield yields null", (vm) => {
+    testTest(test, "yield() yields null", (vm) => {
         expect(
             evalIn(
                 vm,
-                "let g = gen(fn() do yield; yield 2 end)()\n" +
+                "let g = gen(fn() do yield(); yield 2 end)()\n" +
                     "[g.__next__(), g.__next__()]",
             ),
         ).toEqual([null, 2]);
@@ -213,7 +213,41 @@ describe("generators", () => {
 
     testTest(test, "for over a non-iterable is still an error", (vm) => {
         expect(() => evalIn(vm, "for x = 5 do x end")).toThrow(
-            "backolon.call.splat.not_iterable",
+            "backolon.eval.not_iterable",
         );
+    });
+
+    testTest(test, "generators splat into collections and calls", (vm) => {
+        const pre =
+            "let range = gen(fn(n) do let i = 0; " +
+            "while i < n do yield i; i = i + 1 end end)\n";
+        expect(evalIn(vm, pre + "[...range(3)]")).toEqual([0, 1, 2]);
+        expect(
+            evalIn(
+                vm,
+                pre + "let f = fn(a, b, c) a + b + c end\nf(...range(3))",
+            ),
+        ).toBe(3);
+    });
+
+    testTest(test, "filter/map/reduce pipes over a generator", (vm) => {
+        const pre =
+            "let range = gen(fn(n) do let i = 0; " +
+            "while i < n do yield i; i = i + 1 end end)\n";
+        const collect = (expr: string) =>
+            evalIn(
+                vm,
+                pre +
+                    `let out = []\nfor x = ${expr} do out = out + [x] end\nout`,
+            );
+        expect(collect("range(5) |?> it % 2 == 0")).toEqual([0, 2, 4]);
+        expect(collect("range(3) |*> it * 10")).toEqual([0, 10, 20]);
+        expect(evalIn(vm, pre + "range(4) |+>[0] _ + it")).toBe(6);
+    });
+
+    testTest(test, "pipes match the input collection type", (vm) => {
+        expect(evalIn(vm, "[1, 2, 3] |*> it * 2")).toEqual([2, 4, 6]);
+        expect(evalIn(vm, "%[1, 2] |*> it * 2")).toEqual(new Set([2, 4]));
+        expect(evalIn(vm, '"ab" |?> it != "a"')).toBe("b");
     });
 });

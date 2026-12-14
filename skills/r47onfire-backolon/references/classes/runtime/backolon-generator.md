@@ -19,4 +19,4 @@ constructor(gen: TaskGen<any>): BackolonGenerator
 ```
 **Properties:**
 - `__iter__: Builtin<Signature<[], never, [], never>, BackolonGenerator>`
-- `__next__: Builtin<{ head: ["send"]; tail: []; byName: { send: { kind: "normal"; opt: true } } }, any>`
+- `__next__: Builtin<any, any>`
