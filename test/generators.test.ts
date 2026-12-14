@@ -109,11 +109,11 @@ describe("generators", () => {
     );
 
     testTest(test, "yield outside a generator is an error", (vm) => {
-        expect(() => vm.evalStr("yield 1", undefined, true)).toThrow(
+        expect(() => vm.evalStr("yield 1", {}, true)).toThrow(
             "backolon.eval.yield_outside_generator",
         );
         expect(() =>
-            vm.evalStr("let f = fn() yield 1\nf()", undefined, true),
+            vm.evalStr("let f = fn() yield 1\nf()", {}, true),
         ).toThrow("backolon.eval.yield_outside_generator");
     });
 

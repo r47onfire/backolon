@@ -322,7 +322,10 @@ Construct errors with the error classes, e.g. \`throw ValueError::()\` or with a
  * as-is.
  */
 export const macroBuiltin = new Builtin(
-    function* (ctx, form): TaskGen<any> {
+    function* (ctx, rawForm): TaskGen<any> {
+        const argForm = rawForm as CSTNode<any>;
+        // We need the value *and* the span, so just instantly evaluate it
+        const form = yield* ctx.task.eval(argForm, ctx, []);
         if (form instanceof CSTNode) return new MacroWrapper(form, ctx);
         if (form instanceof Block) {
             const forms = form.forms;
@@ -336,10 +339,14 @@ export const macroBuiltin = new Builtin(
         }
         if (typeof form === "string") {
             // A quoted name is its own text; expand it back into a name
-            // form so it resolves where the result lands.
-            const top = ctx.traceback?.value;
+            // form so it resolves where the result lands. Attribute it to
+            // the quoted name itself, not the whole macro(...) call; a
+            // computed string is attributed to the argument expression.
+            const quoted = argForm.children?.[0];
             const span =
-                ctx.callSite ?? (top?.leaf ? top.location : undefined)!;
+                argForm.type === "quote" && quoted?.type === "name"
+                    ? quoted.span
+                    : argForm.span;
             const leaf = new CSTNode(span, null, [], false, null, form);
             return new MacroWrapper(new CSTNode(span, "name", [leaf]), ctx);
         }
@@ -348,7 +355,11 @@ export const macroBuiltin = new Builtin(
             new BTypeError("backolon.macro.not_a_form", [form]),
         );
     },
-    ONE_ARG_SIG,
+    {
+        head: ["form"],
+        tail: [],
+        byName: { form: { kind: "macro" } },
+    } as Signature<["form"], never, [], never>,
     `Wrap a form to be evaluated where the result lands, not here.
 Returning \`macro(form)\` from a function makes the call evaluate form in the caller's environment, like a macro expansion: names in form resolve at the call site, not in the function. The form can be a template \`{...}\` (its unquotes run here, embedding values), a quoted form, or a macro parameter forwarded as-is.
 .func macro(form)

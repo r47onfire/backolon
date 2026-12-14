@@ -557,17 +557,31 @@ describe("macro results", () => {
         });
         testTest(test, "expansion is attributed to the function", (vm) => {
             let caught: any;
+            const src = "let f = fn() macro(`missing_name) end; f()";
             try {
-                vm.evalStr(
-                    "let f = fn() macro(`missing_name) end; f()",
-                    {},
-                    true,
-                );
+                vm.evalStr(src, {}, true);
             } catch (e) {
                 caught = e;
             }
             expect(caught).toBeInstanceOf(NameError);
             expect(caught.toString()).toContain("<macro f>");
+            // the name and macro-expansion frames point at the quoted
+            // name itself, not the whole macro(...) call
+            const begin = src.indexOf("missing_name");
+            const frames: any[] = [];
+            for (let n = caught.traceback; n; n = n.next)
+                if (n.value.leaf) frames.push(n.value);
+            expect(frames[0].name).toBe("name");
+            expect(frames[0].location.begin).toBe(begin);
+            expect(frames[0].location.end).toBe(begin + "missing_name".length);
+            expect(frames[1].location.begin).toBe(begin);
+            expect(frames[1].location.end).toBe(begin + "missing_name".length);
+            // a computed string holding the name still expands in caller
+            expect(
+                vm.evalStr(
+                    'let x = 5; let n = "x"; let f = fn() macro(n) end; f()',
+                ),
+            ).toBe(5);
         });
     });
     testTest(test, "error carries a macro frame", (vm) => {

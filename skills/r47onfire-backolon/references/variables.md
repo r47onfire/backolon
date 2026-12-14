@@ -235,7 +235,7 @@ unquotes already ran here), a quoted form (`` `... ``, which quotes a name to
 its text and anything else to a block), or a macro parameter's form forwarded
 as-is.
 ```ts
-const macroBuiltin: Builtin<Signature<["arg"], never, [], never>, any>
+const macroBuiltin: Builtin<Signature<["form"], never, [], never>, any>
 ```
 
 ## runtime/builtins
