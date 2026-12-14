@@ -4,13 +4,15 @@ import { describe, expect, test } from "bun:test";
 import {
     BackolonVM,
     Context,
+    LazyBuiltinModule,
     makeFormFunc,
+    moduleHelper,
     Module,
     NotImplemented,
     type PatchOp,
     Task,
 } from "../src";
-import { evalIn, makeVMWithBuiltins, TestVM } from "./utils";
+import { evalIn, makeVMWithBuiltins, parseSource, TestVM } from "./utils";
 
 describe("core:builtins", () => {
     test("it exists", () => {
@@ -280,5 +282,83 @@ describe("interleaved module loading", () => {
         task.on("error", (e: any) => (error = e));
         await vm.waitForAll();
         expect(error?.message).toBe("backolon.syntax.unparsed");
+    });
+});
+
+describe("LazyBuiltinModule", () => {
+    test("body runs on first import, once", () => {
+        const vm = makeVMWithBuiltins();
+        let calls = 0;
+        const mod = moduleHelper(vm, "core:lazy", { native: 41 }, {}, () => {
+            calls++;
+            return parseSource(
+                'let answer = native + 1\nlet double = fn(x)\n    "Doubles x."\n    x * 2\nend',
+            );
+        });
+        expect(mod).toBeInstanceOf(LazyBuiltinModule);
+        expect(mod.loaded).toBeFalse();
+        expect(calls).toBe(0);
+        expect(mod.bindings.has("answer")).toBeFalse();
+        // split TS+Backolon: the body sees the native binding
+        expect(evalIn(vm, 'import("core:lazy").answer')).toBe(42);
+        expect(mod.loaded).toBeTrue();
+        expect(calls).toBe(1);
+        expect(evalIn(vm, 'import("core:lazy")')).toBe(mod);
+        expect(evalIn(vm, 'import("core:lazy").double(21)')).toBe(42);
+        expect(calls).toBe(1);
+        // body bindings are constants, like the native ones, and carry docs
+        expect(mod.constants.has("answer")).toBeTrue();
+        expect(mod.get("double")[0].__doc__).toContain("Doubles x.");
+    });
+
+    test("pure Backolon module: empty natives", () => {
+        const vm = makeVMWithBuiltins();
+        const mod = moduleHelper(vm, "core:pure", {}, {}, () =>
+            parseSource("let greeting = 'hello'"),
+        );
+        expect(mod.loaded).toBeFalse();
+        expect(evalIn(vm, 'import("core:pure").greeting')).toBe("hello");
+        expect(mod.loaded).toBeTrue();
+    });
+
+    test("no body thunk: loaded from the start", () => {
+        const vm = makeVMWithBuiltins();
+        const mod = moduleHelper(vm, "core:native-only", { x: 1 });
+        expect(mod.loaded).toBeTrue();
+        expect(evalIn(vm, 'import("core:native-only").x')).toBe(1);
+    });
+
+    test("body importing itself is a circular import", () => {
+        const vm = makeVMWithBuiltins();
+        const mod = moduleHelper(vm, "core:selfish", {}, {}, () =>
+            parseSource('let me = import("core:selfish")'),
+        );
+        expect(() => evalIn(vm, 'import("core:selfish")')).toThrow();
+        expect(mod.loaded).toBeFalse();
+    });
+
+    test("error in body propagates and a later import retries", () => {
+        const vm = makeVMWithBuiltins();
+        let calls = 0;
+        const mod = moduleHelper(vm, "core:flaky", {}, {}, () => {
+            calls++;
+            return parseSource(
+                calls === 1 ? "let x = 1\nthrow(ValueError::())" : "let x = 2",
+            );
+        });
+        expect(() => evalIn(vm, 'import("core:flaky")')).toThrow();
+        expect(mod.loaded).toBeFalse();
+        expect(evalIn(vm, 'import("core:flaky").x')).toBe(2);
+        expect(mod.loaded).toBeTrue();
+        expect(calls).toBe(2);
+    });
+
+    test("builtins body already ran; sys imports as the same object", () => {
+        const vm = makeVMWithBuiltins();
+        expect(vm.builtins.loaded).toBeTrue();
+        expect(evalIn(vm, "[...range(3)]")).toEqual([0, 1, 2]);
+        const sys = vm.getModule(new URL("core:sys"))!;
+        expect(evalIn(vm, 'import("core:sys")')).toBe(sys);
+        expect(evalIn(vm, 'import("core:sys")')).toBe(sys);
     });
 });

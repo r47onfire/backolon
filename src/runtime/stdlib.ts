@@ -1,4 +1,6 @@
-import { CSTNode } from "@r47onfire/nebula";
+import { CSTNode, parseToCST } from "@r47onfire/nebula";
+import { condenseCST } from "@r47onfire/nebula/compile";
+import { readFileSync } from "node:fs";
 import type { Documented } from "../doc";
 import {
     AttributeError,
@@ -28,21 +30,37 @@ import { bool, type Callable } from "../obj/protocol";
 import { MacroWrapper } from "../obj/wrapper";
 import { Identifier, objectEntries, Writable } from "../utils";
 import { Block } from "./block";
+import { backolonGrammar } from "./builtins";
 import { GeneratorLambda, YieldAllFrom, Yielded } from "./generator";
 import { getIterator, nextItem } from "./iterate";
 import { Lambda } from "./lambda";
-import { currentModule, Module } from "./modules/module";
+import { currentModule, LazyBuiltinModule, Module } from "./modules/module";
+import stdlibAst from "./stdlib.bk";
 import { handleError } from "./trycatch";
 import { getVersion } from "./version.macro" with { type: "macro" };
 import type { BackolonVM, TaskGen } from "./vm";
 
+/**
+ * Create and cache a builtin module from native `bindings` (installed as
+ * constants, with `docs`), optionally with a Backolon body supplied as a thunk
+ * returning its parsed CST -- the shape the .bk plugin's lazy exports take. The
+ * body is run on first import.
+ */
 export const moduleHelper = <T extends Identifier>(
     vm: BackolonVM,
     modName: string,
     bindings: Record<T, any>,
     docs: Partial<Record<T, string>> = {},
+    loadBody?: () => CSTNode<any>,
 ) => {
-    const mod = vm.createAndCacheModule(new URL(modName), null);
+    const mod = vm.cacheModule(
+        new LazyBuiltinModule(
+            vm.builtins ? [vm.builtins] : [],
+            new URL(modName),
+            null,
+            loadBody,
+        ),
+    );
     for (const [key, value] of objectEntries(bindings)) mod.const(key, value);
     for (const [key, doc] of objectEntries(docs as Record<T, string>)) {
         if (doc === undefined) continue;
@@ -368,6 +386,34 @@ Returning \`macro(form)\` from a function makes the call evaluate form in the ca
 ..throws [[TypeError]] - the argument is not a form`,
 );
 
+// Provided by build script
+declare global {
+    const BUNDLE: boolean | undefined;
+}
+/**
+ * The parsed stdlib.bk. Bundled, the .bk plugin already turned it into a frozen
+ * CST; unbundled, parse the file text here, at most once per process (parsing
+ * per VM wastes a LOT of time, especially in tests that create a new VM per
+ * test)
+ */
+let cachedStdlibCST: CSTNode<any> | undefined;
+const stdlibCST: () => CSTNode<any> =
+    typeof BUNDLE !== "undefined" && BUNDLE
+        ? // bundled, the plugin's lazy ast function is already the thunk
+          (stdlibAst as () => CSTNode<any>)
+        : () =>
+              (cachedStdlibCST ??= condenseCST(
+                  parseToCST(
+                      // unbundled, the .bk import is the file's path
+                      readFileSync(stdlibAst as unknown as string, "utf8"),
+                      new URL("core:builtins/stdlib.bk"),
+                      0,
+                      "exprs",
+                      backolonGrammar,
+                      "exprs",
+                  ),
+              ));
+
 export const createBuiltinsModule = (vm: BackolonVM) => {
     const builtins = moduleHelper(
         vm,
@@ -491,6 +537,7 @@ Not to be confused with the [[NotImplemented]] singleton, which protocol methods
 .class
 ..extends MathError`,
         },
+        stdlibCST,
     );
     // Builtins is the root of everything
     (builtins.parents as any) = [];

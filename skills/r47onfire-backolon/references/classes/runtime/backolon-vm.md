@@ -10,7 +10,7 @@ audit events.
 constructor(importer: Importer): BackolonVM
 ```
 **Properties:**
-- `builtins: Module`
+- `builtins: LazyBuiltinModule`
 - `importer: Importer`
 - `modules: Record<string, Module>`
 **Methods:**
@@ -24,6 +24,7 @@ is fired _before_ the new hook is added, again to prevent infinite
 recursion).
 - `emit(name: keyof BackolonAuditEvents, arg?: any): void`
 - `getModule(resolved: URL): Module | undefined`
+- `cacheModule<T>(mod: T): T` — Register a module in the cache under its id, and return it.
 - `createAndCacheModule(name: URL, parent: Module | null): Module`
 - `anonymousModule(): Module` — Creates a fresh module that belongs to no file and is registered nowhere,
 used for code run directly, with no module of its own (a form handed to

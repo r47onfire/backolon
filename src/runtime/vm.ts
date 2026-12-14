@@ -1,7 +1,5 @@
 import { EventDispatcher, insertionSort } from "@r47onfire/game-math";
-import { CSTNode, parseToCST } from "@r47onfire/nebula";
-import { condenseCST } from "@r47onfire/nebula/compile";
-import { readFileSync } from "fs";
+import { CSTNode } from "@r47onfire/nebula";
 import {
     BaseBackolonError,
     BSyntaxError,
@@ -13,19 +11,16 @@ import { StackEntryKind } from "../errors/compress";
 import { type Callable, type WrapperClass } from "../obj/protocol";
 import { isWrapper, TailCall } from "../obj/wrapper";
 import { BackolonAuditEvents } from "./audit";
-import { backolonGrammar } from "./builtins/grammar";
 import { callValue } from "./call";
 import { Context } from "./context";
 import { Env } from "./env";
 import { Yielded } from "./generator";
 import { Importer } from "./modules/importer";
 import { loadModuleText } from "./modules/loader";
-import { currentModule, Module } from "./modules/module";
+import { currentModule, LazyBuiltinModule, Module } from "./modules/module";
 import { createBuiltinsModule, createSysModule } from "./stdlib";
 import { TaskEvents } from "./taskEvents";
 import { handleError, upgradeError } from "./trycatch";
-// @ts-expect-error
-import stdlibAst from "./stdlib.bk";
 
 /**
  * A unit of Backolon evaluation: JS-yields promise parks for the task driver to
@@ -41,22 +36,24 @@ export abstract class BackolonVM extends EventDispatcher<
     BackolonAuditEvents,
     void
 > {
-    builtins: Module;
+    builtins: LazyBuiltinModule;
     constructor(public importer: Importer) {
         super();
+        // stdlib.bk is the builtins module's Backolon body, supplied as a
+        // thunk like any lazy builtin module's -- but builtins is the root
+        // of everything, so its body runs eagerly here instead of on first
+        // import.
         this.builtins = createBuiltinsModule(this);
-        this.modules[this.builtins.id.href] = this.builtins;
         createSysModule(this);
-        this.#loadStdlib();
+        // Force the module to be loaded.
+        const task = new Task(this, "__builtins__", 0);
+        task.gen = this.builtins.ensureLoaded(
+            new Context(task, this.builtins, null, null),
+        );
+        task.step();
+        while (!task.done) task.sync();
     }
     modules: Record<string, Module> = {};
-    /** Load stdlib.bk as an addendum to the builtins module */
-    #loadStdlib() {
-        this.eval(stdlibCST(), this.builtins, this.builtins);
-        // the addendum's bindings are constants, like the native ones
-        const { bindings, constants } = this.builtins;
-        bindings.keys().forEach((k) => constants.add(k));
-    }
     /** Script audit hooks, in registration order (see addAuditHook). */
     #auditHooks: Callable<any, any>[] = [];
     /** Whether script audit hooks are currently running (see {@link emit}). */
@@ -89,12 +86,12 @@ export abstract class BackolonVM extends EventDispatcher<
     getModule(resolved: URL) {
         return this.modules[resolved.href];
     }
+    /** Register a module in the cache under its id, and return it. */
+    cacheModule<T extends Module>(mod: T): T {
+        return (this.modules[mod.id.href] = mod);
+    }
     createAndCacheModule(name: URL, parent: Module | null) {
-        return (this.modules[name.href] = new Module(
-            [this.builtins],
-            name,
-            parent,
-        ));
+        return this.cacheModule(new Module([this.builtins], name, parent));
     }
     #anonymousCount = 0;
     /**
@@ -589,29 +586,3 @@ export class Task extends EventDispatcher<TaskEvents> {
         }
     }
 }
-
-// Provided by build script
-declare global {
-    const BUNDLE: boolean | undefined;
-}
-/**
- * The parsed stdlib.bk. Bundled, the .bk plugin already turned it into a frozen
- * CST; unbundled, parse the file text here, at most once per process (parsing
- * per VM made the test suite take minutes).
- */
-const stdlibCST =
-    typeof BUNDLE !== "undefined" && BUNDLE
-        ? (stdlibAst as () => CSTNode<any>)
-        : ((): CSTNode<any> => {
-              return condenseCST(
-                  parseToCST(
-                      // unbundled, the .bk import is the file's path
-                      readFileSync(stdlibAst as unknown as string, "utf8"),
-                      new URL("core:builtins/stdlib.bk"),
-                      0,
-                      "exprs",
-                      backolonGrammar,
-                      "exprs",
-                  ),
-              );
-          });

@@ -112,9 +112,9 @@ describe("generators", () => {
         expect(() => vm.evalStr("yield 1", {}, true)).toThrow(
             "backolon.eval.yield_outside_generator",
         );
-        expect(() =>
-            vm.evalStr("let f = fn() yield 1\nf()", {}, true),
-        ).toThrow("backolon.eval.yield_outside_generator");
+        expect(() => vm.evalStr("let f = fn() yield 1\nf()", {}, true)).toThrow(
+            "backolon.eval.yield_outside_generator",
+        );
     });
 
     testTest(test, "gen of a non-function is an error", (vm) => {

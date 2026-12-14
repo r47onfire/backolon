@@ -160,6 +160,50 @@ there are watchers defined for the value, it runs those too.
 - `delete(name: Identifier, ctx: Context): Generator<PromiseLike<any> | Yielded, any, any>` — Removes the named binding from the scope that defines it. Constants
 (including unshadowables) cannot be removed.
 
+### `LazyBuiltinModule`
+A builtin module whose Backolon body is loaded lazily: the native bindings
+are installed up front by the Javascript bundle, but the body -- supplied as
+a thunk returning its parsed CST, the shape the .bk plugin's lazy exports
+take -- is only called for and run the first time the module is imported.
+That allows split TS+Backolon modules, and pure-Backolon ones (no native
+bindings at all), without paying to deserialize or run bodies nobody
+imports.
+
+Bindings the body defines become constants, like the native ones. If the body
+throws, the module stays unloaded and a later import retries from the thunk
+(bindings defined before the throw remain).
+*extends `Module`*
+```ts
+constructor(builtins: Env[], id: URL, parent: Module | null, loadBody?: () => CSTNode<any>): LazyBuiltinModule
+```
+*Inherits 16 properties from `Module` — see [`Module`](../module.md)*
+**Methods:**
+- `ensureLoaded(ctx: Context): TaskGen<void>` — Run the body if it has not run yet. Called by the importer on first
+import; re-entering while the body is running (the body importing itself,
+directly or through a chain the importer did not catch) is a circular
+import.
+- `includeSyntax(module: Module): void` — Apply another module's recorded grammar patches to this one.
+- `find(name: Identifier): Env | undefined` — Returns the Env in which the given variable is defined.
+- `watch(name: Identifier, handler: Callable<Signature<[], never, [], never>, void>): () => void` — Registers a handler block to be run whenever the named variable is
+assigned in this environment (reactive `always`-style watchers). Returns
+a handle that removes the watcher when called.
+- `get(name: Identifier): [value: any, exists: boolean]` — Look up the value, and return its value and whether it exists or not
+- `addG(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any> | Yielded, any, any>` — Defines the value in this scope. Note: bailing on trying to redefine a
+constant is not checked here. Only unshadowables is checked
+here.
+- `add(name: Identifier, value: any): void` — Like addG, but doesn't do any error checking at all.
+- `constG(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any> | Yielded, void, any>` — Defines the constant in this scope (always succeeds). Note: bailing on
+trying to reassign a constant is not checked here.
+- `const(name: Identifier, value: any): void` — Like constG, but doesn't do any error checking at all.
+- `reserveG(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any> | Yielded, void, any>` — Defines the constant in this scope that can't be shadowed (always
+succeeds). Note: Note: bailing on trying to reassign a constant is not
+checked here.
+- `reserve(name: Identifier, value: any): void` — Like reserveG, but doesn't do any error checking at all.
+- `set(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any> | Yielded, any, any>` — Finds the scope in which this value is defined, and sets it there. If
+there are watchers defined for the value, it runs those too.
+- `delete(name: Identifier, ctx: Context): Generator<PromiseLike<any> | Yielded, any, any>` — Removes the named binding from the scope that defines it. Constants
+(including unshadowables) cannot be removed.
+
 ### `Resolver`
 Strategy for turning an import specifier into candidate file URLs.
 Implementations yield candidates in preference order; the importer uses the

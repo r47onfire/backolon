@@ -15,7 +15,7 @@ import {
     JSONModuleLoader,
     Loader,
 } from "./loader";
-import { Module } from "./module";
+import { LazyBuiltinModule, Module } from "./module";
 import { Resolver } from "./resolver";
 
 /**
@@ -47,6 +47,18 @@ export class Importer {
         for (let resolved of this.resolver.resolve(path)) {
             let m = ctx.task.vm.getModule(resolved);
             if (m) {
+                if (m instanceof LazyBuiltinModule && !m.loaded && !m.parent) {
+                    // first import of a lazy builtin module: run its body
+                    // now, with parent set so a body importing itself (or a
+                    // chain back to it) reads as a circular import below
+                    m.parent = parent ?? m;
+                    try {
+                        yield* m.ensureLoaded(ctx);
+                    } finally {
+                        m.parent = null;
+                    }
+                    return m;
+                }
                 if (asMain) {
                     return yield* handleError(
                         ctx,
