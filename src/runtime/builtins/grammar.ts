@@ -222,7 +222,7 @@ Its value is the last expression's value, or null when there are no expressions.
     },
     next_expr: {
         doc: `Zero or one expression.
-The module loader parses and evaluates one statement at a time with this rule, so a \`use()\` call can change the grammar for the statements after it.
+The module loader parses and evaluates one statement at a time with this rule, so a ''use()'' call can change the grammar for the statements after it.
 .parent exprs`,
         // nonempty: a round must consume something, so unparseable text
         // error-recovers into a BAD node instead of being silently
@@ -262,13 +262,13 @@ A block expression or a simple expression.
     },
     strong_block: {
         doc: `A block expression that can only be a standalone construct, never an implicit-call argument or an operator operand.
-Currently the only member is \`do\`.
+Currently the only member is ''do''.
 .parent block_expr`,
         def: alt(rule("do")),
     },
     let: {
         doc: `Declares bindings.
-Without an \`in\`, the bindings go into the current scope. With \`in\` (and a body), they are scoped to the body.
+Without an ''in'', the bindings go into the current scope. With ''in'' (and a body), they are scoped to the body.
 A bare name is initialized with null.
 The left side may be a destructuring pattern.
 A parenthesized name before the bindings makes it a named let: that name is a recursive loop function over the bindings.
@@ -293,7 +293,7 @@ A parenthesized name before the bindings makes it a named let: that name is a re
         run: makeFormFunc(simpleLetImpl),
     },
     let_header: {
-        doc: `The bindings of a let, up to the \`in\` or the end of the statement.
+        doc: `The bindings of a let, up to the ''in'' or the end of the statement.
 .parent let`,
         def: bind(
             "guard",
@@ -344,7 +344,7 @@ Without a value it starts as null.
         ),
     },
     let_assign_op: {
-        doc: `The \`=\` of a let binding.
+        doc: `The ''='' of a let binding.
 .parent let_binding`,
         def: alt(rule("normal_assign")),
     },
@@ -378,7 +378,7 @@ The parenthesized name is bound to a recursive function over the bindings, so ca
     },
     if: {
         doc: `A conditional, as a block form.
-The \`then\` or \`else\` is optional.
+The ''then'' or ''else'' is optional.
 The value is the taken branch's value, or null when no branch is taken.
 .parent block_expr`,
         def: ssep(
@@ -432,7 +432,7 @@ The loop's value is the last body value, the break value, or null if the body ne
     },
     for: {
         doc: `Iterates an iterable object.
-Works with anything implementing the iteration protocol: \`__iter__\` returns an iterator whose \`__next__\` returns items until it returns [[Ellipsis]].
+Works with anything implementing the iteration protocol: ''__iter__'' returns an iterator whose ''__next__'' returns items until it returns [[Ellipsis]].
 The left side is a pattern each item is destructured into.
 See [[gen]].
 .parent block_expr
@@ -451,7 +451,7 @@ See [[gen]].
     },
     trycatch: {
         doc: `Runs the guarded body, and handles errors.
-\`catch\` blocks handle matched errors; the \`else\` block run when no error occurred; the \`finally\` block always runs at the end whether there was an error or not.
+''catch'' blocks handle matched errors; the ''else'' block run when no error occurred; the ''finally'' block always runs at the end whether there was an error or not.
 .parent block_expr`,
         def: ssep(
             rule("blank"),
@@ -478,7 +478,7 @@ See [[gen]].
     },
     trycatch_handler: {
         doc: `One catch handler of a try.
-The guard expression looks like \`name = class\`; if the error thrown is an instance of \`class\`, then the value will be bound to \`name\` within the handler block.
+The guard expression looks like ''name = class''; if the error thrown is an instance of ''class'', then the value will be bound to ''name'' within the handler block.
 The name binding is optional.
 .parent trycatch
 .injected resume(value) - Resumes the error value with a `,
@@ -524,7 +524,7 @@ Run whenever the try finishes, error or not.
     },
     with: {
         doc: `A context manager block.
-The value given as the manager has \`__enter__()\` called before the body and \`__exit__()\` after, however the body finishes. Naming a target binds \`__enter__\`'s result to it. \`__exit__\` returning truthy suppresses an error from the body; falsy lets an outer handler resume back into the body.
+The value given as the manager has ''__enter__()'' called before the body and ''__exit__()'' after, however the body finishes. Naming a target binds ''__enter__'''s result to it. ''__exit__'' returning truthy suppresses an error from the body; falsy lets an outer handler resume back into the body.
 .parent block_expr`,
         def: ssep(
             rule("blank"),
@@ -535,7 +535,7 @@ The value given as the manager has \`__enter__()\` called before the body and \`
     },
     fn: {
         doc: `Creates a function.
-Parameters may have defaults (\`name = value\`), be rest (\`...name\`) or keyword-rest (\`...:name\`), be macro (\`\\\`name\`, receiving the unevaluated form) or block (\`^name\`) parameters, or declare enum options (\`name: [options]\`).
+Parameters may have defaults (''name = value''), be rest (''...name'') or keyword-rest (''...:name''), be macro (''\`name'', receiving the unevaluated form) or block (''^name'') parameters, or declare enum options (''name: [options]'').
 If the body's first element is a pure literal string, it is the function's docstring.
 .parent block_expr
 .injected return(value) - returns from the call immediately with the given value.`,
@@ -583,7 +583,7 @@ A sequence of statements as one expression, whose value is the last expression's
     },
     body_exprs: {
         doc: `Parameterized rule used for most block expressions' bodies.
-Accepts a single expression on the same line, or a statement list running to the \`end\` parameter.
+Accepts a single expression on the same line, or a statement list running to the ''end'' parameter.
 .parent block_expr
 .param end - rule that ends the block when matched
 .param consume - whether to consume the end marker`,
@@ -674,7 +674,7 @@ Typically composed of binary operators.
 .param op - the actual operator symbol
 .param lhs - rule defining what can appear on the left side of this operator
 .param rhs - rule defining what can appear on the right side of this operator
-.param guard - matched right after the op and ignored, used to check for things that cannot come right after this op, such as \`=\` which should parse as compound assignment instead`,
+.param guard - matched right after the op and ignored, used to check for things that cannot come right after this op, such as ''='' which should parse as compound assignment instead`,
         params: ["nomatch", "op", "lhs", "rhs", "guard"],
         def: alt(
             adopt(
@@ -767,7 +767,7 @@ The ?.. form skips subsequent sections when the receiver is nullish.
     // left associative
     pipe: {
         doc: `Piping values through expressions.
-The right side is evaluated with \`it\` bound to the left side's value (per element, for the collection forms).
+The right side is evaluated with ''it'' bound to the left side's value (per element, for the collection forms).
 .parent simple_expr
 .operator binary
 ..associativity left
@@ -793,28 +793,28 @@ The right side is evaluated with \`it\` bound to the left side's value (per elem
     },
     normal_pipe: {
         doc: `Simple pipe.
-Evaluates the right side with \`it\` bound to the left side's value.
+Evaluates the right side with ''it'' bound to the left side's value.
 .parent pipe_op`,
         def: op("operator", "|>"),
         run: makeFormFunc(normalPipeImpl),
     },
     filter_pipe: {
         doc: `Filter pipe.
-Keeps the elements the right side, evaluated with \`it\` bound to each element, is truthy for.
+Keeps the elements the right side, evaluated with ''it'' bound to each element, is truthy for.
 .parent pipe_op`,
         def: op("operator", "|?>"),
         run: makeFormFunc(filterPipeImpl),
     },
     map_pipe: {
         doc: `Map pipe.
-Evaluates the right side with \`it\` bound to each element, collecting the results into a new list.
+Evaluates the right side with ''it'' bound to each element, collecting the results into a new list.
 .parent pipe_op`,
         def: op("operator", "|*>"),
         run: makeFormFunc(mapPipeImpl),
     },
     reduce_pipe: {
         doc: `Reduce pipe.
-Folds the elements into an accumulator starting at the seed, evaluating the right side with \`_\` as the accumulator and \`it\` as each element.
+Folds the elements into an accumulator starting at the seed, evaluating the right side with ''_'' as the accumulator and ''it'' as each element.
 .parent pipe_op`,
         def: seq(
             op("operator", "|+>"),
@@ -874,7 +874,7 @@ Constructs an instance of the callee.
     implicit_call: {
         doc: `A call without parentheses
 The callee is followed by comma-separated arguments on the same line.
-It nests to the right, so \`f g h\` is \`f(g(h))\`; write \`f g, h\` for \`f(g, h)\`.
+It nests to the right, so ''f g h'' is ''f(g(h))''; write ''f g, h'' for ''f(g, h)''.
 .parent simple_expr
 .operator binary
 ..associativity right
@@ -1023,7 +1023,7 @@ Assigns the left side's value to the target on the right.
     },
     arrow: {
         doc: `The reverse assignment operator.
-\`value -> target\` assigns value to target.
+''value -> target'' assigns value to target.
 .parent assign_rev_op`,
         def: op("operator", "->"),
         run: makeFormFunc(assignRevImpl),
@@ -1090,14 +1090,14 @@ The left side may be a destructuring pattern.
     // name already says which operation it is
     logical_and_assign: {
         doc: `Logical and assignment, short-circuiting.
-In \`a &&= b\`, if a is truthy, evaluates b and assigns the result to a.
+In ''a &&= b'', if a is truthy, evaluates b and assigns the result to a.
 .parent assign_op`,
         def: seq(ignored(rule("logical_and")), ignored(rule("normal_assign"))),
         run: makeAugmentedAssignment("&&"),
     },
     logical_or_assign: {
         doc: `Logical or assignment, short-circuiting.
-In \`a ||= b\`, if a is falsy, evaluates b and assigns the result to a.
+In ''a ||= b'', if a is falsy, evaluates b and assigns the result to a.
 .parent assign_op`,
         def: seq(ignored(rule("logical_or")), ignored(rule("normal_assign"))),
         run: makeAugmentedAssignment("||"),
@@ -1250,7 +1250,7 @@ The right side is evaluated only when the left is falsy, and the result is the d
     // chain associative
     comparison: {
         doc: `Comparisons.
-\`a < b < c\` means \`a < b && b < c\`, except b is only evaluated once.
+''a < b < c'' means ''a < b && b < c'', except b is only evaluated once.
 .parent simple_expr
 .operator binary
 ..associativity chain
@@ -1324,7 +1324,7 @@ The right side is evaluated only when the left is falsy, and the result is the d
     // nothing else can be swallowed into it
     predicate: {
         doc: `A predicate test.
-\`a is b\` is equivalent to a function call: \`bool(b(a))\`.
+''a is b'' is equivalent to a function call: ''bool(b(a))''.
 .parent simple_expr
 .operator binary
 ..associativity left
@@ -1693,7 +1693,7 @@ Constructs an instance of the callee.
     // primary
     indexing: {
         doc: `Member-access dotted path.
-Each link reads a member of the value so far, with \`?.\` links short-circuiting the rest of the chain on nullish values.
+Each link reads a member of the value so far, with ''?.'' links short-circuiting the rest of the chain on nullish values.
 .parent simple_expr`,
         def: alt(
             seq(
@@ -1950,13 +1950,13 @@ Reads the value it points at.
     },
     sym: {
         doc: `Turn the name into an interned symbol.
-See [\`Symbol.for\`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Symbol/for).
+See [''Symbol.for''](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Symbol/for).
 .parent member_prefix_op`,
         def: op("operator", ":"),
     },
     unique_sym: {
         doc: `Turns the name into an non-interned symbol.
-See [\`Symbol()\`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Symbol/Symbol), as opposed to [[sym]].
+See [''Symbol()''](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Symbol/Symbol), as opposed to [[sym]].
 .parent member_prefix_op`,
         def: op("operator", "::"),
     },
@@ -2005,7 +2005,7 @@ Automatically upgraded to a BigInt if the value is too large for a plain number.
     },
     hex: {
         doc: `Hexadecimal integer literal.
-Starts with \`0x\`. Case insensitive.
+Starts with ''0x''. Case insensitive.
 .parent int`,
         literal: true,
         def: seq(ignored(lit("0x")), cut(2), regex(/[a-f0-9]+/i)),
@@ -2014,7 +2014,7 @@ Starts with \`0x\`. Case insensitive.
     },
     bin: {
         doc: `Binary integer literal.
-Starts with \`0b\`.
+Starts with ''0b''.
 .parent int`,
         literal: true,
         def: seq(ignored(lit("0b")), cut(2), regex(/[01]+/i)),
@@ -2033,7 +2033,7 @@ Leading zeros are not allowed.
         }),
     },
     exp: {
-        doc: `Floating point number in C's \`%e\` format.
+        doc: `Floating point number in C's ''%e'' format.
 Leading zeros are not allowed, but a leading decimal point is.
 .parent float`,
         literal: true,
@@ -2330,7 +2330,7 @@ This is the namesake of Backolon.
     },
     quasiquote: {
         doc: `Quasiquote template.
-Returns a template Block holding the forms, with \`$\` [[unquote]]s evaluated and spliced in during construction of the block.
+Returns a template Block holding the forms, with ''$'' [[unquote]]s evaluated and spliced in during construction of the block.
 .parent atom`,
         def: tag(
             "quoted",

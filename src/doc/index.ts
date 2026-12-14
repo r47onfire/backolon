@@ -426,7 +426,9 @@ export const parseHeaderAndSummary = (
 
 /**
  * Parses the inline markup of a single line into {@link DocNode}s. Supports
- * `**bold**`, `*italic*`, `` `code` ``, `[[reference]]`s (optionally
+ * `**bold**`, `*italic*`, wiki-style `''code''` (a single `'` is literal, so
+ * apostrophes are fine, and a backtick is literal too since they are used for
+ * macro parameters, as in `` `name ``), `[[reference]]`s (optionally
  * `[[display#path]]`, where path is a full dotted anchor like
  * `core:builtins.__grammar__.while`), and Markdown-style external links
  * `[display](url)` -- the display is itself inline markup, rendered as normal
@@ -523,16 +525,17 @@ export const parseInline = (s: string): DocNode[] => {
             i++;
             continue;
         }
-        // `code`
-        if (s.startsWith("`", i)) {
+        // ''code'' (wiki-style; a lone ' is an apostrophe, a backtick is a
+        // macro parameter marker -- both literal)
+        if (s.startsWith("''", i)) {
             const top = last(stack)! as DocNode;
             if (isArray(top) && top[0] === "c") stack.pop();
             else startNode("c");
-            i++;
+            i += 2;
             continue;
         }
         // plain text to next delimiter
-        const next = s.slice(i).search(/(\*\*|[*`\[\\])/);
+        const next = s.slice(i).search(/(\*\*|[*\[\\]|'')/);
         const end = next === -1 ? s.length : i + max(next, 1);
         pushText(s.slice(i, end));
         i = end;

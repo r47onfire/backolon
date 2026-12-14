@@ -7,18 +7,23 @@ describe("inline parsing", () => {
         ["nothing", "a", ["a"]],
         ["italic", "*a* b", [["i", "a"], " b"]],
         ["bold", "**a** b", [["b", "a"], " b"]],
-        ["code", "`a` b", [["c", "a"], " b"]],
-        ["nesting 1", "*`a` b*", [["i", ["c", "a"], " b"]]],
-        ["nesting 2", "*`*a* b` c", [["i", ["c", ["i", "a"], " b"], " c"]]],
+        ["code", "''a'' b", [["c", "a"], " b"]],
+        ["nesting 1", "*''a'' b*", [["i", ["c", "a"], " b"]]],
+        ["nesting 2", "*''*a* b'' c", [["i", ["c", ["i", "a"], " b"], " c"]]],
         ["pathological nesting", "***a***b*c**d*e**", [["b", ["i", "a", ["b", ["i", "b"], "c"], "d"], "e"]]],
-        ["code does not trump nesting", "`*a* b`", [["c", ["i", "a"], " b"]]],
-        ["code can still have escapes inside", "`\\*a\\* b`", [["c", "*a* b"]]],
+        ["code does not trump nesting", "''*a* b''", [["c", ["i", "a"], " b"]]],
+        ["code can still have escapes inside", "''\\*a\\* b''", [["c", "*a* b"]]],
         ["ref parse 1", "[[abc3!`***$*]]", [["r", "abc3!`***$*"]]],
         ["ref parse 2", "[[ref#path#hash]]", [["r", "ref", "path#hash"]]],
         ["ref parse 3", "[[ref#group:path]]", [["r", "ref", "group:path"]]],
         ["ref parse 4", "[[ref:ref]]", [["r", "ref:ref"]]],
         ["ref parse 5", "[[ref:name#group:path#hash]]", [["r", "ref:name", "group:path#hash"]]],
-        ["ref parse inside code", "`(a[[b]])`", [["c", "(a", ["r", "b"], ")"]]],
+        ["ref parse inside code", "''(a[[b]])''", [["c", "(a", ["r", "b"], ")"]]],
+        ["apostrophe is literal", "don't panic", ["don't panic"]],
+        ["apostrophe inside code", "''don't'' panic", [["c", "don't"], " panic"]],
+        ["backtick is literal (macro param)", "a `name b", ["a `name b"]],
+        ["backtick inside code", "''`name'' b", [["c", "`name"], " b"]],
+        ["escaped quote pair is literal", String.raw`\''not code\''`, ["''not code''"]],
     ])("%s", (_, input, expected) => {
         expect(parseInline(input)).toEqual(expected);
     });
@@ -132,7 +137,7 @@ test("a lambda's first literal string is its docstring", () => {
 test("external links in doc markup", () => {
     // Markdown-style, display is normal markup (not code-styled)
     expect(parseInline('see ["Well Done" **idea**](https://example.com/a_(b)) end')).toEqual(["see ", ["a", "https://example.com/a_(b)", '"Well Done" ', ["b", "idea"]], " end"]);
-    expect(parseInline("[`code`](https://example.com)")).toEqual([["a", "https://example.com", ["c", "code"]]]);
+    expect(parseInline("[''code''](https://example.com)")).toEqual([["a", "https://example.com", ["c", "code"]]]);
     // escaped paren in URL
     expect(parseInline(String.raw`[a](https://x/a\)b)`)).toEqual([["a", "https://x/a)b", "a"]]);
     // references unchanged

@@ -192,7 +192,7 @@ export const boolBuiltin = new Builtin(
     },
     ONE_ARG_SIG,
     `Returns the truthiness of a value.
-\`false\`, \`null\`, \`undefined\`, zero, and empty containers are falsy; everything else is truthy. A value can decide for itself with a \`__bool__\` method; if that returns [[NotImplemented]], emptiness decides instead.
+''false'', ''null'', ''undefined'', zero, and empty containers are falsy; everything else is truthy. A value can decide for itself with a ''__bool__'' method; if that returns [[NotImplemented]], emptiness decides instead.
 .func bool(x)
 ..param {any} x - the value to test
 ..returns {boolean} whether the value is truthy`,
@@ -205,8 +205,8 @@ export const addAuditHookBuiltin = new Builtin(
     },
     ONE_ARG_SIG,
     `Register a function as an audit hook.
-The hook is called synchronously, as \`hook(event, payload)\`, on every audit event: operations that reach outside the sandbox, such as reading or writing a host object's properties (\`object_get_prop\`, \`object_set_prop\`, \`object_del_prop\`), calling or constructing JavaScript functions (\`call_js_function\`, \`construct_js_function\`), and loop iterations (\`loop_check\`; payload is the iteration count).
-Registering a hook is itself audited (the \`add_audit_hook\` event).
+The hook is called synchronously, as ''hook(event, payload)'', on every audit event: operations that reach outside the sandbox, such as reading or writing a host object's properties (''object_get_prop'', ''object_set_prop'', ''object_del_prop''), calling or constructing JavaScript functions (''call_js_function'', ''construct_js_function''), and loop iterations (''loop_check''; payload is the iteration count).
+Registering a hook is itself audited (the ''add_audit_hook'' event).
 Hooks are not re-entered while they run.
 .func add_audit_hook(hook)
 ..param {function} hook - called with the event name and payload on every audit event
@@ -256,11 +256,11 @@ export const genBuiltin = new Builtin(
     },
     ONE_ARG_SIG,
     `Turn a function into a generator function.
-Calling the result does not run the body; it returns a generator whose \`__next__(send?)\` runs the body to its next [[yield]] and returns the yielded value, or [[Ellipsis]] once the body finishes (the body's return value is discarded). The argument of \`__next__\` becomes the value of the [[yield]] form it resumes. A [[for]] loop drives a generator for you, and the generator function itself is iterable when it takes no arguments.
+Calling the result does not run the body; it returns a generator whose ''__next__(send?)'' runs the body to its next [[yield]] and returns the yielded value, or [[Ellipsis]] once the body finishes (the body's return value is discarded). The argument of ''__next__'' becomes the value of the [[yield]] form it resumes. A [[for]] loop drives a generator for you, and the generator function itself is iterable when it takes no arguments.
 .func gen(fn)
 ..param {function} fn - the function whose body becomes the generator body; it may use [[yield]]
 ..returns {function} the generator function, with the same parameters, closure, and docstring
-..throws [[TypeError]] - the argument is not a function defined with \`fn\``,
+..throws [[TypeError]] - the argument is not a function defined with ''fn''`,
 );
 
 export const yieldBuiltin = new Builtin(
@@ -291,7 +291,7 @@ Only meaningful inside a function wrapped in [[gen]].
 Yielding outside a generator is an error.
 .func yield(value)
 ..param {any} [value=undefined] - The value to yield - can be a special value from [[from]] if multiple values need to be yielded at once
-..returns {any} - whatever was sent back in to the generator via the \`__next__\` method
+..returns {any} - whatever was sent back in to the generator via the ''__next__'' method
 ..throws [[RuntimeError]] - if called from outside of a generator`,
 );
 
@@ -324,7 +324,7 @@ export const throwBuiltin = new Builtin(
     ONE_ARG_SIG,
     `Raise an error, as if it had just occurred here.
 The error goes through the usual handler machinery, so an enclosing try can catch it -- and resume it, in which case the resume value is the value of the throw call.
-Construct errors with the error classes, e.g. \`throw ValueError::()\` or with a message key and offense, \`throw KeyError::("backolon.eval.no_key", [map, key])\`.
+Construct errors with the error classes, e.g. ''throw ValueError::()'' or with a message key and offense, ''throw KeyError::("backolon.eval.no_key", [map, key])''.
 .func throw(error)
 ..param {BaseBackolonError} error - the error instance to raise
 ..returns {any} the resume value, if a handler resumes the throw
@@ -379,7 +379,7 @@ export const macroBuiltin = new Builtin(
         byName: { form: { kind: "macro" } },
     } as Signature<["form"], never, [], never>,
     `Wrap a form to be evaluated where the result lands, not here.
-Returning \`macro(form)\` from a function makes the call evaluate form in the caller's environment, like a macro expansion: names in form resolve at the call site, not in the function. The form can be a template \`{...}\` (its unquotes run here, embedding values), a quoted form, or a macro parameter forwarded as-is.
+Returning ''macro(form)'' from a function makes the call evaluate form in the caller's environment, like a macro expansion: names in form resolve at the call site, not in the function. The form can be a template ''{...}'' (its unquotes run here, embedding values), a quoted form, or a macro parameter forwarded as-is.
 .func macro(form)
 ..param {block | string | CSTNode} form - the form to expand at the receiving site; a string is a quoted name
 ..returns {any} whatever form evaluates to where it lands
@@ -455,23 +455,23 @@ export const createBuiltinsModule = (vm: BackolonVM) => {
         },
         {
             NotImplemented: `The singleton a protocol method returns to decline an operation.
-When a dunder method returns \`NotImplemented\`, the operation falls back to the other operand's reflected method, and fails if neither side handles it.
+When a dunder method returns ''NotImplemented'', the operation falls back to the other operand's reflected method, and fails if neither side handles it.
 .value
 .throws [[TypeError]] - when testing for truthiness`,
             Ellipsis: `The exhaustion sentinel.
-An iterator's \`__next__\` returns Ellipsis when there are no more items.
+An iterator's ''__next__'' returns Ellipsis when there are no more items.
 Based on Bob Nystrom's ["Well Done" sentinel idea](https://journal.stuffwithstuff.com/2013/04/17/well-done/).
 You can [[yield]] it manually to stop iteration early.
 .value
 .throws [[TypeError]] - when testing for truthiness`,
-            URL: `The global Javascript [\`URL\`](https://developer.mozilla.org/en-US/docs/Web/API/URL/URL) object.
-Construct one with \`URL::("...")\`, or \`URL::("relative", base)\`.
+            URL: `The global Javascript [''URL''](https://developer.mozilla.org/en-US/docs/Web/API/URL/URL) object.
+Construct one with ''URL::("...")'', or ''URL::("relative", base)''.
 .class
 ..param {string | URL} url - the URL to parse, absolute unless a base is given
 ..param {string | URL} [base=undefined] - what a relative url is resolved against`,
             BaseBackolonError: `The base class of any error a Backolon program can throw or catch.
 .class
-..prop {string} message - the error's message key, such as \`backolon.eval.no_attribute\`
+..prop {string} message - the error's message key, such as ''backolon.eval.no_attribute''
 ..prop {string} name - the error class's name
 ..prop {any[]} offense - the values that caused the error, which the message template is filled in from`,
             BackolonError: `The base class for ordinary errors.
@@ -587,7 +587,7 @@ Importing a module adds it here; the builtins module and this module are already
             byteorder: `The host's byte order: "little" or "big".
 .value {string}`,
             features: `A set of trait names describing this implementation and its host: the implementation, runtime, platform, and architecture, omitting whatever the host does not report.
-Test for a trait with \`in\` or \`has\`, as in \`sys.features has "linux"\`.
+Test for a trait with ''in'' or ''has'', as in ''sys.features has "linux"''.
 .value {[[Set#core:builtins.__grammar__.rich_collection]]<string>}`,
         },
     );
