@@ -10,7 +10,7 @@ import { BuildConfig } from "bun";
 const stdlibFallbackFix = {
     name: "stdlib-fallback-fix",
     setup(build: any) {
-        build.onLoad({ filter: /core\/builtins\.ts$/ }, async (args: any) => {
+        build.onLoad({ filter: /core\/[^\/]+\.ts$/ }, async (args: any) => {
             return {
                 contents: (await Bun.file(args.path).text())
                     .replace(/import.+?"node:fs";/, "// fs import removed")
