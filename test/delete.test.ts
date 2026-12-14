@@ -2,7 +2,7 @@ import { parseToCST } from "@r47onfire/nebula";
 import { condenseCST } from "@r47onfire/nebula/compile";
 import { expect, test } from "bun:test";
 import { Context, deleteRef, Module, Ref, Task, type TaskGen } from "../src";
-import { drive, evalIn, makeBareVM } from "./utils";
+import { drive, evalIn, makeBareVM, testTest } from "./utils";
 
 test("__delattr__", () => {
     const vm = makeBareVM();
@@ -101,5 +101,26 @@ test("errors", () => {
     const ctx = new Context(task, mod, null, null);
     expect(() => drive(new PlainRef().del(ctx))).toThrow(
         "backolon.eval.not_deletable",
+    );
+});
+
+testTest(test, "del builtin", (vm) => {
+    expect(evalIn(vm, "let x = 1\ndel x\nlet x = 2\nx")).toBe(2);
+    expect(() => evalIn(vm, "let y = 1\ndel y\ny")).toThrow(
+        "backolon.variable.nonexistent",
+    );
+    expect(evalIn(vm, "let o = [a: 1, b: 2]\ndel o.a\no.b")).toBe(2);
+    expect(() => evalIn(vm, "let o = [a: 1, b: 2]\ndel o.a\no.a")).toThrow(
+        "backolon.eval.no_attribute",
+    );
+    expect(evalIn(vm, 'let o = [a: 1]\ndel o.("a")\no.("a")')).toBeUndefined();
+    // a reference value deletes through itself
+    expect(evalIn(vm, "let x = 1\ndel(&x)\nlet x = 3\nx")).toBe(3);
+    expect(() => evalIn(vm, "let x = 1\nlet r = &x\ndel(*r)\nx")).toThrow(
+        "backolon.variable.nonexistent",
+    );
+    expect(() => evalIn(vm, "del 5")).toThrow("backolon.del.not_a_reference");
+    expect(() => evalIn(vm, "del fixed", {}, { fixed: 1 })).toThrow(
+        "backolon.variable.readonly",
     );
 });

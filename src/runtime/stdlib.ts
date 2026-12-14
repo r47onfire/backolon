@@ -27,7 +27,9 @@ import {
 import { Builtin, ONE_ARG_SIG, Signature } from "../obj/builtin_function";
 import { Ellipsis, NotImplemented } from "../obj/no_truth_value";
 import { bool, type Callable } from "../obj/protocol";
-import { MacroWrapper } from "../obj/wrapper";
+import { Ref } from "../obj/ref";
+import { callValue } from "./call";
+import { MacroWrapper, RefWrapper } from "../obj/wrapper";
 import { Identifier, objectEntries, Writable } from "../utils";
 import { Block } from "./block";
 import { backolonGrammar } from "./builtins";
@@ -340,10 +342,7 @@ Construct errors with the error classes, e.g. ''throw ValueError::()'' or with a
  * as-is.
  */
 export const macroBuiltin = new Builtin(
-    function* (ctx, rawForm): TaskGen<any> {
-        const argForm = rawForm as CSTNode<any>;
-        // We need the value *and* the span, so just instantly evaluate it
-        const form = yield* ctx.task.eval(argForm, ctx, []);
+    function* (ctx, form): TaskGen<any> {
         if (form instanceof CSTNode) return new MacroWrapper(form, ctx);
         if (form instanceof Block) {
             const forms = form.forms;
@@ -358,13 +357,16 @@ export const macroBuiltin = new Builtin(
         if (typeof form === "string") {
             // A quoted name is its own text; expand it back into a name
             // form so it resolves where the result lands. Attribute it to
-            // the quoted name itself, not the whole macro(...) call; a
-            // computed string is attributed to the argument expression.
-            const quoted = argForm.children?.[0];
+            // the argument expression, like usual.
+            const argForm = ctx.argForms?.form;
+            const quoted = argForm?.children?.[0];
+            const top = ctx.traceback?.value;
             const span =
-                argForm.type === "quote" && quoted?.type === "name"
+                argForm?.type === "quote" && quoted?.type === "name"
                     ? quoted.span
-                    : argForm.span;
+                    : (argForm?.span ??
+                          ctx.callSite ??
+                          (top?.leaf ? top.location : undefined))!;
             const leaf = new CSTNode(span, null, [], false, null, form);
             return new MacroWrapper(new CSTNode(span, "name", [leaf]), ctx);
         }
@@ -376,7 +378,7 @@ export const macroBuiltin = new Builtin(
     {
         head: ["form"],
         tail: [],
-        byName: { form: { kind: "macro" } },
+        byName: { form: { kind: "normal" } },
     } as Signature<["form"], never, [], never>,
     `Wrap a form to be evaluated where the result lands, not here.
 Returning ''macro(form)'' from a function makes the call evaluate form in the caller's environment, like a macro expansion: names in form resolve at the call site, not in the function. The form can be a template ''{...}'' (its unquotes run here, embedding values), a quoted form, or a macro parameter forwarded as-is.
@@ -384,6 +386,35 @@ Returning ''macro(form)'' from a function makes the call evaluate form in the ca
 ..param {block | string | CSTNode} form - the form to expand at the receiving site; a string is a quoted name
 ..returns {any} whatever form evaluates to where it lands
 ..throws [[TypeError]] - the argument is not a form`,
+);
+
+/**
+ * `del(target)`: delete the location target denotes -- a variable binding, a
+ * member, or an item -- through its reference's `__del__`. The parameter
+ * whitelists the reference wrapper (the `&param` kind), so `del(x)` deletes x's
+ * binding rather than reading it; a reference value passed directly (`del(&x)`,
+ * `del(r)`) deletes through that reference.
+ */
+export const delBuiltin = new Builtin(
+    function* (ctx, target): TaskGen<any> {
+        if (!(target instanceof Ref))
+            return yield* handleError(
+                ctx,
+                new BTypeError("backolon.del.not_a_reference", [target]),
+            );
+        return yield* callValue(ctx, (target as Ref).__del__, target, [], true);
+    },
+    {
+        head: ["target"],
+        tail: [],
+        byName: { target: { kind: "normal", wrappers: [RefWrapper] } },
+    } as Signature<["target"], never, [], never>,
+    `Delete a variable binding, member, or item.
+''del x'' deletes x's binding, ''del o.a'' deletes o's a member, and ''del o.("k")'' deletes o's k item; a reference value works too, as in ''del(\\*x)'' (note the parenthesis are required on that one, as ''\\*'' is a binary operator as well). Deleting a constant binding is an error.
+.func del(target)
+..param {reference} target - the location to delete
+..returns {any} - whatever the ''__del__'' method returns (usually ''undefined'')
+..throws [[TypeError]] - the argument does not denote a reference`,
 );
 
 // Provided by build script
@@ -429,6 +460,7 @@ export const createBuiltinsModule = (vm: BackolonVM) => {
             from: fromBuiltin,
             throw: throwBuiltin,
             macro: macroBuiltin,
+            del: delBuiltin,
             NotImplemented,
             Ellipsis,
             URL,

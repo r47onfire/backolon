@@ -13,6 +13,7 @@ import {
     Finder,
     Importer,
     IndexResolver,
+    objectEntries,
     RuntimeError,
     Task,
     type TaskGen,
@@ -157,13 +158,13 @@ let n = 0;
 export const evalIn = (
     vm: BackolonVM,
     src: string,
-    seeds: Record<string, any> = {},
+    variables: Record<string, any> = {},
     consts: Record<string, any> = {},
 ) => {
     const url = new URL(`test:///eval${n++}.bk`);
     const mod = vm.createAndCacheModule(url, null);
-    for (const [name, value] of Object.entries(seeds)) mod.add(name, value);
-    for (const [name, value] of Object.entries(consts)) mod.const(name, value);
+    for (const [name, value] of objectEntries(variables)) mod.add(name, value);
+    for (const [name, value] of objectEntries(consts)) mod.const(name, value);
     const task = new Task(vm, "test", 0);
     const form = condenseCST(
         parseToCST(src, url, 0, "exprs", mod.grammar, "exprs", "BAD", mod.memo),

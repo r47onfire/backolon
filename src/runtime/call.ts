@@ -42,13 +42,13 @@ export function* callValue<P extends Signature, R>(
         1: realThisArg,
         2: sig,
     } = yield* toNativeCallable(ctx, f!, thisArg);
-    const finalArgs: any[] = yield* computed
+    const { 0: finalArgs, 1: argForms } = yield* computed
         ? // Conditional hack because Typescript doesn't like boolean to a function that's
           // overloaded with one overload true and the other overload false.
           doargs(ctx, sig, args, true)
         : doargs(ctx, sig, args, false);
     const result = (yield* callable.run(
-        ctx,
+        ctx.withArgForms(argForms),
         realThisArg,
         finalArgs as any,
     )) as R;

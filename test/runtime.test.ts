@@ -576,10 +576,13 @@ describe("macro results", () => {
             expect(frames[0].location.end).toBe(begin + "missing_name".length);
             expect(frames[1].location.begin).toBe(begin);
             expect(frames[1].location.end).toBe(begin + "missing_name".length);
+            // macro is an ordinary parameter now (its argument location
+            // comes from doargs), so splat/computed calls work too
+            expect(vm.evalStr("let x = 5; macro(...[`x])")).toBe(5);
             // a computed string holding the name still expands in caller
             expect(
                 vm.evalStr(
-                    'let x = 5; let n = "x"; let f = fn() macro(n) end; f()',
+                    'let x = 5; let n = "x"; let f = fn() macro n end; f()',
                 ),
             ).toBe(5);
         });

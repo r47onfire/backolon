@@ -2,6 +2,7 @@ import { isArray, last } from "lib0/array";
 import { isString } from "lib0/function";
 import { stringify } from "lib0/json";
 import { max } from "lib0/math";
+import { keys } from "lib0/object";
 
 /**
  * Documentation tree markup node
@@ -124,21 +125,20 @@ export const paramTag: DocMetadataParser = firstLineRegex(
         const { 1: type, 2: name, 4: name2, 3: default_ } = match;
         let fullName = name2 ?? name!;
         const flags: string[] = [];
-        if (fullName.startsWith("...")) {
-            flags.push("rest");
-            fullName = fullName.slice(3);
-        }
-        if (fullName.startsWith("`")) {
-            flags.push("macro");
-            fullName = fullName.slice(1);
-        }
-        if (fullName.startsWith("^")) {
-            flags.push("block");
-            fullName = fullName.slice(1);
-        }
-        if (fullName.startsWith("`") && !flags.includes("macro")) {
-            flags.push("macro");
-            fullName = fullName.slice(1);
+        const options = {
+            "...": "rest",
+            "`": "macro",
+            "^": "block",
+            "&": "reference",
+        };
+        const names = keys(options) as any as (keyof typeof options)[];
+        for (; names.some((k) => fullName.startsWith(k));) {
+            for (let k of names) {
+                if (fullName.startsWith(k)) {
+                    flags.push(options[k]);
+                    fullName = fullName.slice(k.length);
+                }
+            }
         }
         return {
             type,

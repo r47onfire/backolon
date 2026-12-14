@@ -1,5 +1,5 @@
 import { LinkedList_push, type LinkedList } from "@r47onfire/game-math";
-import type { Span } from "@r47onfire/nebula";
+import type { CSTNode, Span } from "@r47onfire/nebula";
 import { StackEntryKind, type StackTreeNode, tbAdd } from "../errors/compress";
 import type { Identifier } from "../utils";
 import type { Env } from "./env";
@@ -26,6 +26,15 @@ export class Context {
         readonly handlers: LinkedList<TryCatchHandler>,
         /** Where the call currently being made was written, if known. */
         readonly callSite: Span | null = null,
+        /**
+         * The argument forms the current call's parameters were bound from, by
+         * parameter name, for callees that need an argument's location (see
+         * doargs). Null for a computed call, and a parameter filled from a
+         * splat or a computed value has no entry.
+         */
+        readonly argForms: Readonly<
+            Record<Identifier, CSTNode<any> | undefined>
+        > | null = null,
     ) {
         Object.freeze(this);
     }
@@ -38,6 +47,7 @@ export class Context {
             this.traceback,
             this.handlers,
             this.callSite,
+            this.argForms,
         );
     }
     /** Add a new traceback entry */
@@ -56,6 +66,7 @@ export class Context {
             tb,
             this.handlers,
             this.callSite,
+            this.argForms,
         );
     }
     /** Record where the call being made was written */
@@ -67,6 +78,21 @@ export class Context {
             this.traceback,
             this.handlers,
             callSite,
+            this.argForms,
+        );
+    }
+    /** Record the argument forms the call being made was bound from */
+    withArgForms(
+        argForms: Readonly<Partial<Record<Identifier, CSTNode<any>>>> | null,
+    ): Context {
+        if (argForms === this.argForms) return this;
+        return new Context(
+            this.task,
+            this.env,
+            this.traceback,
+            this.handlers,
+            this.callSite,
+            argForms,
         );
     }
     /** Install a new error handler */
@@ -82,6 +108,7 @@ export class Context {
             this.traceback,
             handlers,
             this.callSite,
+            this.argForms,
         );
     }
 }

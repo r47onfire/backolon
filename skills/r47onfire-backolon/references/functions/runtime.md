@@ -84,21 +84,25 @@ toNativeCallable<P>(ctx: Context, callee: Callable<P, any>, thisArg: any): TaskG
 
 ### `doargs`
 Bind a call's given arguments against the callee's signature and return the
-bound values in signature order. Given arguments are processed one by one
-according to their parameter's kind; defaults fill whatever is left.
+bound values in signature order, together with the argument form each
+parameter was bound from (by parameter name; null for a computed call, and no
+entry for a parameter filled from a splat or a computed value), so a callee
+can find an argument's location through Context.argForms. Given
+arguments are processed one by one according to their parameter's kind;
+defaults fill whatever is left.
 ```ts
-doargs<P>(ctx: Context, sig: P, args: readonly CSTNode<any>[], computed?: false): TaskGen<any[]>
+doargs<P>(ctx: Context, sig: P, args: readonly CSTNode<any>[], computed?: false): TaskGen<[any[], Readonly<Partial<Record<Identifier, CSTNode<any>>>> | null]>
 ```
 **Parameters:**
 - `ctx: Context`
 - `sig: P`
 - `args: readonly CSTNode<any>[]`
 - `computed: false` (optional)
-**Returns:** `TaskGen<any[]>`
+**Returns:** `TaskGen<[any[], Readonly<Partial<Record<Identifier, CSTNode<any>>>> | null]>`
 **See:** Signature
 **Overloads:**
 ```ts
-doargs<P>(ctx: Context, sig: P, args: readonly any[], computed: true): TaskGen<any[]>
+doargs<P>(ctx: Context, sig: P, args: readonly any[], computed: true): TaskGen<[any[], Readonly<Partial<Record<Identifier, CSTNode<any>>>> | null]>
 ```
 
 ### `gensym`

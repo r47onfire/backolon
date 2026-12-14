@@ -238,6 +238,16 @@ as-is.
 const macroBuiltin: Builtin<Signature<["form"], never, [], never>, any>
 ```
 
+### `delBuiltin`
+`del(target)`: delete the location target denotes -- a variable binding, a
+member, or an item -- through its reference's `__del__`. The parameter
+whitelists the reference wrapper (the `&param` kind), so `del(x)` deletes x's
+binding rather than reading it; a reference value passed directly (`del(&x)`,
+`del(r)`) deletes through that reference.
+```ts
+const delBuiltin: Builtin<Signature<["target"], never, [], never>, any>
+```
+
 ## runtime/builtins
 
 ### `backolonGrammar`
@@ -535,22 +545,5 @@ const bodyExprsImpl: FormImpl
 ```
 
 ### `doImpl`
-`do ... end` / `begin ... end`: a block; its body's value is its own.
-```ts
-const doImpl: FormImpl
-```
-
-### `ifImpl`
-`if cond then ... else ... end`: the taken branch is the value; an untaken
-branch without an `else` is `null`.
-```ts
-const ifImpl: FormImpl
-```
-
-### `whileImpl`
-`while cond ... end`: re-evaluates the condition before each iteration; the
-value is the last body value, or `null` if the body never ran. `break(value)`
-ends the loop early and supplies its value instead.
-```ts
 
 <!-- truncated -->

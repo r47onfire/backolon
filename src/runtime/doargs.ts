@@ -22,8 +22,12 @@ export const OPTIONS_KEY = Symbol(".options");
 
 /**
  * Bind a call's given arguments against the callee's signature and return the
- * bound values in signature order. Given arguments are processed one by one
- * according to their parameter's kind; defaults fill whatever is left.
+ * bound values in signature order, together with the argument form each
+ * parameter was bound from (by parameter name; null for a computed call, and no
+ * entry for a parameter filled from a splat or a computed value), so a callee
+ * can find an argument's location through {@link Context.argForms}. Given
+ * arguments are processed one by one according to their parameter's kind;
+ * defaults fill whatever is left.
  *
  * @see {@link Signature}
  */
@@ -32,13 +36,13 @@ export function doargs<P extends Signature>(
     sig: P,
     args: readonly CSTNode<any>[],
     computed?: false,
-): TaskGen<any[]>;
+): TaskGen<[any[], Readonly<Partial<Record<Identifier, CSTNode<any>>>> | null]>;
 export function doargs<P extends Signature>(
     ctx: Context,
     sig: P,
     args: readonly any[],
     computed: true,
-): TaskGen<any[]>;
+): TaskGen<[any[], Readonly<Partial<Record<Identifier, CSTNode<any>>>> | null]>;
 export function* doargs<P extends Signature>(
     ctx: Context,
     { head, tail, byName, posRest, kwRest, closureEnv }: P,
@@ -200,12 +204,15 @@ export function* doargs<P extends Signature>(
     // ---- evaluation pass: in source order, each argument is processed the
     // way its parameter's kind demands.
     const bound = new Map<Identifier, any>();
+    const boundForms = new Map<Identifier, CSTNode<any> | undefined>();
     const pool: any[] = [];
     // Parallel to the pool: true for items that arrived as computed values
     // (a splat's items, a computed call's arguments) rather than as forms
     // processed for the rest parameter, which a macro or block rest
     // parameter cannot accept.
     const poolFromValue: boolean[] = [];
+    // Parallel to the pool: the form each item came from, when it has one.
+    const poolForms: (CSTNode<any> | undefined)[] = [];
     const HOLE = Symbol("hole");
     const kwRecord: Record<Identifier, any> = {};
 
@@ -244,6 +251,7 @@ export function* doargs<P extends Signature>(
                       ? yield* supply(byName[kwRest]!, g.form, ctx.env)
                       : yield* ctx.task.eval(g.form, ctx, []);
             } else {
+                boundForms.set(g.dest!, g.form);
                 bound.set(
                     g.dest!,
                     yield* supply(byName[g.dest!]!, g.form, ctx.env),
@@ -261,15 +269,18 @@ export function* doargs<P extends Signature>(
                             : yield* ctx.task.eval(g.form, ctx, []),
                 );
                 poolFromValue.push(computed === true);
+                poolForms.push(computed ? undefined : g.form);
             } else if (g.hole) {
                 // the parameter is claimed, but nothing is bound for it:
                 // it falls to its default below
             } else if (computed) bound.set(g.dest, g.value);
-            else
+            else {
+                boundForms.set(g.dest!, g.form);
                 bound.set(
                     g.dest,
                     yield* supply(byName[g.dest]!, g.form, ctx.env),
                 );
+            }
         } else if (g.kind === "splat") {
             const value = yield* ctx.task.eval(g.form, ctx, []);
             for (const item of yield* iterateAll(
@@ -279,6 +290,7 @@ export function* doargs<P extends Signature>(
             )) {
                 pool.push(item);
                 poolFromValue.push(true);
+                poolForms.push(undefined);
             }
         } else {
             // kwSplat: the entries claim parameters dynamically, so a lazy
@@ -347,6 +359,7 @@ export function* doargs<P extends Signature>(
         claimed.add(name);
         if (poolFront >= pool.length) return; // nothing left: default
         const value = fromBack ? pool.pop() : pool[poolFront++];
+        const form = fromBack ? poolForms.pop() : poolForms[poolFront - 1];
         if (fromBack) poolFromValue.pop();
         if (value === HOLE) return; // an empty slot: default
         if (byName[name]!.kind !== "normal")
@@ -354,6 +367,7 @@ export function* doargs<P extends Signature>(
                 ctx,
                 new BTypeError("backolon.call.lazy_computed", [name]),
             );
+        if (form !== undefined) boundForms.set(name, form);
         bound.set(name, value);
     }
     for (let h = 0; h < nHead; h++)
@@ -393,9 +407,10 @@ export function* doargs<P extends Signature>(
                 ctx,
                 new BTypeError("backolon.call.missing_argument", [name]),
             );
+        if (param.defaultForm) boundForms.set(name, param.defaultForm);
         bound.set(
             name,
-            param.defaultForm !== undefined
+            param.defaultForm
                 ? yield* supply(param, param.defaultForm, defaultsEnv)
                 : null,
         );
@@ -410,7 +425,7 @@ export function* doargs<P extends Signature>(
     if (posRest !== undefined) out.push(restValues);
     for (let t = 0; t < nTail; t++) out.push(bound.get(tail[t]!));
     if (kwRest !== undefined) out.push(kwRecord);
-    return out;
+    return [out, computed ? null : boundForms];
 }
 
 /**
