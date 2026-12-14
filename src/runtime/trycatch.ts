@@ -83,7 +83,7 @@ export const upgradeError = (e: unknown): BaseBackolonError | Signal =>
         : // no regex here: compiling one at the bottom of an exhausted
           // stack can itself overflow ("Invalid regular expression:
           // /call stack|recursion/i: Stack overflow")
-          e instanceof RangeError &&
+          e instanceof Error &&
             (e.message.includes("call stack") ||
                 e.message.includes("Stack overflow") ||
                 e.message.includes("recursion"))
