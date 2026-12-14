@@ -1,3 +1,4 @@
+import { id } from "lib0/function";
 import type { Documented } from "../doc";
 import {
     AttributeError,
@@ -25,7 +26,8 @@ import { Builtin, ONE_ARG_SIG, Signature } from "../obj/builtin_function";
 import { Ellipsis, NotImplemented } from "../obj/no_truth_value";
 import { bool, type Callable } from "../obj/protocol";
 import { Identifier, objectEntries, Writable } from "../utils";
-import { GeneratorLambda, Yielded } from "./generator";
+import { GeneratorLambda, YieldAllFrom, Yielded } from "./generator";
+import { lazyIterate } from "./iterate";
 import { Lambda } from "./lambda";
 import { currentModule, Module } from "./modules/module";
 import { handleError } from "./trycatch";
@@ -243,7 +245,9 @@ Calling the result does not run the body; it returns a generator whose \`__next_
 
 export const yieldBuiltin = new Builtin(
     function* (ctx, value): TaskGen<any> {
-        return yield new Yielded(value);
+        if (value instanceof YieldAllFrom)
+            return yield* lazyIterate(ctx, value.value, id);
+        else return yield new Yielded(value);
     },
     {
         byName: { value: { kind: "normal", opt: true } },
@@ -254,9 +258,26 @@ export const yieldBuiltin = new Builtin(
 Only meaningful inside a function wrapped in [[gen]].
 Yielding outside a generator is an error.
 .func yield(value)
-..param {any} [value=undefined] - The value to yield
+..param {any} [value=undefined] - The value to yield - can be a special value from [[from]] if multiple values need to be yielded at once
 ..returns {any} - whatever was sent back in to the generator via the \`__next__\` method
 ..throws [[RuntimeError]] - if called from outside of a generator`,
+);
+
+export const fromBuiltin = new Builtin(
+    function* (_ctx, value): TaskGen<any> {
+        return new YieldAllFrom(value);
+    },
+    {
+        byName: { value: { kind: "normal" } },
+        head: ["value"],
+        tail: [],
+    } as Signature<["value"], never, [], never>,
+    `Returns a special value that tells [[yield]] to yield the items inside the given iterable.
+Only meaningful if passed directly or indirectly to [[yield]].
+Yielding outside a generator is an error.
+.func yield(value)
+..param {iterable} value- The values to yield
+..returns {<internal value>} - form to pass to [[yield]]`,
 );
 
 export const throwBuiltin = new Builtin(
@@ -290,6 +311,7 @@ export const createBuiltinsModule = (vm: BackolonVM) => {
             bool: boolBuiltin,
             gen: genBuiltin,
             yield: yieldBuiltin,
+            from: fromBuiltin,
             throw: throwBuiltin,
             NotImplemented,
             Ellipsis,

@@ -217,6 +217,11 @@ const genBuiltin: Builtin<Signature<["arg"], never, [], never>, any>
 const yieldBuiltin: Builtin<Signature<["value"], never, [], never>, any>
 ```
 
+### `fromBuiltin`
+```ts
+const fromBuiltin: Builtin<Signature<["value"], never, [], never>, any>
+```
+
 ### `throwBuiltin`
 ```ts
 const throwBuiltin: Builtin<Signature<["arg"], never, [], never>, any>
@@ -550,6 +555,5 @@ const forImpl: FormImpl
 ```
 
 ### `normalPipeImpl`
-`value |&gt; form`: evaluate the form with `it` bound to the value. The form is
 
 <!-- truncated -->

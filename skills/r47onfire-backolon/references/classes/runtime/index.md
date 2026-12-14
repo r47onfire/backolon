@@ -19,6 +19,7 @@ forever. |
 environments. |
 | [Yielded](yielded.md) | A value a script `yield` hands to its consumer, JS-yielded up the
 TaskGen chain. |
+| [YieldAllFrom](yield-all-from.md) | A value that should be an iterable and yield every value. |
 | [BackolonGenerator](backolon-generator.md) | A running generator. Wraps a parked TaskGen and provides the
 
 `__next__(send?)` steps the parked generator: a Yielded value is

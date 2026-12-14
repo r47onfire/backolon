@@ -19,6 +19,11 @@ export class Yielded {
     constructor(readonly value: any) {}
 }
 
+/** A value that should be an iterable and yield every value. */
+export class YieldAllFrom {
+    constructor(readonly value: any) {}
+}
+
 /**
  * A running generator. Wraps a parked {@link TaskGen} and provides the
  *
