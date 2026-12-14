@@ -39,6 +39,7 @@ import { Env, gensym } from "../env";
 import { Lambda, THIS_KEY } from "../lambda";
 import { currentModule } from "../modules/module";
 import { Signal } from "../signal";
+import { Yielded } from "../generator";
 import {
     Handled,
     handleError,
@@ -1238,6 +1239,20 @@ export const whileImpl: FormImpl = function* (ctx, node) {
 };
 
 /**
+ * `yield expr` (or bare `yield`, yielding null): hand a value to the
+ * generator's consumer and park until its next `__next__(send)`, whose argument
+ * becomes this form's value. The Yielded wrapper JS-yielded here is what
+ * distinguishes a script yield from a promise park in the TaskGen chain;
+ * reaching the main task driver with one is the yield-outside-a-generator
+ * error.
+ */
+export const yieldImpl: FormImpl = function* (ctx, node) {
+    const operand = node.children?.[0];
+    const value = operand ? yield* ctx.task.eval(operand, ctx, []) : null;
+    return yield new Yielded(value);
+};
+
+/**
  * `for pattern = iterable ... end`: the header is an assignment node whose
  * target is the loop pattern and whose value form is the iterable, evaluated
  * once. Each item is destructured into the pattern before the body runs. Lists
@@ -1257,17 +1272,47 @@ export const forImpl: FormImpl = function* (ctx, node) {
     const { 0: header, 1: body } = node.children!;
     const { 0: pattern, 1: iterableNode } = header!.children!;
     const iterable = yield* ctx.task.eval(iterableNode!, ctx, []);
-    if (!isIterable(iterable))
-        return yield* handleError(
-            ctx,
-            new BTypeError("backolon.call.splat.not_iterable", [iterable]),
-        );
+    // Python-style protocol first: __iter__ gives an iterator whose
+    // __next__ returns Ellipsis when exhausted. The default __iter__
+    // adapts Javascript iterables, so lists/strings/Sets/Maps come
+    // through here too; NotImplemented means not iterable at all.
+    let iterator: any;
+    if (
+        iterable !== null &&
+        iterable !== undefined &&
+        typeof iterable.__iter__ === "function"
+    )
+        iterator = yield* callValue(ctx, iterable.__iter__, iterable, [], true);
+    if (iterator === undefined || iterator === NotImplemented) {
+        if (!isIterable(iterable))
+            return yield* handleError(
+                ctx,
+                new BTypeError("backolon.call.splat.not_iterable", [iterable]),
+            );
+        iterator = iterable[Symbol.iterator]();
+        // adapt the JS iterator to the __next__/Ellipsis shape
+        const jsIterator = iterator;
+        iterator = {
+            __next__: new Builtin(function* () {
+                const step = jsIterator.next();
+                return step.done ? Ellipsis : step.value;
+            }, NO_ARGS_SIG),
+        };
+    }
     const tag = gensym("for");
     const bodyCtx = ctx.setEnv(loopEnv(ctx, tag));
     let result: any = null;
     let iterations = 0;
     try {
-        for (const item of iterable) {
+        for (;;) {
+            const item = yield* callValue(
+                ctx,
+                iterator.__next__,
+                iterator,
+                [],
+                true,
+            );
+            if (item === Ellipsis) break;
             ctx.task.vm.emit("loop_check", ++iterations);
             yield* destructure(bodyCtx, pattern!, item, true);
             try {

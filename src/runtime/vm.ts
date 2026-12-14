@@ -17,11 +17,16 @@ import { Env } from "./env";
 import { Importer } from "./modules/importer";
 import { loadModuleText } from "./modules/loader";
 import { currentModule, Module } from "./modules/module";
+import { Yielded } from "./generator";
 import { createBuiltinsModule, createSysModule } from "./stdlib";
 import { TaskEvents } from "./taskEvents";
 import { handleError, upgradeError } from "./trycatch";
 
-export type TaskGen<T> = Generator<PromiseLike<any>, T, any>;
+/**
+ * A unit of Backolon evaluation: JS-yields promise parks for the task driver to
+ * await, and Yielded wrappers for a generator consumer.
+ */
+export type TaskGen<T> = Generator<PromiseLike<any> | Yielded, T, any>;
 
 /**
  * The Backolon VM, storing the module cache and handling task scheduling and
@@ -404,7 +409,7 @@ export class Task extends EventDispatcher<TaskEvents> {
         const status = this.#resumeStatus;
         this.#resumeValue = undefined;
         this.#resumeStatus = ResumeStatus.NOT_WAITING;
-        let outcome: IteratorResult<PromiseLike<any>, any>;
+        let outcome: IteratorResult<PromiseLike<any> | Yielded, any>;
         try {
             outcome =
                 status === ResumeStatus.ERROR_VALUE
@@ -419,6 +424,12 @@ export class Task extends EventDispatcher<TaskEvents> {
             this.done = true;
             this.result = outcome.value;
             this.emit("finish", outcome.value);
+        } else if (outcome.value instanceof Yielded) {
+            // Oops!! yield outside of a generator!
+            this.interrupt(
+                new RuntimeError("backolon.eval.yield_outside_generator"),
+            );
+            this.step();
         } else {
             this.#park(outcome.value);
         }

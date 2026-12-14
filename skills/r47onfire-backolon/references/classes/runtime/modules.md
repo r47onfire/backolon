@@ -69,7 +69,7 @@ constructor(): JavascriptModuleLoader
 - `match(url: URL): Loader | undefined` — Returns itself or another loader that will load the module via its
 load implementation, or undefined if this loader doesn't know how
 to load this URL.
-- `load(ctx: Context, module: Module, url: URL, importer: Importer): Generator<PromiseLike<any>, void, any>` — Called when this loader has been selected to load the given URL into the
+- `load(ctx: Context, module: Module, url: URL, importer: Importer): Generator<PromiseLike<any> | Yielded, void, any>` — Called when this loader has been selected to load the given URL into the
 given Module. Should push opcodes to do so.
 
 ### `JSONModuleLoader`
@@ -82,7 +82,7 @@ constructor(): JSONModuleLoader
 - `match(url: URL): Loader | undefined` — Returns itself or another loader that will load the module via its
 load implementation, or undefined if this loader doesn't know how
 to load this URL.
-- `load(ctx: Context, module: Module, url: URL, importer: Importer): Generator<PromiseLike<any>, any, any>` — Called when this loader has been selected to load the given URL into the
+- `load(ctx: Context, module: Module, url: URL, importer: Importer): Generator<PromiseLike<any> | Yielded, any, any>` — Called when this loader has been selected to load the given URL into the
 given Module. Should push opcodes to do so.
 
 ### `BackolonSourceModuleLoader`
@@ -95,7 +95,7 @@ constructor(): BackolonSourceModuleLoader
 - `match(url: URL): Loader | undefined` — Returns itself or another loader that will load the module via its
 load implementation, or undefined if this loader doesn't know how
 to load this URL.
-- `load(ctx: Context, module: Module, url: URL, importer: Importer): Generator<PromiseLike<any>, void, any>` — Called when this loader has been selected to load the given URL into the
+- `load(ctx: Context, module: Module, url: URL, importer: Importer): Generator<PromiseLike<any> | Yielded, void, any>` — Called when this loader has been selected to load the given URL into the
 given Module. Should push opcodes to do so.
 
 ### `Module`
@@ -144,20 +144,20 @@ inheritance.
 assigned in this environment (reactive `always`-style watchers). Returns
 a handle that removes the watcher when called.
 - `get(name: Identifier): [value: any, exists: boolean]` — Look up the value, and return its value and whether it exists or not
-- `addG(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any>, any, any>` — Defines the value in this scope. Note: bailing on trying to redefine a
+- `addG(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any> | Yielded, any, any>` — Defines the value in this scope. Note: bailing on trying to redefine a
 constant is not checked here. Only unshadowables is checked
 here.
 - `add(name: Identifier, value: any): void` — Like addG, but doesn't do any error checking at all.
-- `constG(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any>, void, any>` — Defines the constant in this scope (always succeeds). Note: bailing on
+- `constG(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any> | Yielded, void, any>` — Defines the constant in this scope (always succeeds). Note: bailing on
 trying to reassign a constant is not checked here.
 - `const(name: Identifier, value: any): void` — Like constG, but doesn't do any error checking at all.
-- `reserveG(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any>, void, any>` — Defines the constant in this scope that can't be shadowed (always
+- `reserveG(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any> | Yielded, void, any>` — Defines the constant in this scope that can't be shadowed (always
 succeeds). Note: Note: bailing on trying to reassign a constant is not
 checked here.
 - `reserve(name: Identifier, value: any): void` — Like reserveG, but doesn't do any error checking at all.
-- `set(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any>, any, any>` — Finds the scope in which this value is defined, and sets it there. If
+- `set(name: Identifier, value: any, ctx: Context): Generator<PromiseLike<any> | Yielded, any, any>` — Finds the scope in which this value is defined, and sets it there. If
 there are watchers defined for the value, it runs those too.
-- `delete(name: Identifier, ctx: Context): Generator<PromiseLike<any>, any, any>` — Removes the named binding from the scope that defines it. Constants
+- `delete(name: Identifier, ctx: Context): Generator<PromiseLike<any> | Yielded, any, any>` — Removes the named binding from the scope that defines it. Constants
 (including unshadowables) cannot be removed.
 
 ### `Resolver`

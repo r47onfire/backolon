@@ -25,14 +25,14 @@ Runs a binary method handler on the two left and right objects, by first
 trying `left.__op__(right)` and then `right.__rop__(left)` and throwing if
 neither exists or returns a valid value.
 ```ts
-runBinaryMethod(ctx: Context, op: string, left: any, right: any): Generator<PromiseLike<any>, any, any>
+runBinaryMethod(ctx: Context, op: string, left: any, right: any): Generator<PromiseLike<any> | Yielded, any, any>
 ```
 **Parameters:**
 - `ctx: Context`
 - `op: string`
 - `left: any`
 - `right: any`
-**Returns:** `Generator<PromiseLike<any>, any, any>`
+**Returns:** `Generator<PromiseLike<any> | Yielded, any, any>`
 
 ### `compare`
 Runs a comparison: `left &lt;op&gt; right`.

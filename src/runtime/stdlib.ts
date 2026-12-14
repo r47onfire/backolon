@@ -18,9 +18,12 @@ import {
     ValueError,
 } from "../errors/classes";
 import { Builtin, ONE_ARG_SIG, Signature } from "../obj/builtin_function";
-import { NotImplemented } from "../obj/no_truth_value";
+import { Ellipsis, NotImplemented } from "../obj/no_truth_value";
 import { bool, type Callable } from "../obj/protocol";
 import { Identifier, objectEntries, Writable } from "../utils";
+import { BLOCK_SIG } from "./block";
+import { GeneratorLambda, Yielded } from "./generator";
+import { Lambda } from "./lambda";
 import { currentModule, Module } from "./modules/module";
 import { handleError } from "./trycatch";
 import { getVersion } from "./version.macro" with { type: "macro" };
@@ -209,6 +212,50 @@ See [[add_audit_hook]].
 ..returns {undefined}`,
 );
 
+/**
+ * `gen(fn)`: turn a function into a generator function. Calling the result does
+ * not run the body; it returns a generator iterator whose `__next__(send?)`
+ * runs the body to its next [[yield]], returning the yielded value, or Ellipsis
+ * once the body finishes. The generator function itself is iterable (its
+ * `__iter__` calls it with no arguments), and so is the generator it returns.
+ */
+export const genBuiltin = new Builtin(
+    function* (ctx, fn) {
+        if (!(fn instanceof Lambda))
+            return yield* handleError(
+                ctx,
+                new BTypeError("backolon.generator.not_a_function", [fn]),
+            );
+        if (fn instanceof GeneratorLambda) return fn;
+        return GeneratorLambda.fromLambda(fn);
+    },
+    ONE_ARG_SIG,
+    `Turn a function into a generator function.
+Calling the result does not run the body; it returns a generator whose \`__next__(send?)\` runs the body to its next [[yield]] and returns the yielded value, or [[Ellipsis]] once the body finishes (the body's return value is discarded). The argument of \`__next__\` becomes the value of the [[yield]] form it resumes. A [[for]] loop drives a generator for you, and the generator function itself is iterable when it takes no arguments.
+.func gen(fn)
+..param {function} fn - the function whose body becomes the generator body; it may use [[yield]]
+..returns {function} the generator function, with the same parameters, closure, and docstring
+..throws [[TypeError]] - the argument is not a function defined with \`fn\``,
+);
+
+export const yieldBuiltin = new Builtin(
+    function* (ctx, value) {
+        return yield new Yielded(value);
+    },
+    {
+        byName: { value: { kind: "normal", opt: true } },
+        head: ["value"],
+        tail: [],
+    } as Signature<["value"], never, [], never>,
+    `Yields a value from a generator.
+Only meaningful inside a function wrapped in [[gen]].
+Yielding outside a generator is an error.
+.func yield(value)
+..param {any} [value=undefined] - The value to yield
+..returns {any} - whatever was sent back in to the generator via the \`__next__\` method
+..throws [[RuntimeError]] - if called from outside of a generator`,
+);
+
 export const createBuiltinsModule = (vm: BackolonVM) => {
     const builtins = moduleHelper(
         vm,
@@ -219,7 +266,10 @@ export const createBuiltinsModule = (vm: BackolonVM) => {
             print: printBuiltin,
             input: inputBuiltin,
             bool: boolBuiltin,
+            gen: genBuiltin,
+            yield: yieldBuiltin,
             NotImplemented,
+            Ellipsis,
             URL,
             RuntimeError,
             RecursionError,
@@ -240,8 +290,15 @@ export const createBuiltinsModule = (vm: BackolonVM) => {
         },
         {
             NotImplemented: `The singleton a protocol method returns to decline an operation.
-When a dunder method returns \`NotImplemented\`, the operation falls back to the other operand's reflected method, and fails if neither side handles it. It is not a boolean: testing it for truthiness is an error.
-.value`,
+When a dunder method returns \`NotImplemented\`, the operation falls back to the other operand's reflected method, and fails if neither side handles it.
+.value
+.throws [[TypeError]] - when testing for truthiness`,
+            Ellipsis: `The exhaustion sentinel.
+An iterator's \`__next__\` returns Ellipsis when there are no more items.
+Based on Bob Nystrom's [["Well Done" sentinel idea#https://journal.stuffwithstuff.com/2013/04/17/well-done/]].
+You can [[yield]] it manually to stop iteration early.
+.value
+.throws [[TypeError]] - when testing for truthiness`,
             URL: `The global Javascript [[URL#https://developer.mozilla.org/en-US/docs/Web/API/URL/URL]] object.
 Construct one with \`URL::("...")\`, or \`URL::("relative", base)\`.
 .class

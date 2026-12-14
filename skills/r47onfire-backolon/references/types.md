@@ -231,6 +231,14 @@ CallableObject<P, R> | NativelyCallable<P, R>
 **Properties:**
 - `__contains__: Callable<Signature<["arg"], never, [], never>, boolean | NotImplementedType>`
 
+### `Iterable`
+**Properties:**
+- `__iter__: Callable<Signature<[], never, [], never>, Iterator>`
+
+### `Iterator`
+**Properties:**
+- `__next__: Callable<Signature<["send"], never, [], never>, any>`
+
 ### `Subscriptable`
 A value whose items can be read and written with `x.(key)` access.
 **Properties:**
@@ -315,8 +323,10 @@ Map of the lifecycle events that a Task can emit.
 - `error: BaseBackolonError`
 
 ### `TaskGen`
+A unit of Backolon evaluation: JS-yields promise parks for the task driver to
+await, and Yielded wrappers for a generator consumer.
 ```ts
-Generator<PromiseLike<any>, T, any>
+Generator<PromiseLike<any> | Yielded, T, any>
 ```
 
 ## runtime/builtins
@@ -365,18 +375,5 @@ once, read for its old value, and written through the same references. A
 composite pattern captures each subpattern (by calling `captureTarget` in
 builtins/destructure.ts) and assembles the results into the pattern's
 shape -- a list of captures for a list pattern, an object of captures by
-key for a map pattern. A node with no capture handler is a single
-location, resolved to its reference.
-
-The single parameter is the target expression being resolved.
-
-## runtime/modules
-
-### `JSModule`
-Interface for what a Javascript module needs to comply with to be able to be
-imported.
-
-### `PatchOp`
-A recorded grammar patch, as declared by a module (see
 
 <!-- truncated -->

@@ -195,6 +195,21 @@ const addAuditHookBuiltin: Builtin<Signature<["arg"], never, [], never>, void>
 const raiseAuditEventBuiltin: Builtin<{ head: ["event"]; tail: []; posRest: string; byName: { event: { kind: "normal" }; args: { kind: "normal" } } }, void>
 ```
 
+### `genBuiltin`
+`gen(fn)`: turn a function into a generator function. Calling the result does
+not run the body; it returns a generator iterator whose `__next__(send?)`
+runs the body to its next [[yield]], returning the yielded value, or Ellipsis
+once the body finishes. The generator function itself is iterable (its
+`__iter__` calls it with no arguments), and so is the generator it returns.
+```ts
+const genBuiltin: Builtin<Signature<["arg"], never, [], never>, any>
+```
+
+### `yieldBuiltin`
+```ts
+const yieldBuiltin: Builtin<Signature<["value"], never, [], never>, any>
+```
+
 ## runtime/builtins
 
 ### `backolonGrammar`
@@ -512,6 +527,17 @@ ends the loop early and supplies its value instead.
 const whileImpl: FormImpl
 ```
 
+### `yieldImpl`
+`yield expr` (or bare `yield`, yielding null): hand a value to the
+generator's consumer and park until its next `__next__(send)`, whose argument
+becomes this form's value. The Yielded wrapper JS-yielded here is what
+distinguishes a script yield from a promise park in the TaskGen chain;
+reaching the main task driver with one is the yield-outside-a-generator
+error.
+```ts
+const yieldImpl: FormImpl
+```
+
 ### `forImpl`
 ```ts
 const forImpl: FormImpl
@@ -527,34 +553,5 @@ const normalPipeImpl: FormImpl
 
 ### `filterPipeImpl`
 `values |?&gt; form`: keep the items the form, evaluated with `it` bound to each
-item in turn, is truthy for. The result is the same kind of collection as the
-input.
-```ts
-const filterPipeImpl: FormImpl
-```
-
-### `reducePipeImpl`
-`values |+&gt;[seed] form`: fold the items into one value. The seed form (an
-exprs, so an empty bracket starts from null) is the initial accumulator; the
-step form runs per item with `_` bound to the accumulator so far and `it` to
-the item, and its value is the next accumulator.
-```ts
-const reducePipeImpl: FormImpl
-```
-
-### `mapPipeImpl`
-`values |*&gt; form`: replace each item with the form's value, evaluated with
-`it` bound to the item. A Map keeps its keys and maps its entries' values; a
-string maps to a list of the results, since they need not be characters.
-```ts
-const mapPipeImpl: FormImpl
-```
-
-### `withImpl`
-`with manager ... end`, after Python's `with` -- and, because Backolon errors
-are resumable, Scheme's dynamic-wind.
-
-The header is a manager expression; if it is an assignment or a bare name,
-`__enter__`'s result is bound to that variable for the body's duration. For
 
 <!-- truncated -->

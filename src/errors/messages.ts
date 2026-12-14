@@ -39,6 +39,9 @@ export type BackolonErrorArgs = {
     "backolon.eval.cst_type_not_runnable": [node: CSTNode<any>];
     "backolon.eval.not_a_cst_node": [obj: any];
     "backolon.eval.async": [];
+    "backolon.eval.yield_outside_generator": [];
+    "backolon.generator.not_a_function": [obj: any];
+    "backolon.generator.not_iterable": [obj: any];
     "backolon.eval.no_this": [];
     "backolon.eval.no_attribute": [obj: any, name: string];
     "backolon.eval.no_length": [obj: any];
@@ -131,6 +134,11 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
     "backolon.eval.not_a_cst_node": "cannot run {0|type} as a CST node",
     "backolon.eval.async":
         "attempted an asynchronous operation in a synchronous context",
+    "backolon.eval.yield_outside_generator":
+        "yield outside a generator (wrap the fn in gen(...))",
+    "backolon.generator.not_a_function":
+        "gen() needs a function defined with fn, got {0|type}",
+    "backolon.generator.not_iterable": "{0|type} is not iterable",
     "backolon.eval.no_this": "no this in scope for @",
     "backolon.eval.no_attribute": "{0|type} object has no attribute {1}",
     "backolon.eval.bad_length":

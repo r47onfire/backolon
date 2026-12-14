@@ -54,7 +54,6 @@ import {
     derefImpl,
     doImpl,
     exprsImpl,
-    nextExprImpl,
     filterPipeImpl,
     fnImpl,
     forImpl,
@@ -71,17 +70,17 @@ import {
     letBlockImpl,
     letLoopImpl,
     makeAugmentedAssignment,
-    makeCaptureFunc,
     makeBinaryMethod,
+    makeCaptureFunc,
     makeDestructureFunc,
     makeFormFunc,
     makeLogicalMethod,
     mapPipeImpl,
     nameDestructure,
     nameValue,
-    regexValue,
     needleInHaystackImpl,
     negateImpl,
+    nextExprImpl,
     normalPipeImpl,
     normalPredicateImpl,
     notImpl,
@@ -93,6 +92,7 @@ import {
     quoteImpl,
     reducePipeImpl,
     refImpl,
+    regexValue,
     richCollectionImpl,
     simpleLetImpl,
     stringValue,
@@ -435,8 +435,9 @@ The loop's value is the last body value, the break value, or null if the body ne
     },
     for: {
         doc: `Iterates an iterable object.
-Works with anything that has a [[Symbol.iterator#https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Symbol/iterator]] hook.
+Works with anything implementing the iteration protocol: \`__iter__\` returns an iterator whose \`__next__\` returns items until it returns [[Ellipsis]].
 The left side is a pattern each item is destructured into.
+See [[gen]].
 .parent block_expr
 .injected break(value) - exits the loop with the given value
 .injected continue() - skips the rest of this iteration and goes to the next loop`,

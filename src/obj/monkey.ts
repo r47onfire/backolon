@@ -1,6 +1,7 @@
 import { isArray } from "lib0/array";
 import { add, max } from "lib0/math";
 import {
+    BTypeError,
     DivideByZeroError,
     NameError,
     OverflowError,
@@ -16,7 +17,7 @@ import {
     ONE_ARG_SIG,
     TWO_ARGS_SIG,
 } from "./builtin_function";
-import { NotImplemented } from "./no_truth_value";
+import { Ellipsis, NotImplemented } from "./no_truth_value";
 import {
     Absable,
     Callable,
@@ -26,6 +27,7 @@ import {
     ConstructibleObject,
     Container,
     Invertable,
+    Iterable,
     Mathable,
     Negateable,
     Sized,
@@ -58,7 +60,7 @@ declare global {
 
     // object implements only the default identity __eq__/__ne__
     // and the default __str__
-    interface Object extends Comparable, Stringable, Subscriptable {
+    interface Object extends Comparable, Stringable, Subscriptable, Iterable {
         __bool__: Callable<typeof NO_ARGS_SIG, boolean>;
         __getattribute__: Callable<typeof ONE_ARG_SIG, any>;
         __getattr__: Callable<typeof ONE_ARG_SIG, any>;
@@ -493,6 +495,37 @@ objectMethod(
             : NotImplemented;
         if (result !== NotImplemented) return (result as number) > 0;
         return Boolean(this);
+    }, NO_ARGS_SIG),
+);
+
+/** An iterator over a Javascript iterable, in __next__/Ellipsis shape. */
+class JSIterator {
+    constructor(private readonly iterator: Iterator<any>) {}
+    __iter__ = new Builtin(function* (this: JSIterator) {
+        return this;
+    }, NO_ARGS_SIG);
+    __next__ = new Builtin(function* (this: JSIterator) {
+        const step = this.iterator.next();
+        return step.done ? Ellipsis : step.value;
+    }, NO_ARGS_SIG);
+}
+
+// The default __iter__: adapt anything Javascript-iterable (lists, strings,
+// Sets, Maps -- whose entries are [key, value] pairs) to the Python-style
+// protocol; anything else declines with NotImplemented.
+objectMethod(
+    "__iter__",
+    new Builtin(function* (this: any, ctx) {
+        const method =
+            this === null || this === undefined
+                ? undefined
+                : Object(this)[Symbol.iterator];
+        if (typeof method !== "function")
+            return yield* handleError(
+                ctx,
+                new BTypeError("backolon.generator.not_iterable", [this]),
+            );
+        return new JSIterator(method.call(this));
     }, NO_ARGS_SIG),
 );
 

@@ -12,7 +12,7 @@ import {
     SIGNATURE,
     TWO_ARGS_SIG,
 } from "./builtin_function";
-import { NotImplemented } from "./no_truth_value";
+import { Ellipsis, NotImplemented } from "./no_truth_value";
 import { Ref } from "./ref";
 import { RefWrapper, Wrapper } from "./wrapper";
 
@@ -78,6 +78,13 @@ export interface Sized {
 
 export interface Container {
     __contains__: Callable<typeof ONE_ARG_SIG, boolean | typeof NotImplemented>;
+}
+
+export interface Iterable {
+    __iter__: Callable<typeof NO_ARGS_SIG, Iterator>;
+}
+export interface Iterator {
+    __next__: Callable<Signature<["send"], never, [], never>, any>;
 }
 
 /** A value whose items can be read and written with `x.(key)` access. */
