@@ -1,0 +1,30 @@
+# Classes
+
+## obj
+
+### `Wrapper`
+A value that wraps another value: produces the wrapped value from
+__unwrap__. Task.eval unwraps every value it returns, unless
+the wrapper is an instance of a wrapper class the caller is prepared to
+receive.
+```ts
+constructor(ctx?: Context): Wrapper
+```
+**Properties:**
+- `__unwrap__: Builtin<Signature<[], never, [], never>, any>` — Produce the wrapped value.
+
+The default value is a Builtin that simply calls unwrap; a
+subclass may replace it with another Callable after `super()`.
+
+Unwrapping adopts the traceback of the context the wrapper was created
+in, if it carries one: the wrapped value was produced there, so an error
+reading it blames the producing form, not whatever later code happened to
+unwrap it. The unwrap site's handlers and environment still apply -- only
+the traceback is the creation point's.
+- `ctx: Context` (optional) — The context the wrapper was created in, if any. A form's run handler
+receives a context already carrying that form's traceback frame, so
+passing it through is all a producing form has to do. Wrappers
+created outside of a builtin (rare, but possible), with no producing
+form, omit it and unwrap under the unwrap site's traceback.
+**Methods:**
+- `unwrap(ctx: Context): TaskGen<any>`

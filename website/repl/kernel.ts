@@ -1,11 +1,9 @@
-import { isArray } from "lib0/array";
 import {
     BackolonVM,
-    Block,
+    callValue,
     Context,
     Importer,
     IndexResolver,
-    Lambda,
     Module,
     TaskGen,
 } from "../../src";
@@ -27,19 +25,35 @@ class ReplVM extends BackolonVM {
     constructor() {
         super(new Importer(new IndexResolver(), []));
     }
-    *printhook(_ctx: Context, items: unknown[]): TaskGen<void> {
-        kernelHooks.appendOutput(
-            items
-                .map((x) => (typeof x === "string" ? x : showValue(x)))
-                .join(" ") + "\n",
-            "stdout",
-        );
+    *printhook(ctx: Context, items: unknown[]): TaskGen<void> {
+        const parts: string[] = [];
+        for (const item of items)
+            parts.push(
+                typeof item === "string"
+                    ? item
+                    : yield* callValue(
+                          ctx,
+                          this.builtins.get("repr"),
+                          undefined,
+                          [item],
+                          true,
+                      ),
+            );
+        kernelHooks.appendOutput(parts.join(" ") + "\n", "stdout");
     }
-    *inputhook(_ctx: Context, prompt?: unknown): TaskGen<string> {
+    *inputhook(ctx: Context, prompt?: unknown): TaskGen<string> {
         // inline input box in the cell's output, frozen on submit like
         // everything else; the task parks on the promise until then
-        const label =
-            typeof prompt === "string" ? prompt : showValue(prompt ?? "");
+        const label: string =
+            typeof prompt === "string" || prompt === undefined
+                ? (prompt ?? "")
+                : yield* callValue(
+                      ctx,
+                      this.builtins.get("repr"),
+                      undefined,
+                      [prompt],
+                      true,
+                  );
         return yield kernelHooks.inlineInput(label);
     }
 }
@@ -61,25 +75,20 @@ initializeModule();
 /** Source of every cell run, by the URL its code ran under, for tracebacks. */
 export const sources = new Map<string, string>();
 
-// Value display stub until #22
-
-export const showValue = (value: unknown): string => {
-    if (value === undefined) return "undefined";
-    if (value === null) return "null";
-    if (typeof value === "string") return JSON.stringify(value);
-    if (isArray(value)) return `[${value.map(showValue).join(", ")}]`;
-    if (value instanceof Map)
-        return `%[${[...value].map(([k, v]) => `${showValue(k)}: ${showValue(v)}`).join(", ")}]`;
-    if (value instanceof Set)
-        return `%[${[...value].map(showValue).join(", ")}]`;
-    if (value instanceof Module) return `<module ${value.id.href}>`;
-    if (value instanceof Lambda)
-        return `<fn${value.name ? " " + String(value.name) : ""}>`;
-    if (value instanceof Block) return `<block>`;
-    if (typeof value === "object") {
-        const entries = Object.entries(value as Record<string, unknown>);
-        if (entries.length)
-            return `[${entries.map(([k, v]) => `${k}: ${showValue(v)}`).join(", ")}]`;
+/**
+ * The display form of a cell result: repr() at top level, so shared and cyclic
+ * structure gets datum labels. A value whose **repr** throws is shown by its
+ * host string form rather than failing the cell.
+ */
+export const reprValue = async (value: unknown): Promise<string> => {
+    try {
+        return await vm.callAsync(
+            vm.builtins.get("repr"),
+            undefined,
+            [value],
+            replModule,
+        );
+    } catch {
+        return String(value);
     }
-    return String(value);
 };

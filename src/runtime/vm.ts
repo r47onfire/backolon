@@ -226,6 +226,29 @@ export abstract class BackolonVM extends EventDispatcher<
         return task.result;
     }
     /**
+     * Call a callable with already-computed arguments on an ad-hoc task,
+     * awaiting each promise it yields as it settles. The module scoping is the
+     * same as {@link eval}.
+     */
+    async callAsync(
+        f: Callable<any, any>,
+        thisArg: any,
+        args: any[],
+        env: Env,
+        module?: Module,
+    ): Promise<any> {
+        const task = new Task(this, "__call__", 0);
+        const ctx = new Context(task, this.#scopedEnv(env, module), null, null);
+        task.gen = (function* () {
+            return yield* callValue(ctx, f, thisArg, args, true);
+        })();
+        while (!task.done) {
+            if (task.isRunnable()) task.step();
+            else await task.awaiting;
+        }
+        return task.result;
+    }
+    /**
      * Evaluate source text in `module`'s environment, one statement at a time
      * (so a use() mid-text affects later statements, exactly as in a module
      * file), awaiting host promises as they settle. Returns the last

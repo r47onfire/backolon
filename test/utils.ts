@@ -8,6 +8,7 @@ import {
     BackolonVM,
     BaseBackolonError,
     Builtin,
+    callValue,
     Context,
     english,
     Finder,
@@ -18,6 +19,7 @@ import {
     Task,
     type TaskGen,
 } from "../src";
+import { reprOf } from "../src/obj/repr";
 
 type VFS = Record<string, string>;
 
@@ -48,10 +50,6 @@ export const main = (vm: BackolonVM, file: string) =>
 export const parseSource = (src: string) =>
     condenseCST(parseToCST(src, MAIN, 0, "exprs", backolonGrammar, "exprs"));
 
-/** How the test print renders a value, line by line. */
-const showValue = (value: any): string =>
-    value === undefined ? "undefined" : value === null ? "null" : String(value);
-
 /**
  * A VM for tests: its builtins module defines a `print` that appends to
  * {@link out} instead of writing anywhere, so tests can assert on what a program
@@ -73,7 +71,12 @@ export class TestVM extends BackolonVM {
         items: unknown[],
         stream?: unknown,
     ): TaskGen<void> {
-        this.out.push(items.map(showValue).join(" "));
+        const parts: string[] = [];
+        for (const item of items)
+            parts.push(
+                typeof item === "string" ? item : yield* reprOf(ctx, item),
+            );
+        this.out.push(parts.join(" "));
     }
     *inputhook(
         ctx: Context,

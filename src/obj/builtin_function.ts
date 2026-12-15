@@ -4,7 +4,7 @@ import { NotImplementedError } from "../errors/classes";
 import type { Context, Env, TaskGen } from "../runtime";
 import { AnyTuple, Identifier, Tuple } from "../utils";
 import { CallableClass } from "./callable_class";
-import type { WrapperClass } from "./protocol";
+import type { HasRepr, WrapperClass } from "./protocol";
 
 /**
  * A real function, ready to be wrapped in a {@link Builtin}: it is called with
@@ -69,10 +69,10 @@ export abstract class NativelyCallable<P extends Signature, R>
  * A Javascript function wrapped up as a Callable, together with the signature
  * its calls are bound and evaluated against.
  */
-export class Builtin<P extends Signature, R = unknown> extends NativelyCallable<
-    P,
-    R
-> {
+export class Builtin<P extends Signature, R = unknown>
+    extends NativelyCallable<P, R>
+    implements HasRepr
+{
     #isInternal = false;
     constructor(
         /** @see {@link BuiltinFunc} */
@@ -112,6 +112,9 @@ export class Builtin<P extends Signature, R = unknown> extends NativelyCallable<
         }
         return result as R;
     }
+    __repr__ = function* (this: Builtin<P, R>) {
+        return `<built-in function ${this.name ?? "unnamed"}>`;
+    } as any;
 }
 
 /**

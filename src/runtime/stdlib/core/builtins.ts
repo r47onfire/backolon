@@ -481,6 +481,7 @@ export const createBuiltinsModule = (vm: BackolonVM) => {
             export: exportBuiltin,
             NotImplemented,
             Ellipsis,
+            void: undefined,
             URL,
             RuntimeError,
             RecursionError,
@@ -504,6 +505,8 @@ export const createBuiltinsModule = (vm: BackolonVM) => {
             DivideByZeroError,
         },
         {
+            void: `Javascript undefined.
+.value`,
             NotImplemented: `The singleton a protocol method returns to decline an operation.
 When a dunder method returns ''NotImplemented'', the operation falls back to the other operand's reflected method, and fails if neither side handles it.
 .value

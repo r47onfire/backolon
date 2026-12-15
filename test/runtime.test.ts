@@ -161,7 +161,7 @@ describe("eval", () => {
 });
 
 testTest(test, "call", (vm) => {
-    expectEval(vm, "print print 1 + 2 * 3, 4", undefined, ["7 4", "undefined"]);
+    expectEval(vm, "print print 1 + 2 * 3, 4", undefined, ["7 4", "void"]);
 });
 
 testTest(test, "multiple call arguments", (vm) => {
@@ -191,8 +191,8 @@ testTest(test, "semicolon terminates implicit calls", (vm) => {
 });
 testTest(test, "separators insert missing call arguments", (vm) => {
     expectEval(vm, "print(,); print(1,,2);", undefined, [
-        "undefined",
-        "1 undefined 2",
+        "void",
+        "1 void 2",
     ]);
 });
 testTest(test, "consecutive semicolons are allowed", (vm) => {
@@ -203,7 +203,7 @@ describe("calling functions", () => {
         expectEval(vm, "print 1; print (print 2)", undefined, [
             "1",
             "2",
-            "undefined",
+            "void",
         ]);
     });
     testTest(
@@ -831,7 +831,7 @@ describe("collections", () => {
     testTest(test, "collections with dynamic values", (vm) => {
         expectEval(vm, "let x = 4; [x, x + 1, x + 2]", [4, 5, 6], []);
     });
-    testTest(test.todo, "self-referential collections", (vm) => {
+    testTest(test, "self-referential collections", (vm) => {
         expectEval(vm, "let x = [0]; x.(0) = x; print x", undefined, [
             "#0=[#0#]",
         ]);

@@ -51,6 +51,9 @@ scoping is the same as eval.
 - `call(f: Callable<any, any>, thisArg: any, args: any[], env: Env, module?: Module): any` — Call a callable with already-computed arguments on an ad-hoc task and
 return its value, synchronously. The module scoping is the same as
 eval.
+- `callAsync(f: Callable<any, any>, thisArg: any, args: any[], env: Env, module?: Module): Promise<any>` — Call a callable with already-computed arguments on an ad-hoc task,
+awaiting each promise it yields as it settles. The module scoping is the
+same as eval.
 - `evalText(module: Module, url: URL, text: string, shouldStop?: () => boolean): Promise<any>` — Evaluate source text in `module`'s environment, one statement at a time
 (so a use() mid-text affects later statements, exactly as in a module
 file), awaiting host promises as they settle. Returns the last

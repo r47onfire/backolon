@@ -12,7 +12,7 @@ import {
     kernelHooks,
     outArray,
     replModule,
-    showValue,
+    reprValue,
     sources,
     vm,
 } from "./kernel";
@@ -438,12 +438,13 @@ export const insertCell = (
             entry.lastResult = result;
             outArray[number] = result;
             if (result !== undefined) {
-                appendOutput(`=> ${showValue(result)}\n`, "result");
+                const shown = await reprValue(result);
+                appendOutput(`=> ${shown}\n`, "result");
                 // appendOutput recorded a stream; a result is its own type
                 entry.outputs[entry.outputs.length - 1] = {
                     output_type: "execute_result",
                     execution_count: number,
-                    data: { "text/plain": splitLines(showValue(result)) },
+                    data: { "text/plain": splitLines(shown) },
                 };
             }
         } catch (error) {

@@ -22,12 +22,14 @@ import {
 import { Ellipsis, NotImplemented } from "./no_truth_value";
 import {
     Absable,
+    Boring,
     Callable,
     CallableObject,
     Comparable,
     ComparisonOp,
     ConstructibleObject,
     Container,
+    HasRepr,
     Invertable,
     Iterable,
     Mathable,
@@ -36,33 +38,44 @@ import {
     Stringable,
     Subscriptable,
 } from "./protocol";
+import { delegateToRepr, joinReprs, reprOf } from "./repr";
 
 declare global {
     interface Number
-        extends Mathable, Negateable, Absable, Comparable, Invertable {}
+        extends
+            Mathable,
+            Negateable,
+            Absable,
+            Comparable,
+            Invertable,
+            Boring,
+            HasRepr {}
     interface BigInt extends Number {}
     /** Bool is treated as an int subclass */
     interface Boolean extends Number {}
-    interface String extends Comparable, Sized, Container {
+    interface String
+        extends Comparable, Sized, Container, Stringable, Boring, HasRepr {
         __add__: Callable<typeof ONE_ARG_SIG, string | typeof NotImplemented>;
         __mul__: Callable<typeof ONE_ARG_SIG, string | typeof NotImplemented>;
         __rmul__: Callable<typeof ONE_ARG_SIG, string | typeof NotImplemented>;
     }
-    interface Array<T> extends Sized, Container {
+    interface Array<T> extends Sized, Container, Stringable, HasRepr {
         __add__: Callable<typeof ONE_ARG_SIG, T[] | typeof NotImplemented>;
         __mul__: Callable<typeof ONE_ARG_SIG, T[] | typeof NotImplemented>;
         __rmul__: Callable<typeof ONE_ARG_SIG, T[] | typeof NotImplemented>;
         __eq__: Callable<typeof ONE_ARG_SIG, boolean | typeof NotImplemented>;
         __ne__: Callable<typeof ONE_ARG_SIG, boolean | typeof NotImplemented>;
     }
-    interface Map<K, V> extends Sized, Container, Subscriptable {
+    interface Map<K, V>
+        extends Sized, Container, Subscriptable, Stringable, HasRepr {
         __delitem__: Callable<typeof ONE_ARG_SIG, void>;
     }
-    interface Set<T> extends Sized, Container {}
+    interface Set<T> extends Sized, Container, Stringable, HasRepr {}
 
     // object implements only the default identity __eq__/__ne__
     // and the default __str__
-    interface Object extends Comparable, Stringable, Subscriptable, Iterable {
+    interface Object
+        extends Comparable, Stringable, Subscriptable, Iterable, HasRepr {
         __bool__: Callable<typeof NO_ARGS_SIG, boolean>;
         __getattribute__: Callable<typeof ONE_ARG_SIG, any>;
         __getattr__: Callable<typeof ONE_ARG_SIG, any>;
@@ -748,10 +761,88 @@ for (const method of ["lt", "gt", "le", "ge"] as ComparisonOp[]) {
 // value inherits it, so anything at all can be interpolated into a string;
 // a type that wants a different form overrides it. Non-enumerable, like
 // __eq__/__ne__ above.
+const defaultStr = new Builtin(function* (this: unknown) {
+    return String(this);
+}, NO_ARGS_SIG);
+objectMethod("__str__", defaultStr);
+
+Array.prototype.__repr__ = new Builtin(function* (this: unknown[], ctx) {
+    return (
+        (yield* delegateToRepr(ctx, this)) ?? `[${yield* joinReprs(ctx, this)}]`
+    );
+}, NO_ARGS_SIG);
+
+Map.prototype.__repr__ = new Builtin(function* (
+    this: Map<unknown, unknown>,
+    ctx,
+) {
+    const delegated = yield* delegateToRepr(ctx, this);
+    if (delegated !== undefined) return delegated;
+    if (this.size === 0) return "%[:]";
+    const parts: string[] = [];
+    for (const [key, value] of this)
+        parts.push(`${yield* reprOf(ctx, key)}: ${yield* reprOf(ctx, value)}`);
+    return `%[${parts.join(", ")}]`;
+}, NO_ARGS_SIG);
+
+Set.prototype.__repr__ = new Builtin(function* (this: Set<unknown>, ctx) {
+    return (
+        (yield* delegateToRepr(ctx, this)) ??
+        `%[${yield* joinReprs(ctx, [...this])}]`
+    );
+}, NO_ARGS_SIG);
+
+String.prototype.__repr__ = new Builtin(function* (this: string) {
+    return JSON.stringify(String(this));
+}, NO_ARGS_SIG);
+String.prototype.__boring__ = true;
+
+Number.prototype.__repr__ = new Builtin(function* (this: number) {
+    return Object.is(Number(this), -0) ? "-0" : String(this);
+}, NO_ARGS_SIG);
+Number.prototype.__boring__ = true;
+
+Symbol.prototype.__repr__ = new Builtin(function* (this: symbol) {
+    const description = this.description ?? "";
+    return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(description)
+        ? `:${description}`
+        : `Symbol(${JSON.stringify(description)})`;
+}, NO_ARGS_SIG);
+
+// The generic __repr__: plain objects ([...] collections) list their
+// entries, a value with its own __str__ uses that (the __str__ fallback),
+// host values with their own toString use it, and anything else is
+// <TypeName>, with functions and modules naming themselves. Non-enumerable,
+// like __str__.
 objectMethod(
-    "__str__",
-    new Builtin(function* (this: unknown) {
-        return String(this);
+    "__repr__",
+    new Builtin(function* (this: any, ctx) {
+        const delegated = yield* delegateToRepr(ctx, this);
+        if (delegated !== undefined) return delegated;
+        if (this === Ellipsis) return "Ellipsis";
+        if (this === NotImplemented) return "NotImplemented";
+        if (this.__str__ !== defaultStr)
+            return yield* callValue(ctx, this.__str__, this, [], true);
+        const proto = Reflect.getPrototypeOf(this);
+        if (proto === Object.prototype || proto === null) {
+            const entries = Object.entries(this);
+            if (entries.length === 0) return "[:]";
+            const parts: string[] = [];
+            for (const [key, value] of entries) {
+                const shownKey = /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key)
+                    ? key
+                    : JSON.stringify(key);
+                parts.push(`${shownKey}: ${yield* reprOf(ctx, value)}`);
+            }
+            return `[${parts.join(", ")}]`;
+        }
+        if (
+            typeof this.toString === "function" &&
+            this.toString !== Object.prototype.toString &&
+            this.toString !== Function.prototype.toString
+        )
+            return String(this);
+        return `<${(this.constructor?.name as string | undefined) || "object"}>`;
     }, NO_ARGS_SIG),
 );
 

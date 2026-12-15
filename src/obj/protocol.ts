@@ -97,9 +97,26 @@ export interface Nameable {
     __set_name__: Callable<typeof ONE_ARG_SIG, void>;
 }
 
+export interface Boring {
+    /**
+     * True if the object is "boring" and should not be tracked for datum
+     * labels.
+     */
+    __boring__?: boolean;
+}
+
 /** A value that can turn itself into a string, e.g. for interpolation. */
 export interface Stringable {
     __str__: Callable<typeof NO_ARGS_SIG, string>;
+}
+
+export interface HasRepr {
+    /**
+     * The unambiguous form of the value, as `repr()` returns it. Container
+     * implementations format their elements by calling `repr()` back, so shared
+     * and cyclic structure gets datum labels.
+     */
+    __repr__: Callable<typeof NO_ARGS_SIG, string>;
 }
 
 export interface Mathable extends NoncommutativeMathable {

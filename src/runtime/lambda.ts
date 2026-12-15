@@ -8,7 +8,7 @@ import {
     SIGNATURE,
     type Signature,
 } from "../obj/builtin_function";
-import { Nameable } from "../obj/protocol";
+import { HasRepr, Nameable } from "../obj/protocol";
 import { MacroWrapper, TailCall } from "../obj/wrapper";
 import type { Identifier } from "../utils";
 import type { Context } from "./context";
@@ -40,7 +40,7 @@ class Return extends Signal {
  */
 export class Lambda
     extends NativelyCallable<Signature, any>
-    implements Nameable
+    implements Nameable, HasRepr
 {
     #isInternal = false;
     __name__: string | undefined;
@@ -119,4 +119,7 @@ export class Lambda
     __set_name__ = new Builtin(function* (this: Lambda, ctx, arg) {
         this.__name__ = arg as string;
     }, ONE_ARG_SIG);
+    __repr__ = function* (this: Lambda) {
+        return `<function ${this.name ?? "unnamed"}>`;
+    } as any;
 }

@@ -1,7 +1,8 @@
 import { applyGrammarPatches, CSTNode, Memo } from "@r47onfire/nebula";
 import type { Documented } from "../../doc";
 import { AttributeError, CircularImportError } from "../../errors/classes";
-import { Builtin, ONE_ARG_SIG } from "../../obj/builtin_function";
+import { HasRepr } from "../../obj";
+import { Builtin, NO_ARGS_SIG, ONE_ARG_SIG } from "../../obj/builtin_function";
 import type { Identifier } from "../../utils";
 import { backolonGrammar } from "../builtins";
 import { Context } from "../context";
@@ -20,7 +21,7 @@ export const currentModule = (ctx: Context): Module | undefined =>
  * global environment, its identity URL, and its named exports. Modules are
  * created and cached by {@link BackolonVM.createAndCacheModule}.
  */
-export class Module extends Env {
+export class Module extends Env implements HasRepr {
     /**
      * The grammar patches this module declares, in declaration order. Importing
      * a module only records them; a task applies them explicitly (see
@@ -142,6 +143,9 @@ export class Module extends Env {
         this.grammar = applyGrammarPatches(this.grammar, module.patches);
         this.memo = {};
     }
+    __repr__ = new Builtin(function* (this: Module) {
+        return `<module ${this.id.href}>`;
+    }, NO_ARGS_SIG);
 }
 
 const enum LazyLoadState {

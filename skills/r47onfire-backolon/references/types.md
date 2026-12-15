@@ -251,10 +251,21 @@ A value whose items can be read and written with `x.(key)` access.
 **Properties:**
 - `__set_name__: Callable<Signature<["arg"], never, [], never>, void>`
 
+### `Boring`
+**Properties:**
+- `__boring__: boolean` (optional) — True if the object is "boring" and should not be tracked for datum
+labels.
+
 ### `Stringable`
 A value that can turn itself into a string, e.g. for interpolation.
 **Properties:**
 - `__str__: Callable<Signature<[], never, [], never>, string>`
+
+### `HasRepr`
+**Properties:**
+- `__repr__: Callable<Signature<[], never, [], never>, string>` — The unambiguous form of the value, as `repr()` returns it. Container
+implementations format their elements by calling `repr()` back, so shared
+and cyclic structure gets datum labels.
 
 ### `Mathable`
 **Properties:**
@@ -370,10 +381,5 @@ builtins/destructure.ts) on each subpattern with the corresponding part
 of the value. A node with no destructure handler is treated as a single
 target: it is resolved to a reference and the whole value is written
 through it.
-- `capture: Callable<Signature<["node"], never, [], never>, any>` (optional) — Handler to resolve this node as an assignment target into a tree of
-references shaped like the target. It's the mirror image of
-`destructure`, used by old-assignment (`&lt;-`) so the target is resolved
-once, read for its old value, and written through the same references. A
-composite pattern captures each subpattern (by calling `captureTarget` in
 
 <!-- truncated -->

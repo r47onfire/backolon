@@ -103,6 +103,7 @@ A Backolon module: one loaded (or still loading) source file, with its own
 global environment, its identity URL, and its named exports. Modules are
 created and cached by BackolonVM.createAndCacheModule.
 *extends `Env`*
+*implements `HasRepr`*
 ```ts
 constructor(builtins: Env[], id: URL, parent: Module | null): Module
 ```
@@ -124,6 +125,9 @@ binding). Default: some of the reserved dunders.
 attempting to do something (access properties, etc) of a module when it's
 not finished loading.
 - `id: URL`
+- `__repr__: Builtin<Signature<[], never, [], never>, string>` — The unambiguous form of the value, as `repr()` returns it. Container
+implementations format their elements by calling `repr()` back, so shared
+and cyclic structure gets datum labels.
 - `constants: Set<Identifier>` — Names defined as constants in this scope; set refuses to change
 them
 - `unshadowables: Set<Identifier>` — Names defined as unshadowable in this scope; addG refuses to
@@ -186,7 +190,7 @@ throws, the module stays unloaded and a later import retries from the thunk
 ```ts
 constructor(builtins: Env[], id: URL, parent: Module | null, loadBody?: () => CSTNode<any>): LazyBuiltinModule
 ```
-*Inherits 18 properties from `Module` — see [`Module`](../module.md)*
+*Inherits 19 properties from `Module` — see [`Module`](../module.md)*
 **Methods:**
 - `ensureLoaded(ctx: Context): TaskGen<void>` — Run the body if it has not run yet. Called by the importer on first
 import; re-entering while the body is running (the body importing itself,
