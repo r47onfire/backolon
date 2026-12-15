@@ -217,7 +217,7 @@ The tracking lives in ''repr.__context__'': undefined outside a top-level call, 
         end
         let text = obj.__repr__()
         if text == () or text.__repr__ != "".__repr__
-            throw TypeError::("__repr__ must return a string")
+            throw TypeError::("backolon.repr.not_a_string", [obj])
         end
         if label or context.get(obj).1 == "ancestor-labelled"
             context.(obj) = [index, "done-labelled"]

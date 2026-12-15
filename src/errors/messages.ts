@@ -80,6 +80,8 @@ export type BackolonErrorArgs = {
     "backolon.grammar.ambiguous_alternative": [rule: string, selector: string];
     "backolon.grammar.last_alternative": [rule: string];
     "backolon.grammar.bad_reader_macro_name": [name: string];
+    "backolon.grammar.bad_rule": [obj: any];
+    "backolon.repr.not_a_string": [obj: any];
 };
 
 export type BackolonErrorMessageKey = keyof BackolonErrorArgs;
@@ -202,4 +204,6 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
     "backolon.grammar.bad_reader_macro_name": "bad reader macro name {0}",
     "backolon.grammar.last_alternative":
         "cannot remove the only alternative of {0}",
+    "backolon.grammar.bad_rule": "bad \\rule\\{...\\}: {0}",
+    "backolon.repr.not_a_string": "{0|type}.__repr__() must return a string",
 });

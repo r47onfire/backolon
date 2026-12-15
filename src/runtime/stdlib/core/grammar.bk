@@ -26,7 +26,7 @@ let leaf_text = fn(node)
     end
     out
 end
-let fail = fn(detail) throw ValueError::("bad \\rule{...}: \(detail)")
+let fail = fn(detail) throw ValueError::("backolon.grammar.bad_rule", [detail])
 
 grammar().metagrammar_primary = [
     doc: "A string literal, rule name, kw()/op()/lit()/rule() call, or grouped alternative inside ''\\\\rule{...}''.
