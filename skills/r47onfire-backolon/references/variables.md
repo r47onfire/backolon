@@ -64,16 +64,6 @@ const english: Record<string, any>
 
 ## obj
 
-### `SIGNATURE`
-The key a native callable's signature is read by. Signature resolution
-reduces a callable down its `__call__` chain to the native implementation at
-the bottom and reads the signature from there under this symbol. From a
-Backolon script's perspective, the signature can only be implicitly defined
-by assigning something that implements this symbol.
-```ts
-const SIGNATURE: typeof SIGNATURE
-```
-
 ### `TWO_ARGS_SIG`
 The signature of a callable that takes two positional arguments.
 ```ts
@@ -111,6 +101,16 @@ The signature of a raw function, called through its `__call__`: every
 argument is collected into the `arguments` positional rest parameter.
 ```ts
 const ARGUMENTS_SIG: Signature<[], "arguments", [], never>
+```
+
+### `SIGNATURE`
+The key a native callable's signature is read by. Signature resolution
+reduces a callable down its `__call__` chain to the native implementation at
+the bottom and reads the signature from there under this symbol. From a
+Backolon script's perspective, the signature can only be implicitly defined
+by assigning something that implements this symbol.
+```ts
+const SIGNATURE: typeof SIGNATURE
 ```
 
 ### `Ellipsis`

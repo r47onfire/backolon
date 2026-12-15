@@ -99,10 +99,13 @@ export interface Nameable {
 
 export interface Boring {
     /**
-     * True if the object is "boring" and should not be tracked for datum
-     * labels.
+     * True if the object is "boring" and should not be tracked for datum labels
+     * by `repr()`. Either a plain boolean, or a zero-argument method returning
+     * one, for types where boringness depends on the instance (interned symbols
+     * are boring, uninterned ones are not). The default on Object.prototype is
+     * false, so values are not considered boring until they explicitly opt in.
      */
-    __boring__?: boolean;
+    __boring__: boolean | Callable<typeof NO_ARGS_SIG, boolean>;
 }
 
 /** A value that can turn itself into a string, e.g. for interpolation. */

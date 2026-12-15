@@ -88,21 +88,34 @@ A span of source with a highlight tag from the grammar's tag combinators.
 
 ## obj
 
-### `BuiltinFunc`
-A real function, ready to be wrapped in a Builtin: it is called with
-the Context the call runs in, and then the call's own arguments. See
-Signature for the order the arguments are passed.
+### `Signature`
+How a callable takes its arguments: although it isn't actually implemented
+that way for performance reasons, for all intents and purposes a call is
+always passed a single mixed-positional-and-keyword collection/record, and
+the signature destructures its values into into the named parameters.
 
-Note that a builtin function that is meant to _return_ a Javascript generator
-to be usable by Backolon code, must instead return the generator _from_
-another Javascript generator or promise. This is because any generator-like
-return value will be interpreted as a TaskGen, and if it is directly
-returned, the values it yields will be exhausted and fed back into it
-immediately by the TaskGen driver loop, instead of letting the Backolon code
-use it.
-```ts
-(ctx: Context, args: SignatureToParameters<P>) => TaskGen<R> | PromiseLike<R> | R
-```
+Positional arguments fill the head parameters from the front of the
+argument list and the tail parameters from the back; whatever is left
+between them goes to the posRest parameter, and keyword arguments fill
+(non-rest) parameters by name, with whatever is left over going to the
+kwRest parameter. If it's not possible to put an argument somewhere
+(e.g. too many arguments when there isn't a positional rest parameter), an
+error is thrown.
+
+The signature also drives evaluation: when a call's arguments are still raw
+forms, callValue processes each one according to its parameter's
+ParamKind.
+
+callValue passes the callee the bound values in the order: head
+values, the positional rest collection, tail values, and the keyword rest
+record.
+**Properties:**
+- `byName: Record<H[number] | P | T[number] | K, SignatureParam>` — Lookup table mapping name to actual parameter metadata.
+- `head: H` — The parameters anchored to the start of the call site.
+- `posRest: P` (optional) — Binds the positional arguments left between head and tail.
+- `tail: T` — The parameters anchored to the start of the call site.
+- `kwRest: K` (optional) — Binds the keyword arguments no named parameter claimed.
+- `closureEnv: Env` (optional) — Closure env for creating the dynamic scope for evaluating defaults in.
 
 ### `ParamKind`
 How a parameter's argument is supplied to it: a "normal" parameter binds the
@@ -134,38 +147,25 @@ instead of being unwrapped on the way in. Only meaningful for a normal
 parameter -- a macro or block parameter never evaluates its argument at
 all.
 
-### `Signature`
-How a callable takes its arguments: although it isn't actually implemented
-that way for performance reasons, for all intents and purposes a call is
-always passed a single mixed-positional-and-keyword collection/record, and
-the signature destructures its values into into the named parameters.
-
-Positional arguments fill the head parameters from the front of the
-argument list and the tail parameters from the back; whatever is left
-between them goes to the posRest parameter, and keyword arguments fill
-(non-rest) parameters by name, with whatever is left over going to the
-kwRest parameter. If it's not possible to put an argument somewhere
-(e.g. too many arguments when there isn't a positional rest parameter), an
-error is thrown.
-
-The signature also drives evaluation: when a call's arguments are still raw
-forms, callValue processes each one according to its parameter's
-ParamKind.
-
-callValue passes the callee the bound values in the order: head
-values, the positional rest collection, tail values, and the keyword rest
-record.
-**Properties:**
-- `byName: Record<H[number] | P | T[number] | K, SignatureParam>` — Lookup table mapping name to actual parameter metadata.
-- `head: H` — The parameters anchored to the start of the call site.
-- `posRest: P` (optional) — Binds the positional arguments left between head and tail.
-- `tail: T` — The parameters anchored to the start of the call site.
-- `kwRest: K` (optional) — Binds the keyword arguments no named parameter claimed.
-- `closureEnv: Env` (optional) — Closure env for creating the dynamic scope for evaluating defaults in.
-
 ### `SignatureToParameters`
 ```ts
 T extends Signature<infer H, infer P, infer T, infer K> ? [...AnyTuple<H, unknown>, ...([P] extends [never] ? [] : [unknown[]]), ...AnyTuple<T, unknown>, ...([K] extends [never] ? [] : [Record<K, unknown>])] : never
+```
+
+### `BuiltinFunc`
+A real function, ready to be wrapped in a Builtin: it is called with
+the Context the call runs in, and then the call's own arguments. See
+Signature for the order the arguments are passed.
+
+Note that a builtin function that is meant to _return_ a Javascript generator
+to be usable by Backolon code, must instead return the generator _from_
+another Javascript generator or promise. This is because any generator-like
+return value will be interpreted as a TaskGen, and if it is directly
+returned, the values it yields will be exhausted and fed back into it
+immediately by the TaskGen driver loop, instead of letting the Backolon code
+use it.
+```ts
+(ctx: Context, args: SignatureToParameters<P>) => TaskGen<R> | PromiseLike<R> | R
 ```
 
 ### `WrapperClass`
@@ -253,8 +253,11 @@ A value whose items can be read and written with `x.(key)` access.
 
 ### `Boring`
 **Properties:**
-- `__boring__: boolean` (optional) — True if the object is "boring" and should not be tracked for datum
-labels.
+- `__boring__: boolean | Callable<Signature<[], never, [], never>, boolean>` — True if the object is "boring" and should not be tracked for datum labels
+by `repr()`. Either a plain boolean, or a zero-argument method returning
+one, for types where boringness depends on the instance (interned symbols
+are boring, uninterned ones are not). The default on Object.prototype is
+false, so values are not considered boring until they explicitly opt in.
 
 ### `Stringable`
 A value that can turn itself into a string, e.g. for interpolation.
@@ -375,11 +378,5 @@ The parameters are:
 - The (already evaluated) value being destructured
 - Whether new variables should be declared (true for a declaration, false
   for an assignment)
-
-An implementation distributes the value by calling `destructure` (in
-builtins/destructure.ts) on each subpattern with the corresponding part
-of the value. A node with no destructure handler is treated as a single
-target: it is resolved to a reference and the whole value is written
-through it.
 
 <!-- truncated -->

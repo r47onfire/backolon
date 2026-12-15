@@ -7,6 +7,151 @@ import { CallableClass } from "./callable_class";
 import type { HasRepr, WrapperClass } from "./protocol";
 
 /**
+ * How a callable takes its arguments: although it isn't actually implemented
+ * that way for performance reasons, for all intents and purposes a call is
+ * always passed a single mixed-positional-and-keyword collection/record, and
+ * the signature destructures its values into into the named parameters.
+ *
+ * Positional arguments fill the {@link head} parameters from the front of the
+ * argument list and the {@link tail} parameters from the back; whatever is left
+ * between them goes to the {@link posRest} parameter, and keyword arguments fill
+ * (non-rest) parameters by name, with whatever is left over going to the
+ * {@link kwRest} parameter. If it's not possible to put an argument somewhere
+ * (e.g. too many arguments when there isn't a positional rest parameter), an
+ * error is thrown.
+ *
+ * The signature also drives evaluation: when a call's arguments are still raw
+ * forms, {@link callValue} processes each one according to its parameter's
+ * {@link ParamKind}.
+ *
+ * {@link callValue} passes the callee the bound values in the order: head
+ * values, the positional rest collection, tail values, and the keyword rest
+ * record.
+ */
+export interface Signature<
+    H extends Identifier[] = Identifier[],
+    P extends Identifier = Identifier,
+    T extends Identifier[] = Identifier[],
+    K extends Identifier = Identifier,
+> {
+    /** Lookup table mapping name to actual parameter metadata. */
+    byName: Record<H[number] | P | T[number] | K, SignatureParam>;
+    /** The parameters anchored to the start of the call site. */
+    head: H;
+    /** Binds the positional arguments left between head and tail. */
+    posRest?: P;
+    /** The parameters anchored to the start of the call site. */
+    tail: T;
+    /** Binds the keyword arguments no named parameter claimed. */
+    kwRest?: K;
+    /** Closure env for creating the dynamic scope for evaluating defaults in. */
+    closureEnv?: Env;
+}
+
+/**
+ * How a parameter's argument is supplied to it: a "normal" parameter binds the
+ * argument's value; a "macro" parameter (a macro parameter) binds the
+ * argument's raw form, unevaluated; a "block" parameter binds the argument's
+ * form wrapped as a block -- a callable that evaluates the form in the caller's
+ * scope when invoked. A lazy or block parameter cannot be given an
+ * already-computed value.
+ */
+export type ParamKind = "normal" | "macro" | "block";
+
+/**
+ * One parameter of a {@link Signature}: one field of the call's argument record,
+ * destructured into the callee's scope when the call is bound.
+ */
+export interface SignatureParam {
+    kind: ParamKind;
+    /** True if the parameter is optional */
+    opt?: boolean;
+    /**
+     * The form that fills the parameter when no argument is given, processed
+     * the same way an argument would be: evaluated for a normal parameter,
+     * bound as-is for a lazy one, wrapped as a block for a block one. Only
+     * meaningful when {@link SignatureParam.opt} is true.
+     */
+    defaultForm?: CSTNode<any>;
+    /**
+     * Named enum options: a mapping from an option's name to the expression for
+     * it. An argument written as an option (`.name`) for this parameter is
+     * filled by evaluating the mapped expression instead.
+     */
+    options?: Record<Identifier, CSTNode<any>>;
+    /**
+     * The wrapper classes a normal parameter's argument is evaluated
+     * whitelisting: a wrapper of one of these classes reaches the callee
+     * instead of being unwrapped on the way in. Only meaningful for a normal
+     * parameter -- a macro or block parameter never evaluates its argument at
+     * all.
+     */
+    wrappers?: readonly WrapperClass[];
+}
+
+export type SignatureToParameters<T extends Signature> =
+    T extends Signature<infer H, infer P, infer T, infer K>
+        ? [
+              ...AnyTuple<H, unknown>,
+              ...([P] extends [never] ? [] : [unknown[]]),
+              ...AnyTuple<T, unknown>,
+              ...([K] extends [never] ? [] : [Record<K, unknown>]),
+          ]
+        : never;
+
+/** The signature of a callable that takes two positional arguments. */
+export const TWO_ARGS_SIG: Signature<["a", "b"], never, [], never> = {
+    head: ["a", "b"],
+    tail: [],
+    byName: { a: { kind: "normal" }, b: { kind: "normal" } },
+};
+
+/** The signature of a callable that takes no arguments at all. */
+export const NO_ARGS_SIG: Signature<[], never, [], never> = {
+    head: [],
+    tail: [],
+    byName: {},
+};
+
+/**
+ * The signature of a binary operator: one positional parameter, `arg` (the
+ * other side is passed as the `this` value).
+ */
+export const ONE_ARG_SIG: Signature<["arg"], never, [], never> = {
+    head: ["arg"],
+    tail: [],
+    byName: { arg: { kind: "normal" } },
+};
+
+/** The signature of a grammar handle: one positional parameter, `node`. */
+export const ONE_NODE_SIG: Signature<["node"], never, [], never> = {
+    head: ["node"],
+    tail: [],
+    byName: { node: { kind: "normal" } },
+};
+
+/**
+ * The signature of a function with one argument but it's optional and defaults
+ * to undefined.
+ */
+export const ONE_ARG_OPT_SIG: Signature<["arg"], never, [], never> = {
+    head: ["arg"],
+    tail: [],
+    byName: { arg: { kind: "normal", opt: true } },
+};
+
+/**
+ * The signature of a raw function, called through its `__call__`: every
+ * argument is collected into the `arguments` positional rest parameter.
+ */
+export const ARGUMENTS_SIG: Signature<[], "arguments", [], never> = {
+    head: [],
+    tail: [],
+    posRest: "arguments",
+    byName: { arguments: { kind: "normal" } },
+};
+
+/**
  * A real function, ready to be wrapped in a {@link Builtin}: it is called with
  * the {@link Context} the call runs in, and then the call's own arguments. See
  * {@link Signature} for the order the arguments are passed.
@@ -112,152 +257,10 @@ export class Builtin<P extends Signature, R = unknown>
         }
         return result as R;
     }
-    __repr__ = function* (this: Builtin<P, R>) {
-        return `<built-in function ${this.name ?? "unnamed"}>`;
-    } as any;
+    declare __repr__: Builtin<typeof NO_ARGS_SIG, string>;
 }
-
-/**
- * How a parameter's argument is supplied to it: a "normal" parameter binds the
- * argument's value; a "macro" parameter (a macro parameter) binds the
- * argument's raw form, unevaluated; a "block" parameter binds the argument's
- * form wrapped as a block -- a callable that evaluates the form in the caller's
- * scope when invoked. A lazy or block parameter cannot be given an
- * already-computed value.
- */
-export type ParamKind = "normal" | "macro" | "block";
-
-/**
- * One parameter of a {@link Signature}: one field of the call's argument record,
- * destructured into the callee's scope when the call is bound.
- */
-export interface SignatureParam {
-    kind: ParamKind;
-    /** True if the parameter is optional */
-    opt?: boolean;
-    /**
-     * The form that fills the parameter when no argument is given, processed
-     * the same way an argument would be: evaluated for a normal parameter,
-     * bound as-is for a lazy one, wrapped as a block for a block one. Only
-     * meaningful when {@link SignatureParam.opt} is true.
-     */
-    defaultForm?: CSTNode<any>;
-    /**
-     * Named enum options: a mapping from an option's name to the expression for
-     * it. An argument written as an option (`.name`) for this parameter is
-     * filled by evaluating the mapped expression instead.
-     */
-    options?: Record<Identifier, CSTNode<any>>;
-    /**
-     * The wrapper classes a normal parameter's argument is evaluated
-     * whitelisting: a wrapper of one of these classes reaches the callee
-     * instead of being unwrapped on the way in. Only meaningful for a normal
-     * parameter -- a macro or block parameter never evaluates its argument at
-     * all.
-     */
-    wrappers?: readonly WrapperClass[];
-}
-
-/**
- * How a callable takes its arguments: although it isn't actually implemented
- * that way for performance reasons, for all intents and purposes a call is
- * always passed a single mixed-positional-and-keyword collection/record, and
- * the signature destructures its values into into the named parameters.
- *
- * Positional arguments fill the {@link head} parameters from the front of the
- * argument list and the {@link tail} parameters from the back; whatever is left
- * between them goes to the {@link posRest} parameter, and keyword arguments fill
- * (non-rest) parameters by name, with whatever is left over going to the
- * {@link kwRest} parameter. If it's not possible to put an argument somewhere
- * (e.g. too many arguments when there isn't a positional rest parameter), an
- * error is thrown.
- *
- * The signature also drives evaluation: when a call's arguments are still raw
- * forms, {@link callValue} processes each one according to its parameter's
- * {@link ParamKind}.
- *
- * {@link callValue} passes the callee the bound values in the order: head
- * values, the positional rest collection, tail values, and the keyword rest
- * record.
- */
-export interface Signature<
-    H extends Identifier[] = Identifier[],
-    P extends Identifier = Identifier,
-    T extends Identifier[] = Identifier[],
-    K extends Identifier = Identifier,
-> {
-    /** Lookup table mapping name to actual parameter metadata. */
-    byName: Record<H[number] | P | T[number] | K, SignatureParam>;
-    /** The parameters anchored to the start of the call site. */
-    head: H;
-    /** Binds the positional arguments left between head and tail. */
-    posRest?: P;
-    /** The parameters anchored to the start of the call site. */
-    tail: T;
-    /** Binds the keyword arguments no named parameter claimed. */
-    kwRest?: K;
-    /** Closure env for creating the dynamic scope for evaluating defaults in. */
-    closureEnv?: Env;
-}
-
-export type SignatureToParameters<T extends Signature> =
-    T extends Signature<infer H, infer P, infer T, infer K>
-        ? [
-              ...AnyTuple<H, unknown>,
-              ...([P] extends [never] ? [] : [unknown[]]),
-              ...AnyTuple<T, unknown>,
-              ...([K] extends [never] ? [] : [Record<K, unknown>]),
-          ]
-        : never;
-
-/** The signature of a callable that takes two positional arguments. */
-export const TWO_ARGS_SIG: Signature<["a", "b"], never, [], never> = {
-    head: ["a", "b"],
-    tail: [],
-    byName: { a: { kind: "normal" }, b: { kind: "normal" } },
-};
-
-/** The signature of a callable that takes no arguments at all. */
-export const NO_ARGS_SIG: Signature<[], never, [], never> = {
-    head: [],
-    tail: [],
-    byName: {},
-};
-
-/**
- * The signature of a binary operator: one positional parameter, `arg` (the
- * other side is passed as the `this` value).
- */
-export const ONE_ARG_SIG: Signature<["arg"], never, [], never> = {
-    head: ["arg"],
-    tail: [],
-    byName: { arg: { kind: "normal" } },
-};
-
-/** The signature of a grammar handle: one positional parameter, `node`. */
-export const ONE_NODE_SIG: Signature<["node"], never, [], never> = {
-    head: ["node"],
-    tail: [],
-    byName: { node: { kind: "normal" } },
-};
-
-/**
- * The signature of a function with one argument but it's optional and defaults
- * to undefined.
- */
-export const ONE_ARG_OPT_SIG: Signature<["arg"], never, [], never> = {
-    head: ["arg"],
-    tail: [],
-    byName: { arg: { kind: "normal", opt: true } },
-};
-
-/**
- * The signature of a raw function, called through its `__call__`: every
- * argument is collected into the `arguments` positional rest parameter.
- */
-export const ARGUMENTS_SIG: Signature<[], "arguments", [], never> = {
-    head: [],
-    tail: [],
-    posRest: "arguments",
-    byName: { arguments: { kind: "normal" } },
-};
+// On the prototype, not an instance field: a Builtin field holding a
+// Builtin would recurse forever constructing itself.
+Builtin.prototype.__repr__ = new Builtin(function* (this: Builtin<any, any>) {
+    return `<built-in function ${this.name ?? "unnamed"}>`;
+}, NO_ARGS_SIG);

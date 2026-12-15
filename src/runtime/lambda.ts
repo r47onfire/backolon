@@ -4,6 +4,7 @@ import {
     ARGUMENTS_SIG,
     Builtin,
     NativelyCallable,
+    NO_ARGS_SIG,
     ONE_ARG_SIG,
     SIGNATURE,
     type Signature,
@@ -119,7 +120,7 @@ export class Lambda
     __set_name__ = new Builtin(function* (this: Lambda, ctx, arg) {
         this.__name__ = arg as string;
     }, ONE_ARG_SIG);
-    __repr__ = function* (this: Lambda) {
-        return `<function ${this.name ?? "unnamed"}>`;
-    } as any;
+    __repr__ = new Builtin(function* (this: Lambda) {
+        return `<fn ${this.name ?? "unnamed"}>`;
+    }, NO_ARGS_SIG);
 }

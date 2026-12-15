@@ -190,10 +190,7 @@ testTest(test, "semicolon terminates implicit calls", (vm) => {
     expectEval(vm, "print 1; print 2", undefined, ["1", "2"]);
 });
 testTest(test, "separators insert missing call arguments", (vm) => {
-    expectEval(vm, "print(,); print(1,,2);", undefined, [
-        "void",
-        "1 void 2",
-    ]);
+    expectEval(vm, "print(,); print(1,,2);", undefined, ["void", "1 void 2"]);
 });
 testTest(test, "consecutive semicolons are allowed", (vm) => {
     expectEval(vm, "print 1;;;;;;;;;print 2", undefined, ["1", "2"]);

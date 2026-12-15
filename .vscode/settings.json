@@ -58,6 +58,7 @@
         "uncrush",
         "unhashable",
         "unhygenic",
+        "uninterned",
         "unorderable",
         "UNPARSE",
         "Unparseable",

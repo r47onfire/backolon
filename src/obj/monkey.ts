@@ -74,8 +74,16 @@ declare global {
 
     // object implements only the default identity __eq__/__ne__
     // and the default __str__
+    interface Symbol extends Boring, HasRepr {}
+
     interface Object
-        extends Comparable, Stringable, Subscriptable, Iterable, HasRepr {
+        extends
+            Comparable,
+            Stringable,
+            Subscriptable,
+            Iterable,
+            Boring,
+            HasRepr {
         __bool__: Callable<typeof NO_ARGS_SIG, boolean>;
         __getattribute__: Callable<typeof ONE_ARG_SIG, any>;
         __getattr__: Callable<typeof ONE_ARG_SIG, any>;
@@ -802,12 +810,35 @@ Number.prototype.__repr__ = new Builtin(function* (this: number) {
 }, NO_ARGS_SIG);
 Number.prototype.__boring__ = true;
 
+Boolean.prototype.__repr__ = BigInt.prototype.__repr__ = new Builtin(function* (
+    this: boolean | bigint,
+) {
+    return String(this);
+}, NO_ARGS_SIG);
+Boolean.prototype.__boring__ = BigInt.prototype.__boring__ = true;
+
+const isSymbolBoring = (s: symbol) => Symbol.keyFor(s) !== undefined;
 Symbol.prototype.__repr__ = new Builtin(function* (this: symbol) {
     const description = this.description ?? "";
     return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(description)
-        ? `:${description}`
-        : `Symbol(${JSON.stringify(description)})`;
+        ? `:${isSymbolBoring(this) ? "" : ":"}${description}`
+        : `Symbol${isSymbolBoring(this) ? ".for" : ""}(${JSON.stringify(description)})`;
 }, NO_ARGS_SIG);
+// Interned symbols (:name, Symbol.for) are boring -- the same symbol
+// everywhere, so no datum label is needed to tell occurrences apart.
+// Uninterned ones (::name, Symbol()) are identity-bearing and tracked.
+Symbol.prototype.__boring__ = new Builtin(function* (this: symbol) {
+    return isSymbolBoring(this);
+}, NO_ARGS_SIG);
+
+// The default boringness: tracked. Non-enumerable, like __str__, so
+// obj.__boring__ answers for everything instead of raising no_attribute.
+Reflect.defineProperty(Object.prototype, "__boring__", {
+    value: false,
+    writable: true,
+    configurable: true,
+    enumerable: false,
+});
 
 // The generic __repr__: plain objects ([...] collections) list their
 // entries, a value with its own __str__ uses that (the __str__ fallback),

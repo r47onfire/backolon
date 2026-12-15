@@ -95,9 +95,7 @@ export let all = fn(iterable)
 ..param {any} iterable - the items to test
 ..returns {boolean} whether all items are truthy"
     for item = iterable do
-        if !item then
-            return no
-        end
+        if !item then return no
     end
     yes
 end
@@ -108,9 +106,7 @@ export let any = fn(iterable)
 ..param {any} iterable - the items to test
 ..returns {boolean} whether any item is truthy"
     for item = iterable do
-        if item then
-            return yes
-        end
+        if item then return yes
     end
     no
 end
@@ -185,9 +181,12 @@ The tracking lives in ''repr.__context__'': undefined outside a top-level call, 
     if top then repr.__context__ = %[:]
     let getRepr = fn(obj) obj.__repr__?.() or "\(obj)"
     try
-        if obj.__boring__ then
-            return getRepr obj
-        end
+        ## __boring__ is a boolean, or a method returning one when
+        ## boringness depends on the instance (interned symbols are
+        ## boring, uninterned ones are not, for example)
+        let boring = obj.__boring__
+        if boring != true and boring != false then boring = obj.__boring__()
+        if boring then return getRepr obj
         ## States: "ancestor" (being expanded, no label yet),
         ## "ancestor-labelled" (being expanded, label owed on exit --
         ## either a cycle referred back to it, or this expansion is
@@ -198,33 +197,33 @@ The tracking lives in ''repr.__context__'': undefined outside a top-level call, 
         let context = repr.__context__
         let index
         let label = false
-        if context.has(obj) then
-            let [i, state] = context.get(obj)
+        if context has obj
+            let [i, state] = context.(obj)
             index = i
-            if state == "ancestor" then
+            if state == "ancestor"
                 ## a cycle: refer back, and owe the definition on exit
-                context.set(obj, [index, "ancestor-labelled"])
+                context.(obj) = [index, "ancestor-labelled"]
                 return "#\(index)#"
-            else if state == "done" then
+            else if state == "done"
                 ## merely shared: this expansion is the definition
-                context.set(obj, [index, "ancestor-labelled"])
+                context.(obj) = [index, "ancestor-labelled"]
                 label = true
             else
                 return "#\(index)#"
             end
         else
             index = context.size
-            context.set(obj, [index, "ancestor"])
+            context.(obj) = [index, "ancestor"]
         end
         let text = obj.__repr__()
-        if text == () or text.__repr__ != "".__repr__ then
+        if text == () or text.__repr__ != "".__repr__
             throw TypeError::("__repr__ must return a string")
         end
-        if label or context.get(obj).1 == "ancestor-labelled" then
-            context.set(obj, [index, "done-labelled"])
+        if label or context.get(obj).1 == "ancestor-labelled"
+            context.(obj) = [index, "done-labelled"]
             text = "#\(index)=" + text
         else
-            context.set(obj, [index, "done"])
+            context.(obj) = [index, "done"]
         end
         text
     finally
