@@ -7,6 +7,7 @@ import {
     clearNotebook,
     currentCell,
     deleteCell,
+    focusCell,
     insertCell,
     interruptRunning,
     notebook,
@@ -133,6 +134,23 @@ const addButton = (
         }}
     />
 );
+const addMarkdownButton = (
+    <IconButton
+        icon="markdown"
+        title="Add markdown cell below current"
+        onClick={() => {
+            const entry = currentCell();
+            insertCell(
+                entry ? CELLS.indexOf(entry) + 1 : CELLS.length,
+                "",
+                true,
+                undefined,
+                "markdown",
+            );
+            saveToHash(CELLS);
+        }}
+    />
+);
 const cutButton = (
     <IconButton
         icon="cut"
@@ -191,6 +209,7 @@ notebook.before(
         <ExportButton getCells={() => CELLS} />
         {saveButton}
         {addButton}
+        {addMarkdownButton}
         {cutButton}
         {copyButton}
         {pasteButton}
@@ -215,7 +234,7 @@ window.addEventListener("keydown", (event) => {
 const shared = loadFromHash();
 if (shared?.length) {
     for (const cell of shared) addCell(cell.source.join(""), false, cell);
-    last(CELLS)?.input.focus?.();
+    if (last(CELLS)) focusCell(last(CELLS)!);
 } else {
     addCell(defaultSource);
 }

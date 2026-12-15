@@ -46,3 +46,15 @@ export const runRangeIndices = (
     for (let i = start; i <= end; i++) indices.push(i);
     return indices;
 };
+
+/**
+ * In.N numbering: markdown cells are unnumbered (null), code cells are numbered
+ * by position among code cells, so In/Out stay coherent when prose is
+ * interleaved.
+ */
+export const codeCellNumbers = (
+    cellTypes: readonly string[],
+): (number | null)[] => {
+    let next = 0;
+    return cellTypes.map((type) => (type === "code" ? ++next : null));
+};

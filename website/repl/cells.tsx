@@ -4,7 +4,13 @@ import Indent from "@webcoder49/code-input/plugins/indent.mjs";
 import { last } from "lib0/array";
 import { get } from "vanilla";
 import { highlightLinesToHTML, KeyboardInterrupt } from "../../src";
-import { insertAt, moveBy, removeAt, runRangeIndices } from "./cell-ops";
+import {
+    codeCellNumbers,
+    insertAt,
+    moveBy,
+    removeAt,
+    runRangeIndices,
+} from "./cell-ops";
 import { errorOutput, ErrorView } from "./errors";
 import { IconButton } from "./icons";
 import {
@@ -16,10 +22,12 @@ import {
     sources,
     vm,
 } from "./kernel";
+import { notebookTitle, renderMarkdown } from "./markdown";
 import {
     RICH_ERROR_MIME,
     splitLines,
     type CellOutput,
+    type CellType,
     type NotebookCell,
 } from "./nbformat";
 import { saveToHash } from "./sharing";
@@ -216,7 +224,12 @@ kernelHooks.inlineInput = inlineInput;
 
 export interface CellEntry {
     element: HTMLElement;
+    cellType: CellType;
+    /** Code editor, or the markdown source textarea when markdown. */
     input: HTMLTextAreaElement;
+    /** Rendered markdown view (markdown cells, when not editing). */
+    rendered: HTMLElement;
+    editing: boolean;
     output: HTMLElement;
     outputs: CellOutput[];
     executionCount: number | null;
@@ -226,6 +239,8 @@ export interface CellEntry {
     running: boolean;
     requestStop: (() => void) | undefined;
     run: (options?: { appendFresh?: boolean }) => Promise<boolean>;
+    toggleButton: HTMLButtonElement;
+    makeEditor: (type: CellType, value: string) => HTMLTextAreaElement;
 }
 
 export const CELLS: CellEntry[] = [];
@@ -245,25 +260,86 @@ export const anyRunning = () => CELLS.some((cell) => cell.running);
  * refer to the Nth cell's last run, and a cell that has never run leaves its
  * slots empty.
  */
+const defaultTitle = document.title;
+/** First markdown <h1> names the tab, so docs notebooks title themselves. */
+export const updateNotebookTitle = () => {
+    document.title = notebookTitle(CELLS) ?? defaultTitle;
+};
+
 const renumberCells = () => {
     inArray.length = 1;
     outArray.length = 1;
+    const numbers = codeCellNumbers(CELLS.map((entry) => entry.cellType));
     CELLS.forEach((entry, index) => {
-        const number = index + 1;
+        const number = numbers[index]!;
         entry.element.querySelector(".cell-number")!.textContent =
-            `In.${number}`;
-        if (entry.executionCount !== null) {
+            number === null ? "Markdown" : `In.${number}`;
+        if (number !== null && entry.executionCount !== null) {
             entry.executionCount = number;
             inArray[number] = entry.lastSource;
             outArray[number] = entry.lastResult;
         }
     });
+    updateNotebookTitle();
 };
 
-const focusCell = (entry: CellEntry) => {
+export const focusCell = (entry: CellEntry) => {
     current = entry;
-    entry.input.focus?.();
+    if (entry.cellType === "markdown" && !entry.editing)
+        entry.rendered.focus?.();
+    else entry.input.focus?.();
     notebookStateChange.fire();
+};
+
+/** Show editor or rendered prose, per cell type and editing state. */
+const refreshCellView = (entry: CellEntry) => {
+    const markdown = entry.cellType === "markdown";
+    entry.element.classList.toggle("markdown-cell", markdown);
+    entry.input.classList.toggle("hidden", markdown && !entry.editing);
+    entry.rendered.classList.toggle("hidden", !markdown || entry.editing);
+    entry.output.classList.toggle("hidden", markdown);
+    if (markdown && !entry.editing)
+        entry.rendered.innerHTML =
+            renderMarkdown(entry.input.value) ||
+            '<p class="markdown-empty">(empty markdown cell)</p>';
+    // toggle icon shows what the cell would become
+    const fresh = (
+        <IconButton
+            icon={markdown ? "code" : "markdown"}
+            title={
+                markdown ? "Convert to code cell" : "Convert to markdown cell"
+            }
+            onClick={() => setCellType(entry, markdown ? "code" : "markdown")}
+        />
+    ) as HTMLButtonElement;
+    entry.toggleButton.replaceWith(fresh);
+    entry.toggleButton = fresh;
+};
+
+const editMarkdown = (entry: CellEntry) => {
+    if (entry.cellType !== "markdown") return;
+    entry.editing = true;
+    refreshCellView(entry);
+    focusCell(entry);
+};
+
+/** Convert a cell between code and markdown, keeping its source. */
+export const setCellType = (entry: CellEntry, type: CellType) => {
+    if (entry.cellType === type || entry.running) return;
+    const editor = entry.makeEditor(type, entry.input.value);
+    entry.input.replaceWith(editor);
+    entry.input = editor;
+    entry.cellType = type;
+    entry.editing = type === "markdown";
+    entry.outputs = [];
+    entry.output.replaceChildren();
+    entry.executionCount = null;
+    entry.lastSource = null;
+    entry.lastResult = undefined;
+    refreshCellView(entry);
+    renumberCells();
+    saveToHash(CELLS);
+    focusCell(entry);
 };
 
 export const insertCell = (
@@ -271,15 +347,38 @@ export const insertCell = (
     source = "",
     focus = true,
     shared?: NotebookCell,
+    cellType: CellType = shared?.cell_type ?? "code",
 ): CellEntry => {
-    const input = (
-        <code-input
-            class="code-input_autogrow_height code-input_wrap"
-            template="backolon"
-            placeholder="Type Backolon here; Ctrl+Enter runs it"
-        ></code-input>
-    ) as HTMLTextAreaElement;
-    input.value = source;
+    const makeEditor = (type: CellType, value: string) => {
+        const editor = (
+            type === "markdown" ? (
+                <textarea
+                    class="markdown-input"
+                    placeholder="Type markdown here; Ctrl+Enter renders it"
+                    rows="4"
+                ></textarea>
+            ) : (
+                <code-input
+                    class="code-input_autogrow_height code-input_wrap"
+                    template="backolon"
+                    placeholder="Type Backolon here; Ctrl+Enter runs it"
+                ></code-input>
+            )
+        ) as HTMLTextAreaElement;
+        editor.value = value;
+        editor.addEventListener("input", () => {
+            saveToHash(CELLS);
+            updateNotebookTitle();
+        });
+        return editor;
+    };
+    const rendered = (
+        <div
+            class="markdown-rendered"
+            tabindex="0"
+            title="Double-click to edit"
+        />
+    ) as HTMLElement;
     const output = <div class="cell-output" />;
     const runButton = (
         <IconButton
@@ -288,22 +387,43 @@ export const insertCell = (
             onClick={() => entry.run()}
         />
     ) as HTMLButtonElement;
+    const toggleButton = (
+        <IconButton
+            icon="markdown"
+            title="Toggle cell type (code / markdown)"
+            onClick={() =>
+                setCellType(
+                    entry,
+                    entry.cellType === "markdown" ? "code" : "markdown",
+                )
+            }
+        />
+    ) as HTMLButtonElement;
 
     const entry: CellEntry = {
         element: undefined as unknown as HTMLElement,
-        input,
+        cellType,
+        input: makeEditor(cellType, source),
+        rendered,
+        // imported/shared markdown arrives rendered, Jupyter-style;
+        // a fresh markdown cell starts in edit mode
+        editing: cellType === "markdown" && !shared,
         output,
-        outputs: shared?.outputs ?? [],
-        executionCount: shared?.execution_count ?? null,
-        lastSource: shared ? source : null,
+        outputs: shared?.cell_type === "code" ? shared.outputs : [],
+        executionCount:
+            shared?.cell_type === "code" ? shared.execution_count : null,
+        lastSource: shared && cellType === "code" ? source : null,
         lastResult: undefined,
         running: false,
         requestStop: undefined,
         run: async () => false,
+        toggleButton: undefined as unknown as HTMLButtonElement,
+        makeEditor,
     };
 
     const perCellToolbar = (
         <span class="cell-actions">
+            {toggleButton}
             <IconButton
                 icon="duplicate"
                 title="Duplicate cell"
@@ -354,11 +474,15 @@ export const insertCell = (
                 {perCellToolbar}
                 {runButton}
             </div>
-            {input}
+            {entry.input}
+            {rendered}
             {output}
         </section>
     ) as HTMLElement;
     entry.element = cell;
+    entry.toggleButton = toggleButton;
+    entry.makeEditor = makeEditor;
+    refreshCellView(entry);
 
     const at = insertAt(CELLS, index, entry);
     const next = CELLS[at + 1];
@@ -373,7 +497,6 @@ export const insertCell = (
     }
     if (focus) focusCell(entry);
     else if (!current) current = entry;
-    input.addEventListener("input", () => saveToHash(CELLS));
     cell.addEventListener("focusin", () => {
         current = entry;
         notebookStateChange.fire();
@@ -382,13 +505,33 @@ export const insertCell = (
         current = entry;
         notebookStateChange.fire();
     });
+    rendered.addEventListener("dblclick", () => editMarkdown(entry));
+    rendered.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.ctrlKey) {
+            event.preventDefault();
+            editMarkdown(entry);
+        }
+    });
 
     entry.run = async (options) => {
         if (entry.running) return false;
-        entry.running = true;
         current = entry;
-        const number = CELLS.indexOf(entry) + 1;
-        const text: string = input.value;
+        if (entry.cellType === "markdown") {
+            // running a markdown cell renders it, Jupyter-style
+            entry.editing = false;
+            refreshCellView(entry);
+            updateNotebookTitle();
+            saveToHash(CELLS);
+            notebookStateChange.fire();
+            if (options?.appendFresh !== false && last(CELLS) === entry)
+                addCell();
+            return true;
+        }
+        entry.running = true;
+        const number = codeCellNumbers(CELLS.map((c) => c.cellType))[
+            CELLS.indexOf(entry)
+        ]!;
+        const text: string = entry.input.value;
         output.replaceChildren();
         entry.outputs = [];
         entry.executionCount = number;
@@ -488,6 +631,13 @@ export const insertCell = (
                 event.preventDefault();
                 event.stopPropagation();
                 entry.run();
+            } else if (
+                event.key === "Escape" &&
+                entry.cellType === "markdown" &&
+                entry.editing
+            ) {
+                event.preventDefault();
+                entry.run();
             }
         },
         true,
@@ -495,8 +645,12 @@ export const insertCell = (
     return entry;
 };
 
-export const addCell = (source = "", focus = true, shared?: NotebookCell) =>
-    insertCell(CELLS.length, source, focus, shared);
+export const addCell = (
+    source = "",
+    focus = true,
+    shared?: NotebookCell,
+    cellType?: CellType,
+) => insertCell(CELLS.length, source, focus, shared, cellType);
 
 /**
  * Delete a cell. The notebook always keeps at least one cell: deleting the only
@@ -512,6 +666,8 @@ export const deleteCell = (entry: CellEntry) => {
         entry.executionCount = null;
         entry.lastSource = null;
         entry.lastResult = undefined;
+        entry.editing = entry.cellType === "markdown";
+        refreshCellView(entry);
         renumberCells();
         saveToHash(CELLS);
         focusCell(entry);
@@ -525,13 +681,23 @@ export const deleteCell = (entry: CellEntry) => {
 };
 
 export const duplicateCell = (entry: CellEntry): CellEntry =>
-    insertCell(CELLS.indexOf(entry) + 1, entry.input.value, true, {
-        cell_type: "code",
-        execution_count: entry.executionCount,
-        source: splitLines(entry.input.value),
-        // deep copy, so running one copy does not mutate the other
-        outputs: JSON.parse(JSON.stringify(entry.outputs)),
-    });
+    insertCell(
+        CELLS.indexOf(entry) + 1,
+        entry.input.value,
+        true,
+        entry.cellType === "markdown"
+            ? {
+                  cell_type: "markdown",
+                  source: splitLines(entry.input.value),
+              }
+            : {
+                  cell_type: "code",
+                  execution_count: entry.executionCount,
+                  source: splitLines(entry.input.value),
+                  // deep copy, so running one copy does not mutate the other
+                  outputs: JSON.parse(JSON.stringify(entry.outputs)),
+              },
+    );
 
 export const moveCell = (entry: CellEntry, direction: -1 | 1) => {
     const index = CELLS.indexOf(entry);
@@ -553,6 +719,7 @@ export const clearNotebook = () => {
     current = undefined;
     inArray.length = 1;
     outArray.length = 1;
+    updateNotebookTitle();
     notebookStateChange.fire();
 };
 

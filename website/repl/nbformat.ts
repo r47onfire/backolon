@@ -2,6 +2,7 @@ import type {
     ICodeCell,
     IError,
     IExecuteResult,
+    IMarkdownCell,
     INotebookContent,
     IStream,
 } from "@jupyterlab/nbformat";
@@ -37,14 +38,22 @@ export type CellOutput =
 export const splitLines = (text: string): string[] =>
     text.split(/(?<=\n)/).filter((line) => line.length > 0);
 
-export type NotebookCell = Omit<
-    ICodeCell,
-    "outputs" | "source" | "metadata" | "execution_count"
-> & {
-    execution_count: number | null;
-    source: string[];
-    outputs: CellOutput[];
-};
+export type CellType = "code" | "markdown";
+
+export type NotebookCell =
+    | (Omit<
+          ICodeCell,
+          "outputs" | "source" | "metadata" | "execution_count"
+      > & {
+          cell_type: "code";
+          execution_count: number | null;
+          source: string[];
+          outputs: CellOutput[];
+      })
+    | (Omit<IMarkdownCell, "source" | "metadata"> & {
+          cell_type: "markdown";
+          source: string[];
+      });
 export type Notebook = Omit<INotebookContent, "cells"> & {
     cells: NotebookCell[];
 };
@@ -54,6 +63,7 @@ export type Notebook = Omit<INotebookContent, "cells"> & {
  * and are passed in.
  */
 export interface SerializableCell {
+    cellType: CellType;
     input: { value: string };
     outputs: CellOutput[];
     executionCount: number | null;
@@ -64,12 +74,19 @@ export const serializeNotebook = (cells: SerializableCell[]): Notebook => {
         nbformat: 4,
         nbformat_minor: 5,
         metadata: { language_info: { name: "backolon" } },
-        cells: cells.map((c) => ({
-            cell_type: "code",
-            execution_count: c.executionCount,
-            source: splitLines(c.input.value),
-            outputs: c.outputs,
-        })),
+        cells: cells.map((c): NotebookCell =>
+            c.cellType === "markdown"
+                ? {
+                      cell_type: "markdown",
+                      source: splitLines(c.input.value),
+                  }
+                : {
+                      cell_type: "code",
+                      execution_count: c.executionCount,
+                      source: splitLines(c.input.value),
+                      outputs: c.outputs,
+                  },
+        ),
     };
 };
 
@@ -90,17 +107,30 @@ export const parseNotebook = (parsed: any): NotebookCell[] | undefined => {
     // nbformat notebook (hash or .bknb file)
     if (isArray(parsed?.cells))
         return parsed.cells
-            .filter((c: any) => c?.cell_type === "code")
-            .map((c: any) => ({
-                cell_type: "code" as const,
-                execution_count:
-                    typeof c.execution_count === "number"
-                        ? c.execution_count
-                        : null,
-                source: isArray(c.source) ? c.source : [String(c.source ?? "")],
-                outputs: isArray(c.outputs)
-                    ? c.outputs.filter(isCellOutput)
-                    : [],
-            }));
+            .filter(
+                (c: any) =>
+                    c?.cell_type === "code" ||
+                    c?.cell_type === "markdown" ||
+                    // older notebooks (and hand-written ones) may omit it
+                    c?.cell_type === undefined,
+            )
+            .map((c: any): NotebookCell => {
+                const source = isArray(c.source)
+                    ? c.source.map(String)
+                    : [String(c.source ?? "")];
+                return c.cell_type === "markdown"
+                    ? { cell_type: "markdown", source }
+                    : {
+                          cell_type: "code",
+                          execution_count:
+                              typeof c.execution_count === "number"
+                                  ? c.execution_count
+                                  : null,
+                          source,
+                          outputs: isArray(c.outputs)
+                              ? c.outputs.filter(isCellOutput)
+                              : [],
+                      };
+            });
     return undefined;
 };

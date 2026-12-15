@@ -26,6 +26,9 @@ export const icons = {
     export: '<path d="M12 3v12m5-5-5 5-5-5"/><path d="M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
     submit: '<path d="M20 5v7a4 4 0 0 1-4 4H5"/><path d="M9 12l-4 4 4 4"/>',
     toTop: '<path d="M12 19V5M5 12l7-7 7 7"/>',
+    markdown:
+        '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15V9l3 3 3-3v6M17 9v6m0 0-2-2m2 2 2-2"/>',
+    code: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4"/>',
 } as const;
 
 export type IconName = keyof typeof icons;

@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { insertAt, moveBy, removeAt, runRangeIndices } from "./cell-ops";
+import {
+    codeCellNumbers,
+    insertAt,
+    moveBy,
+    removeAt,
+    runRangeIndices,
+} from "./cell-ops";
 
 describe("cell list ops", () => {
     test("insertAt clamps and reports the index used", () => {
@@ -26,6 +32,15 @@ describe("cell list ops", () => {
         expect(moveBy(list, 2, 1)).toBe(2);
         expect(moveBy(list, 0, 1)).toBe(1);
         expect(list).toEqual(["a", "b", "c"]);
+    });
+
+    test("codeCellNumbers skips markdown cells", () => {
+        expect(codeCellNumbers(["code", "code"])).toEqual([1, 2]);
+        expect(
+            codeCellNumbers(["markdown", "code", "markdown", "code"]),
+        ).toEqual([null, 1, null, 2]);
+        expect(codeCellNumbers(["markdown"])).toEqual([null]);
+        expect(codeCellNumbers([])).toEqual([]);
     });
 
     test("runRangeIndices is inclusive and clamped", () => {

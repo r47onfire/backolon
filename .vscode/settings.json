@@ -37,6 +37,8 @@
         "matmul",
         "misdeclared",
         "nbformat",
+        "noopener",
+        "noreferrer",
         "onfire",
         "opsym",
         "radd",
