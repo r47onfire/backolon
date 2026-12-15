@@ -3,7 +3,7 @@ import type { Documented } from "../../doc";
 import { AttributeError, CircularImportError } from "../../errors/classes";
 import { HasRepr } from "../../obj";
 import { Builtin, NO_ARGS_SIG, ONE_ARG_SIG } from "../../obj/builtin_function";
-import type { Identifier } from "../../utils";
+import { type Identifier, prototypeDefaults } from "../../utils";
 import { backolonGrammar } from "../builtins";
 import { Context } from "../context";
 import { Env } from "../env";
@@ -124,39 +124,44 @@ export class Module extends Env implements HasRepr {
     declare __getattribute__: Builtin<any, any>;
     declare __repr__: Builtin<any, any>;
     static {
-        this.prototype.__getattribute__ = new Builtin(function* (
-            this: Module,
-            ctx,
-            name: any,
-        ) {
-            if (
-                this.has(name) &&
-                !this.isExported(name) &&
-                currentModule(ctx) !== this
-            )
+        prototypeDefaults(this, {
+            __getattribute__: new Builtin(function* (
+                this: Module,
+                ctx,
+                name: any,
+            ) {
+                if (
+                    this.has(name) &&
+                    !this.isExported(name) &&
+                    currentModule(ctx) !== this
+                )
+                    return yield* handleError(
+                        ctx,
+                        new AttributeError("backolon.eval.not_exported", [
+                            this.id.href,
+                            name,
+                        ]),
+                    );
+                const { 0: value, 1: exists } = this.getC(name);
+                if (exists) return value;
+                if (Reflect.has(this, name)) {
+                    const result = Reflect.get(this, name);
+                    return typeof result === "function"
+                        ? result.bind(this)
+                        : result;
+                }
                 return yield* handleError(
                     ctx,
-                    new AttributeError("backolon.eval.not_exported", [
-                        this.id.href,
+                    new AttributeError("backolon.eval.no_attribute", [
+                        this,
                         name,
                     ]),
                 );
-            const { 0: value, 1: exists } = this.getC(name);
-            if (exists) return value;
-            if (Reflect.has(this, name)) {
-                const result = Reflect.get(this, name);
-                return typeof result === "function"
-                    ? result.bind(this)
-                    : result;
-            }
-            return yield* handleError(
-                ctx,
-                new AttributeError("backolon.eval.no_attribute", [this, name]),
-            );
-        }, ONE_ARG_SIG);
-        this.prototype.__repr__ = new Builtin(function* (this: Module) {
-            return `<module ${this.id.href}>`;
-        }, NO_ARGS_SIG);
+            }, ONE_ARG_SIG),
+            __repr__: new Builtin(function* (this: Module) {
+                return `<module ${this.id.href}>`;
+            }, NO_ARGS_SIG),
+        });
     }
 }
 

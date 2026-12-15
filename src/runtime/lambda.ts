@@ -11,7 +11,7 @@ import {
 } from "../obj/builtin_function";
 import { HasRepr, Nameable } from "../obj/protocol";
 import { TailCall } from "../obj/wrapper";
-import type { Identifier } from "../utils";
+import { type Identifier, prototypeDefaults } from "../utils";
 import type { Context } from "./context";
 import { Env, gensym } from "./env";
 import { Signal } from "./signal";
@@ -120,16 +120,14 @@ export class Lambda
     }
     declare __set_name__: Builtin<typeof ONE_ARG_SIG, void>;
     static {
-        this.prototype[IS_INTERNAL] = false;
-        this.prototype.__set_name__ = new Builtin(function* (
-            this: Lambda,
-            ctx,
-            arg,
-        ) {
-            this.__name__ = arg as string;
-        }, ONE_ARG_SIG);
-        this.prototype.__repr__ = new Builtin(function* (this: Lambda) {
-            return `<fn ${this.name ?? "unnamed"}>`;
-        }, NO_ARGS_SIG);
+        prototypeDefaults(this, {
+            [IS_INTERNAL]: false,
+            __set_name__: new Builtin(function* (this: Lambda, ctx, arg) {
+                this.__name__ = arg as string;
+            }, ONE_ARG_SIG),
+            __repr__: new Builtin(function* (this: Lambda) {
+                return `<fn ${this.name ?? "unnamed"}>`;
+            }, NO_ARGS_SIG),
+        });
     }
 }

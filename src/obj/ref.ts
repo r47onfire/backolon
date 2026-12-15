@@ -5,6 +5,7 @@ import type { Context } from "../runtime/context";
 import type { Env } from "../runtime/env";
 import { handleError } from "../runtime/trycatch";
 import type { TaskGen } from "../runtime/vm";
+import { prototypeDefaults } from "../utils";
 import {
     Builtin,
     NativelyCallable,
@@ -45,19 +46,17 @@ export abstract class Ref {
     /** Default: dispatch directly to {@link del}. */
     declare __del__: Builtin<typeof NO_ARGS_SIG, any>;
     static {
-        this.prototype.__get__ = new Builtin(function (this: Ref, ctx) {
-            return this.get(ctx);
-        }, NO_ARGS_SIG);
-        this.prototype.__set__ = new Builtin(function (
-            this: Ref,
-            ctx,
-            form: unknown,
-        ) {
-            return this.assign(ctx, form as CSTNode<any>);
-        }, SET_SIG);
-        this.prototype.__del__ = new Builtin(function (this: Ref, ctx) {
-            return this.del(ctx);
-        }, NO_ARGS_SIG);
+        prototypeDefaults(this, {
+            __get__: new Builtin(function (this: Ref, ctx) {
+                return this.get(ctx);
+            }, NO_ARGS_SIG),
+            __set__: new Builtin(function (this: Ref, ctx, form: unknown) {
+                return this.assign(ctx, form as CSTNode<any>);
+            }, SET_SIG),
+            __del__: new Builtin(function (this: Ref, ctx) {
+                return this.del(ctx);
+            }, NO_ARGS_SIG),
+        });
     }
     /**
      * Default: evaluate the form, store the value, and return it (assignment is
@@ -119,8 +118,10 @@ export class NameRef extends Ref {
     declare hasThis: false;
     declare this_: undefined;
     static {
-        this.prototype.hasThis = false;
-        this.prototype.this_ = undefined;
+        prototypeDefaults(this, {
+            hasThis: false,
+            this_: undefined,
+        });
     }
     constructor(
         /**
@@ -236,10 +237,12 @@ export class AttrRef extends MemberRef {
     declare protected setDunder: "__setattr__";
     declare protected delDunder: "__delattr__";
     static {
-        this.prototype.hasThis = true;
-        this.prototype.getDunder = "__getattribute__";
-        this.prototype.setDunder = "__setattr__";
-        this.prototype.delDunder = "__delattr__";
+        prototypeDefaults(this, {
+            hasThis: true,
+            getDunder: "__getattribute__",
+            setDunder: "__setattr__",
+            delDunder: "__delattr__",
+        });
     }
     override get this_() {
         return this.container;
@@ -254,10 +257,12 @@ export class ItemRef extends MemberRef {
     declare protected setDunder: "__setitem__";
     declare protected delDunder: "__delitem__";
     static {
-        this.prototype.hasThis = false;
-        this.prototype.this_ = undefined;
-        this.prototype.getDunder = "__getitem__";
-        this.prototype.setDunder = "__setitem__";
-        this.prototype.delDunder = "__delitem__";
+        prototypeDefaults(this, {
+            hasThis: false,
+            this_: undefined,
+            getDunder: "__getitem__",
+            setDunder: "__setitem__",
+            delDunder: "__delitem__",
+        });
     }
 }

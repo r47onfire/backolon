@@ -14,6 +14,7 @@ import {
 import { StackEntryKind } from "../errors/compress";
 import { type Callable, type WrapperClass } from "../obj/protocol";
 import { isWrapper, MacroWrapper, TailCall } from "../obj/wrapper";
+import { prototypeDefaults } from "../utils";
 import { BackolonAuditEvents } from "./audit";
 import { callValue } from "./call";
 import { Context } from "./context";
@@ -429,10 +430,12 @@ export class Task extends EventDispatcher<TaskEvents> {
      */
     declare awaiting: Promise<void> | undefined;
     static {
-        this.prototype.done = false;
-        this.prototype.cooperative = false;
-        this.prototype.result = undefined;
-        this.prototype.awaiting = undefined;
+        prototypeDefaults(this, {
+            done: false,
+            cooperative: false,
+            result: undefined,
+            awaiting: undefined,
+        });
     }
     /** Whether the task can be stepped right now: not finished, not parked. */
     isRunnable(): boolean {

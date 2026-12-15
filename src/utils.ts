@@ -72,3 +72,21 @@ export const objectEntries = <K extends Identifier, V>(
  */
 export const objectValues = <T>(x: Record<Identifier, T>): T[] =>
     Reflect.ownKeys(x).map((k) => x[k]!);
+
+/**
+ * Install shared default members on a class's prototype, so instances don't
+ * each carry their own copy. Use in a static block: `static {
+ * prototypeDefaults(this, { __repr__: ... }); }`, with the members declared
+ * (but not initialized) on the class. Descriptors are taken from `defaults`
+ * itself, so data properties land exactly as assignment would put them
+ * (enumerable, writable, configurable) and accessors stay accessors.
+ */
+export const prototypeDefaults = <T extends object, D extends object>(
+    self: abstract new (...args: any[]) => T,
+    defaults: D & { [K in keyof D]: K extends keyof T ? T[K] : unknown },
+): void => {
+    Object.defineProperties(
+        self.prototype,
+        Object.getOwnPropertyDescriptors(defaults),
+    );
+};

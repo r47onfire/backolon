@@ -3,6 +3,7 @@ import { BTypeError } from "../errors/classes";
 import type { Context, TaskGen } from "../runtime";
 import { callValue } from "../runtime/call";
 import { handleError } from "../runtime/trycatch";
+import { prototypeDefaults } from "../utils";
 import {
     Builtin,
     NativelyCallable,
@@ -380,12 +381,14 @@ export class None
     declare __call__: Builtin<typeof LAZY_ARGUMENTS_SIG, None>;
     declare __bool__: Builtin<typeof NO_ARGS_SIG, boolean>;
     static {
-        this.prototype.hasThis = false;
-        this.prototype.this_ = undefined;
-        this.prototype.__call__ = new Builtin(function (this: None) {
-            return this;
-        }, LAZY_ARGUMENTS_SIG);
-        this.prototype.__bool__ = new Builtin(() => false, NO_ARGS_SIG);
+        prototypeDefaults(this, {
+            hasThis: false,
+            this_: undefined,
+            __call__: new Builtin(function (this: None) {
+                return this;
+            }, LAZY_ARGUMENTS_SIG),
+            __bool__: new Builtin(() => false, NO_ARGS_SIG),
+        });
     }
 }
 

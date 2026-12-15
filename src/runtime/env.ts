@@ -12,7 +12,7 @@ import {
     ONE_ARG_SIG,
     TWO_ARGS_SIG,
 } from "../obj/builtin_function";
-import type { Identifier } from "../utils";
+import { type Identifier, prototypeDefaults } from "../utils";
 import { callValue } from "./call";
 import type { Context } from "./context";
 import { handleError } from "./trycatch";
@@ -60,7 +60,6 @@ export class Env implements Subscriptable, Container {
     > {
         return (this.#watchers ??= new Map());
     }
-    // Force the dunder methods to be on the prototype (saves memory).
     /**
      * Member access prefers bindings over Javascript properties, so a module
      * member named e.g. `grammar` is not shadowed by Module's own `grammar`
@@ -220,62 +219,61 @@ export class Env implements Subscriptable, Container {
     }
 
     static {
-        this.prototype.__getattribute__ = new Builtin(function* (
-            this: Env,
-            ctx,
-            name: any,
-        ) {
-            const { 0: value, 1: exists } = this.getC(name);
-            if (exists) return value;
-            if (Reflect.has(this, name)) {
-                const result = Reflect.get(this, name);
-                return typeof result === "function"
-                    ? result.bind(this)
-                    : result;
-            }
-            return yield* handleError(
+        // Force the dunder methods to be on the prototype (saves memory).
+        prototypeDefaults(this, {
+            __getattribute__: new Builtin(function* (
+                this: Env,
                 ctx,
-                new AttributeError("backolon.eval.no_attribute", [this, name]),
-            );
-        }, ONE_ARG_SIG);
-        this.prototype.__getattr__ = new Builtin(function* (
-            this: Env,
-            ctx,
-            name: any,
-        ) {
-            const { 0: value, 1: exists } = this.getC(name);
-            if (exists) return value;
-            return yield* handleError(
+                name: any,
+            ) {
+                const { 0: value, 1: exists } = this.getC(name);
+                if (exists) return value;
+                if (Reflect.has(this, name)) {
+                    const result = Reflect.get(this, name);
+                    return typeof result === "function"
+                        ? result.bind(this)
+                        : result;
+                }
+                return yield* handleError(
+                    ctx,
+                    new AttributeError("backolon.eval.no_attribute", [
+                        this,
+                        name,
+                    ]),
+                );
+            }, ONE_ARG_SIG),
+            __getattr__: new Builtin(function* (this: Env, ctx, name: any) {
+                const { 0: value, 1: exists } = this.getC(name);
+                if (exists) return value;
+                return yield* handleError(
+                    ctx,
+                    new AttributeError("backolon.eval.no_attribute", [
+                        this,
+                        name,
+                    ]),
+                );
+            }, ONE_ARG_SIG),
+            __setattr__: new Builtin(function* (
+                this: Env,
                 ctx,
-                new AttributeError("backolon.eval.no_attribute", [this, name]),
-            );
-        }, ONE_ARG_SIG);
-        this.prototype.__setattr__ = new Builtin(function* (
-            this: Env,
-            ctx,
-            name: any,
-            value: any,
-        ) {
-            yield* this.addG(name, value, ctx);
-            return value;
-        }, TWO_ARGS_SIG);
-        this.prototype.__getitem__ = Env.prototype.__getattr__;
-        this.prototype.__setitem__ = Env.prototype.__setattr__;
-        this.prototype.__delattr__ = new Builtin(function* (
-            this: Env,
-            ctx,
-            name: any,
-        ) {
-            yield* this.delete(name, ctx);
-        }, ONE_ARG_SIG);
-        this.prototype.__delitem__ = Env.prototype.__delattr__;
-        this.prototype.__contains__ = new Builtin(function* (
-            this: Env,
-            _ctx,
-            name: any,
-        ) {
-            return this.has(name);
-        }, ONE_ARG_SIG);
+                name: any,
+                value: any,
+            ) {
+                yield* this.addG(name, value, ctx);
+                return value;
+            }, TWO_ARGS_SIG),
+            __delattr__: new Builtin(function* (this: Env, ctx, name: any) {
+                yield* this.delete(name, ctx);
+            }, ONE_ARG_SIG),
+            __contains__: new Builtin(function* (this: Env, _ctx, name: any) {
+                return this.has(name);
+            }, ONE_ARG_SIG),
+        });
+        prototypeDefaults(this, {
+            __getitem__: this.prototype.__getattr__,
+            __setitem__: this.prototype.__setattr__,
+            __delitem__: this.prototype.__delattr__,
+        });
     }
 }
 

@@ -2,7 +2,7 @@ import { CSTNode } from "@r47onfire/nebula";
 import type { Documented } from "../doc";
 import { NotImplementedError } from "../errors/classes";
 import type { Context, Env, TaskGen } from "../runtime";
-import { AnyTuple, Identifier, Tuple } from "../utils";
+import { AnyTuple, Identifier, prototypeDefaults, Tuple } from "../utils";
 import { CallableClass } from "./callable_class";
 import type { HasRepr, WrapperClass } from "./protocol";
 
@@ -203,7 +203,9 @@ export abstract class NativelyCallable<P extends Signature, R>
     }
     declare __doc__: string | undefined;
     static {
-        this.prototype.__doc__ = undefined;
+        prototypeDefaults(this, {
+            __doc__: undefined,
+        });
     }
     constructor(signature: P, doc?: string) {
         super();
@@ -232,10 +234,6 @@ export class Builtin<P extends Signature, R = unknown>
     extends NativelyCallable<P, R>
     implements HasRepr
 {
-    declare [IS_INTERNAL]: boolean;
-    static {
-        this.prototype[IS_INTERNAL] = false;
-    }
     constructor(
         /** @see {@link BuiltinFunc} */
         readonly func: BuiltinFunc<P, R>,
@@ -275,13 +273,15 @@ export class Builtin<P extends Signature, R = unknown>
         return result as R;
     }
     declare __repr__: Builtin<typeof NO_ARGS_SIG, string>;
+    declare [IS_INTERNAL]: boolean;
     static {
-        // On the prototype, not an instance field: a Builtin field holding a
-        // Builtin would recurse forever constructing itself.
-        this.prototype.__repr__ = new Builtin(function* (
-            this: Builtin<any, any>,
-        ) {
-            return `<built-in function ${this.name ?? "unnamed"}>`;
-        }, NO_ARGS_SIG);
+        prototypeDefaults(this, {
+            [IS_INTERNAL]: false,
+            // On the prototype, not an instance field: a Builtin field holding a
+            // Builtin would recurse forever constructing itself.
+            __repr__: new Builtin(function* (this: Builtin<any, any>) {
+                return `<built-in function ${this.name ?? "unnamed"}>`;
+            }, NO_ARGS_SIG),
+        });
     }
 }

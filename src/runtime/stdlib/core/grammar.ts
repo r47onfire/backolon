@@ -46,6 +46,7 @@ import {
     Signature,
 } from "../../../obj/builtin_function";
 import { Ref } from "../../../obj/ref";
+import { prototypeDefaults } from "../../../utils";
 import { backolonGrammar } from "../../builtins";
 import type { BackolonGrammarHooks } from "../../builtins/hooks";
 import type { Context } from "../../context";
@@ -137,7 +138,9 @@ class AnchoredAlt {
 export class RuleHandle extends Ref {
     declare hasThis: true;
     static {
-        this.prototype.hasThis = true;
+        prototypeDefaults(this, {
+            hasThis: true,
+        });
     }
     override get this_() {
         return this;
@@ -185,162 +188,165 @@ export class RuleHandle extends Ref {
     /** InsertAbove: new rule above this one in the reference chain. */
     declare insert_above: Builtin<any, any>;
     static {
-        this.prototype.__iadd__ = new Builtin(
-            function* (this: RuleHandle, ctx, form): TaskGen<any> {
-                const value = yield* ctx.task.eval(
-                    form as CSTNode<any>,
-                    ctx,
-                    [],
-                );
-                const anchored =
-                    value instanceof AnchoredAlt ? value : undefined;
-                const body = anchored ? anchored.body : value;
-                if (!isCombinator(body)) return yield* badEntry(ctx, value);
-                yield* record(ctx, this.target, {
-                    op: "addAlt",
-                    rule: this.name,
-                    body: body as any,
-                    ...(anchored
-                        ? { target: anchored.target, where: anchored.where }
-                        : {}),
-                });
-                return this;
-            },
-            {
-                head: ["alt"],
-                tail: [],
-                byName: { alt: { kind: "macro" } },
-            } as Signature<["alt"], never, [], never>,
-        );
-        this.prototype.__isub__ = new Builtin(
-            function* (this: RuleHandle, ctx, form): TaskGen<any> {
-                const selector = yield* ctx.task.eval(
-                    form as CSTNode<any>,
-                    ctx,
-                    [],
-                );
-                yield* record(ctx, this.target, {
-                    op: "removeAlt",
-                    rule: this.name,
-                    target: selector,
-                });
-                return this;
-            },
-            {
-                head: ["selector"],
-                tail: [],
-                byName: { selector: { kind: "macro" } },
-            } as Signature<["selector"], never, [], never>,
-        );
-        this.prototype.__getattr__ = new Builtin(function (
-            this: RuleHandle,
-            ctx: Context,
-            name: any,
-        ) {
-            if (name === "entry") return this.entry;
-            if (name === "attrs") {
-                const { def, params, ...attrs } = this.entry ?? {};
-                return attrs;
-            }
-            if (name === "name") return this.name;
-            return handleError(
-                ctx,
-                new BTypeError("backolon.eval.no_attribute", [this, name]),
-            );
-        }, ONE_ARG_SIG);
-        this.prototype.__setattr__ = new Builtin(
-            function* (
-                this: RuleHandle,
-                ctx,
-                name: any,
-                value: any,
-            ): TaskGen<any> {
-                if (name !== "attrs")
-                    return yield* handleError(
-                        ctx,
-                        new BTypeError("backolon.eval.no_attribute", [
-                            this,
-                            name,
-                        ]),
-                    );
-                yield* record(ctx, this.target, {
-                    op: "overrideAttrs",
-                    name: this.name,
-                    attrs: value,
-                });
-                return value;
-            },
-            {
-                head: ["name", "value"],
-                tail: [],
-                byName: { name: { kind: "normal" }, value: { kind: "normal" } },
-            } as Signature<["name", "value"], never, [], never>,
-        );
-        this.prototype.replace = new Builtin(
-            function* (this: RuleHandle, ctx, selector, alt): TaskGen<any> {
-                if (!isCombinator(alt)) return yield* badEntry(ctx, alt);
-                yield* record(ctx, this.target, {
-                    op: "overrideAlt",
-                    rule: this.name,
-                    target: selector as AltSelector,
-                    body: alt as GrammarCombinator<any, never>,
-                });
-                return this;
-            },
-            {
-                head: ["selector", "alt"],
-                tail: [],
-                byName: {
-                    selector: { kind: "normal" },
-                    alt: { kind: "normal" },
+        prototypeDefaults(this, {
+            __iadd__: new Builtin(
+                function* (this: RuleHandle, ctx, value): TaskGen<any> {
+                    const anchored =
+                        value instanceof AnchoredAlt ? value : undefined;
+                    const body = anchored ? anchored.body : value;
+                    if (!isCombinator(body)) return yield* badEntry(ctx, value);
+                    yield* record(ctx, this.target, {
+                        op: "addAlt",
+                        rule: this.name,
+                        body: body as any,
+                        ...(anchored
+                            ? { target: anchored.target, where: anchored.where }
+                            : {}),
+                    });
+                    return this;
                 },
-            } as Signature<["selector", "alt"], never, [], never>,
-            `Replace the selected alternative of this rule.
-.func replace(selector, alt)
-..param {selector} selector - which alternative, from [[rule_selector]], [[kind_selector]], or [[payload_selector]]
-..param {combinator} alt - the replacement alternative
-..returns {RuleHandle} this handle`,
-        );
-        this.prototype.override = new Builtin(
-            function* (this: RuleHandle, ctx, value): TaskGen<any> {
-                const entry = toEntry(value);
-                if (!entry) return yield* badEntry(ctx, value);
-                yield* record(ctx, this.target, {
-                    op: "overrideRule",
-                    name: this.name,
-                    entry: withDefaultRun(entry),
-                });
-                return this;
-            },
-            ONE_ARG_SIG,
-            `Replace this rule's entry outright.
-.func override(entry)
-..param {combinator | entry} entry - the new definition
-..returns {RuleHandle} this handle`,
-        );
-        this.prototype.insert_above = new Builtin(
-            function* (this: RuleHandle, ctx, name: any, value): TaskGen<any> {
-                const entry = toEntry(value);
-                if (!entry) return yield* badEntry(ctx, value);
-                yield* record(ctx, this.target, {
-                    op: "insertAbove",
-                    above: this.name,
-                    name,
-                    entry: withDefaultRun(entry),
-                });
-                return new RuleHandle(this.target, name);
-            },
-            {
-                head: ["name", "entry"],
-                tail: [],
-                byName: { name: { kind: "normal" }, entry: { kind: "normal" } },
-            } as Signature<["name", "entry"], never, [], never>,
-            `Define a new rule directly above this one: references to this rule elsewhere are rewritten to the new rule, whose definition should reach this rule as its fallback.
-.func insert_above(name, entry)
-..param {string} name - the new rule's name
-..param {combinator | entry} entry - its definition
-..returns {RuleHandle} a handle to the new rule`,
-        );
+                {
+                    head: ["alt"],
+                    tail: [],
+                    byName: { alt: { kind: "normal" } },
+                } as Signature<["alt"], never, [], never>,
+            ),
+            __isub__: new Builtin(
+                function* (this: RuleHandle, ctx, selector): TaskGen<any> {
+                    yield* record(ctx, this.target, {
+                        op: "removeAlt",
+                        rule: this.name,
+                        target: selector as AltSelector,
+                    });
+                    return this;
+                },
+                {
+                    head: ["selector"],
+                    tail: [],
+                    byName: { selector: { kind: "normal" } },
+                } as Signature<["selector"], never, [], never>,
+            ),
+            __getattr__: new Builtin(function (
+                this: RuleHandle,
+                ctx: Context,
+                name: any,
+            ) {
+                if (name === "entry") return this.entry;
+                if (name === "attrs") {
+                    const { def, params, ...attrs } = this.entry ?? {};
+                    return attrs;
+                }
+                if (name === "name") return this.name;
+                return handleError(
+                    ctx,
+                    new BTypeError("backolon.eval.no_attribute", [this, name]),
+                );
+            }, ONE_ARG_SIG),
+            __setattr__: new Builtin(
+                function* (
+                    this: RuleHandle,
+                    ctx,
+                    name: any,
+                    value: any,
+                ): TaskGen<any> {
+                    if (name !== "attrs")
+                        return yield* handleError(
+                            ctx,
+                            new BTypeError("backolon.eval.no_attribute", [
+                                this,
+                                name,
+                            ]),
+                        );
+                    yield* record(ctx, this.target, {
+                        op: "overrideAttrs",
+                        name: this.name,
+                        attrs: value,
+                    });
+                    return value;
+                },
+                {
+                    head: ["name", "value"],
+                    tail: [],
+                    byName: {
+                        name: { kind: "normal" },
+                        value: { kind: "normal" },
+                    },
+                } as Signature<["name", "value"], never, [], never>,
+            ),
+            replace: new Builtin(
+                function* (this: RuleHandle, ctx, selector, alt): TaskGen<any> {
+                    if (!isCombinator(alt)) return yield* badEntry(ctx, alt);
+                    yield* record(ctx, this.target, {
+                        op: "overrideAlt",
+                        rule: this.name,
+                        target: selector as AltSelector,
+                        body: alt as GrammarCombinator<any, never>,
+                    });
+                    return this;
+                },
+                {
+                    head: ["selector", "alt"],
+                    tail: [],
+                    byName: {
+                        selector: { kind: "normal" },
+                        alt: { kind: "normal" },
+                    },
+                } as Signature<["selector", "alt"], never, [], never>,
+                `Replace the selected alternative of this rule.
+    .func replace(selector, alt)
+    ..param {selector} selector - which alternative, from [[rule_selector]], [[kind_selector]], or [[payload_selector]]
+    ..param {combinator} alt - the replacement alternative
+    ..returns {RuleHandle} this handle`,
+            ),
+            override: new Builtin(
+                function* (this: RuleHandle, ctx, value): TaskGen<any> {
+                    const entry = toEntry(value);
+                    if (!entry) return yield* badEntry(ctx, value);
+                    yield* record(ctx, this.target, {
+                        op: "overrideRule",
+                        name: this.name,
+                        entry: withDefaultRun(entry),
+                    });
+                    return this;
+                },
+                ONE_ARG_SIG,
+                `Replace this rule's entry outright.
+    .func override(entry)
+    ..param {combinator | entry} entry - the new definition
+    ..returns {RuleHandle} this handle`,
+            ),
+            insert_above: new Builtin(
+                function* (
+                    this: RuleHandle,
+                    ctx,
+                    name: any,
+                    value,
+                ): TaskGen<any> {
+                    const entry = toEntry(value);
+                    if (!entry) return yield* badEntry(ctx, value);
+                    yield* record(ctx, this.target, {
+                        op: "insertAbove",
+                        above: this.name,
+                        name,
+                        entry: withDefaultRun(entry),
+                    });
+                    return new RuleHandle(this.target, name);
+                },
+                {
+                    head: ["name", "entry"],
+                    tail: [],
+                    byName: {
+                        name: { kind: "normal" },
+                        entry: { kind: "normal" },
+                    },
+                } as Signature<["name", "entry"], never, [], never>,
+                `Define a new rule directly above this one: references to this rule elsewhere are rewritten to the new rule, whose definition should reach this rule as its fallback.
+    .func insert_above(name, entry)
+    ..param {string} name - the new rule's name
+    ..param {combinator | entry} entry - its definition
+    ..returns {RuleHandle} a handle to the new rule`,
+            ),
+        });
     }
 }
 
@@ -442,9 +448,6 @@ Registration is recorded as grammar patches, so other modules can use the macro 
 /** The special object `grammar()` returns: members are rule handles. */
 export class GrammarHandle extends Ref {
     declare hasThis: true;
-    static {
-        this.prototype.hasThis = true;
-    }
     override get this_() {
         return this;
     }
@@ -465,42 +468,51 @@ export class GrammarHandle extends Ref {
     declare __setattr__: Builtin<any, any>;
     declare __delattr__: Builtin<any, any>;
     static {
-        this.prototype.__getattr__ = new Builtin(function (
-            this: GrammarHandle,
-            _ctx: Context,
-            name: any,
-        ) {
-            return new RuleHandle(this.target, name);
-        }, ONE_ARG_SIG);
-        this.prototype.__setattr__ = new Builtin(
-            function* (
+        prototypeDefaults(this, {
+            hasThis: true,
+            __getattr__: new Builtin(function (
+                this: GrammarHandle,
+                _ctx: Context,
+                name: any,
+            ) {
+                return new RuleHandle(this.target, name);
+            }, ONE_ARG_SIG),
+            __setattr__: new Builtin(
+                function* (
+                    this: GrammarHandle,
+                    ctx,
+                    name: any,
+                    value,
+                ): TaskGen<any> {
+                    // compound assignment writes back the handle __iadd__ returned
+                    if (
+                        value instanceof RuleHandle &&
+                        (value as RuleHandle).target === this.target &&
+                        (value as RuleHandle).name === name
+                    )
+                        return value;
+                    return yield* new RuleHandle(this.target, name).set(
+                        ctx,
+                        value,
+                    );
+                },
+                {
+                    head: ["name", "value"],
+                    tail: [],
+                    byName: {
+                        name: { kind: "normal" },
+                        value: { kind: "normal" },
+                    },
+                } as Signature<["name", "value"], never, [], never>,
+            ),
+            __delattr__: new Builtin(function* (
                 this: GrammarHandle,
                 ctx,
                 name: any,
-                value,
             ): TaskGen<any> {
-                // compound assignment writes back the handle __iadd__ returned
-                if (
-                    value instanceof RuleHandle &&
-                    (value as RuleHandle).target === this.target &&
-                    (value as RuleHandle).name === name
-                )
-                    return value;
-                return yield* new RuleHandle(this.target, name).set(ctx, value);
-            },
-            {
-                head: ["name", "value"],
-                tail: [],
-                byName: { name: { kind: "normal" }, value: { kind: "normal" } },
-            } as Signature<["name", "value"], never, [], never>,
-        );
-        this.prototype.__delattr__ = new Builtin(function* (
-            this: GrammarHandle,
-            ctx,
-            name: any,
-        ): TaskGen<any> {
-            return yield* new RuleHandle(this.target, name).del(ctx);
-        }, ONE_ARG_SIG);
+                return yield* new RuleHandle(this.target, name).del(ctx);
+            }, ONE_ARG_SIG),
+        });
     }
 }
 

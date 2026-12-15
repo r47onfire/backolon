@@ -1,6 +1,7 @@
 import { CSTNode, Span } from "@r47onfire/nebula";
 import { parse } from "lib0/json";
 import { NamespaceResolver, unsloink } from "sloink";
+import { prototypeDefaults } from "../../utils";
 import type { Context } from "../context";
 import type { TaskGen } from "../vm";
 import type { Importer } from "./importer";
@@ -19,10 +20,11 @@ const defaultDecoder = new TextDecoder();
 export abstract class Finder {
     declare resolver: NamespaceResolver;
     static {
-        // Shared: it is only the class registry unsloink reads.
-        this.prototype.resolver = new NamespaceResolver({
-            CSTNode,
-            Span,
+        prototypeDefaults(this, {
+            resolver: new NamespaceResolver({
+                CSTNode,
+                Span,
+            }),
         });
     }
     /**

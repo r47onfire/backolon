@@ -5,6 +5,7 @@ import type { Context } from "../runtime/context";
 import type { Env } from "../runtime/env";
 import { Return } from "../runtime/lambda";
 import type { TaskGen } from "../runtime/vm";
+import { prototypeDefaults } from "../utils";
 import { Builtin, NO_ARGS_SIG } from "./builtin_function";
 import { Ref } from "./ref";
 
@@ -30,11 +31,13 @@ export abstract class Wrapper {
      */
     declare __unwrap__: Builtin<typeof NO_ARGS_SIG, any>;
     static {
-        this.prototype.__unwrap__ = new Builtin(function (this: Wrapper, ctx) {
-            return this.unwrap(
-                this.ctx ? ctx.setTraceback(this.ctx.traceback) : ctx,
-            );
-        }, NO_ARGS_SIG);
+        prototypeDefaults(this, {
+            __unwrap__: new Builtin(function (this: Wrapper, ctx) {
+                return this.unwrap(
+                    this.ctx ? ctx.setTraceback(this.ctx.traceback) : ctx,
+                );
+            }, NO_ARGS_SIG),
+        });
     }
     constructor(
         /**

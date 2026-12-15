@@ -6,7 +6,7 @@ import {
     NO_ARGS_SIG,
     type Signature,
 } from "../obj/builtin_function";
-import { type Identifier, objectEntries } from "../utils";
+import { type Identifier, objectEntries, prototypeDefaults } from "../utils";
 import { Context } from "./context";
 import { Env } from "./env";
 import { handleError } from "./trycatch";
@@ -228,9 +228,11 @@ export class Block extends NativelyCallable<typeof BLOCK_SIG, any> {
     }
     declare __str__: Builtin<typeof NO_ARGS_SIG, string>;
     static {
-        this.prototype.__str__ = new Builtin(function (this: Block) {
-            return this.toString();
-        }, NO_ARGS_SIG);
+        prototypeDefaults(this, {
+            __str__: new Builtin(function (this: Block) {
+                return this.toString();
+            }, NO_ARGS_SIG),
+        });
     }
     override toString(): string {
         return "(" + this.forms.map(showForm).join("; ") + ")";

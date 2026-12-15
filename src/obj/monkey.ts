@@ -12,6 +12,7 @@ import {
 import { callValue } from "../runtime/call";
 import type { Context } from "../runtime/context";
 import { handleError } from "../runtime/trycatch";
+import { prototypeDefaults } from "../utils";
 import {
     ARGUMENTS_SIG,
     Builtin,
@@ -547,13 +548,15 @@ class JSIterator {
     declare __iter__: Builtin<typeof NO_ARGS_SIG, JSIterator>;
     declare __next__: Builtin<typeof NO_ARGS_SIG, any>;
     static {
-        this.prototype.__iter__ = new Builtin(function* (this: JSIterator) {
-            return this;
-        }, NO_ARGS_SIG);
-        this.prototype.__next__ = new Builtin(function* (this: JSIterator) {
-            const step = this.iterator.next();
-            return step.done ? Ellipsis : step.value;
-        }, NO_ARGS_SIG);
+        prototypeDefaults(this, {
+            __iter__: new Builtin(function* (this: JSIterator) {
+                return this;
+            }, NO_ARGS_SIG),
+            __next__: new Builtin(function* (this: JSIterator) {
+                const step = this.iterator.next();
+                return step.done ? Ellipsis : step.value;
+            }, NO_ARGS_SIG),
+        });
     }
 }
 
