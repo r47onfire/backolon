@@ -4,3 +4,4 @@ node_modules
 .nyc_output
 crash-*
 debug_*.ts
+**/*.DS_Store
