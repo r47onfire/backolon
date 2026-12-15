@@ -12,9 +12,9 @@ import {
     SIGNATURE,
     TWO_ARGS_SIG,
 } from "./builtin_function";
-import { Ellipsis, NotImplemented } from "./no_truth_value";
+import { NotImplemented } from "./no_truth_value";
 import { Ref } from "./ref";
-import { RefWrapper, Wrapper } from "./wrapper";
+import { LetWrapper, RefWrapper, Wrapper } from "./wrapper";
 
 /** A class of wrappers, as threaded through the evaluation context. */
 export type WrapperClass = abstract new (...args: any[]) => Wrapper;
@@ -387,6 +387,9 @@ export function* nodeToRef(
     let resolved = yield* ctx.task.eval(targetNode, ctx, [Wrapper]);
     for (;;) {
         if (resolved instanceof RefWrapper) resolved = resolved.ref;
+        // A let that declared one location denotes that location.
+        if (resolved instanceof LetWrapper && resolved.refs.length === 1)
+            resolved = resolved.refs[0];
         if (resolved instanceof Ref) return resolved as Ref;
         resolved = yield* handleError(
             ctx,

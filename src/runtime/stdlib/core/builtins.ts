@@ -28,7 +28,7 @@ import { Builtin, ONE_ARG_SIG, Signature } from "../../../obj/builtin_function";
 import { Ellipsis, NotImplemented } from "../../../obj/no_truth_value";
 import { bool } from "../../../obj/protocol";
 import { AttrRef, NameRef, Ref } from "../../../obj/ref";
-import { MacroWrapper, RefWrapper } from "../../../obj/wrapper";
+import { LetWrapper, MacroWrapper, RefWrapper } from "../../../obj/wrapper";
 import { Block } from "../../block";
 import { backolonGrammar } from "../../builtins";
 import { callValue } from "../../call";
@@ -343,11 +343,11 @@ export const delBuiltin = new Builtin(
 /**
  * `export(target)`: add names to the current module's export list. The
  * parameter whitelists the reference wrapper like `del`, so `export x` exports
- * x's binding; a destructuring-pattern-shaped map (`export [`a:, `b:]`, whose
- * keys are the names), a list of references or quoted names (`export [&a,
- * `b]`), or a single quoted name also work. Only exported names are accessible
- * from outside the module; a script module that never calls export exports
- * nothing.
+ * x's binding, and the let wrapper, so `export let x = 1` exports everything
+ * the let declared; a destructuring-pattern-shaped map (`export [`a:, `b:]`,
+ * whose keys are the names), a list or map of references (`export [&a, `b]`),
+ * or a single quoted name also work. Only exported names are accessible from
+ * outside the module; a script module that never calls export exports nothing.
  */
 export const exportBuiltin = new Builtin(
     function* (ctx, target): TaskGen<any> {
@@ -357,21 +357,26 @@ export const exportBuiltin = new Builtin(
             handleError(ctx, new BTypeError("backolon.export.invalid", [obj]));
         const collect = function* (item: any): TaskGen<boolean> {
             // Hack to bypass Ref's duck-typing override
-            if (Function.prototype[Symbol.hasInstance].call(NameRef, item)) {
-                const ref = item as NameRef;
-                if (mod && ref.env.find(ref.name) !== mod)
+            if (Ref.isRealRef(item, NameRef)) {
+                if (mod && item.env.find(item.name) !== mod)
                     return yield* handleError(
                         ctx,
                         new BTypeError("backolon.export.not_module_level", [
-                            ref.name,
+                            item.name,
                         ]),
                     );
-                names.push(ref.name);
+                names.push(item.name);
             } else if (
                 item instanceof AttrRef &&
                 (item as AttrRef).container === mod
             ) {
                 names.push(String((item as AttrRef).key));
+            } else if (item instanceof LetWrapper) {
+                // export let ...: everything the let declared.
+                for (const ref of item.refs)
+                    if (!(yield* collect(ref))) return false;
+            } else if (item instanceof RefWrapper) {
+                if (!(yield* collect(item.ref))) return false;
             } else if (typeof item === "string") {
                 names.push(item);
             } else if (isArray(item)) {
@@ -382,8 +387,23 @@ export const exportBuiltin = new Builtin(
                 typeof item === "object" &&
                 Reflect.getPrototypeOf(item) === Object.prototype
             ) {
-                // A [`a:, `b:] pattern evaluates to a map keyed by name.
-                names.push(...Object.keys(item));
+                const values = Object.values(item);
+                if (
+                    values.length > 0 &&
+                    values.every(
+                        (v) =>
+                            v instanceof Ref ||
+                            v instanceof RefWrapper ||
+                            v instanceof LetWrapper,
+                    )
+                ) {
+                    // A map of references: export what they denote.
+                    for (const sub of values)
+                        if (!(yield* collect(sub))) return false;
+                } else {
+                    // A [`a:, `b:] pattern evaluates to a map keyed by name.
+                    names.push(...Object.keys(item));
+                }
             } else {
                 yield* invalid(item);
                 return false;
@@ -398,10 +418,12 @@ export const exportBuiltin = new Builtin(
     {
         head: ["target"],
         tail: [],
-        byName: { target: { kind: "normal", wrappers: [RefWrapper] } },
+        byName: {
+            target: { kind: "normal", wrappers: [RefWrapper, LetWrapper] },
+        },
     } as Signature<["target"], never, [], never>,
     `Declare names exported from the current module.
-''export x'' exports x.
+''export x'' exports x, and ''export let x = 1'' declares and exports x in one go (everything the let declares, destructuring included).
 A pattern exports several at once: ''export [\`a:, \`b:]'' (a list of references or quoted names, ''export [&a, \`b]'', also works).
 Only exported names are accessible from outside the module -- a script module that never calls export exports nothing.
 Code inside the module is unaffected and can access any variable normally even if it isn't exported.

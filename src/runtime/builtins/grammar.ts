@@ -290,6 +290,7 @@ A parenthesized name before the bindings makes it a named let: that name is a re
     // add a blank node before to prevent the single rule wrapped from being elided
     simple_let: {
         doc: `Declares the bindings in the current scope.
+Evaluates to the last binding's value; ''export let ...'' exports everything declared.
 .parent let`,
         def: seq(ignored(nothing()), rule("let_header")),
         run: makeFormFunc(simpleLetImpl),

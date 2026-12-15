@@ -5,7 +5,7 @@
     You must redeclare them to override them.
 ##]]
 
-let range = gen fn(a, b = (), step = 1)
+export let range = gen fn(a, b = (), step = 1)
     "Yields numbers from start (default 0) up to but not including stop, by step.
 .func range(stop)
 ..param {number} stop - the exclusive end
@@ -23,7 +23,7 @@ let range = gen fn(a, b = (), step = 1)
     end
 end
 
-let enumerate = gen fn(iterable, start = 0)
+export let enumerate = gen fn(iterable, start = 0)
     "Yields [index, item] pairs for each item of iterable, counting from start.
 .func enumerate(iterable, start)
 ..param {iterable<T>} iterable - the items to count
@@ -36,7 +36,7 @@ let enumerate = gen fn(iterable, start = 0)
     end
 end
 
-let zip = gen fn(...iterables)
+export let zip = gen fn(...iterables)
     "Yields [a_item, b_item, c_item, ...] pairs, stopping when any iterable runs out.
 .func zip(...iterables)
 ..param {iterable<T>} ...a - iterables
@@ -49,7 +49,7 @@ let zip = gen fn(...iterables)
     end
 end
 
-let reversed = fn(iterable)
+export let reversed = fn(iterable)
     "The items of iterable as a list, in reverse order.
 .func reversed(iterable)
 ..param {iterable<T>} iterable - the items to reverse
@@ -61,7 +61,7 @@ let reversed = fn(iterable)
     out
 end
 
-let sorted = fn(iterable)
+export let sorted = fn(iterable)
     "The items of iterable as a list, in sorted order. The input is not changed.
 .func sorted(iterable)
 ..param {iterable<T>} iterable - the items to sort
@@ -71,7 +71,7 @@ let sorted = fn(iterable)
     out
 end
 
-let map = fn(f, iterable)
+export let map = fn(f, iterable)
     "Yields f(item) for each item of iterable.
 .func map(f, iterable)
 ..param {function} f - applied to each item
@@ -80,7 +80,7 @@ let map = fn(f, iterable)
     iterable |*> f it
 end
 
-let filter = fn(f, iterable)
+export let filter = fn(f, iterable)
     "Yields each item of iterable for which f(item) is truthy.
 .func filter(f, iterable)
 ..param {function} f - the predicate
@@ -89,7 +89,7 @@ let filter = fn(f, iterable)
     iterable |?> f it
 end
 
-let all = fn(iterable)
+export let all = fn(iterable)
     "Whether every item of iterable is truthy. True for an empty iterable.
 .func all(iterable)
 ..param {any} iterable - the items to test
@@ -102,7 +102,7 @@ let all = fn(iterable)
     yes
 end
 
-let any = fn(iterable)
+export let any = fn(iterable)
     "Whether any item of iterable is truthy. False for an empty iterable.
 .func any(iterable)
 ..param {any} iterable - the items to test
@@ -115,7 +115,7 @@ let any = fn(iterable)
     no
 end
 
-let sum = fn(iterable, start = 0)
+export let sum = fn(iterable, start = 0)
     "The sum of the items of iterable, plus start.
 .func sum(iterable, start)
 ..param {any} iterable - the numbers to add
@@ -124,7 +124,7 @@ let sum = fn(iterable, start = 0)
     iterable |+>[start] _ + it
 end
 
-let min = fn(iterable)
+export let min = fn(iterable)
     "The smallest item of iterable.
 .func min(iterable)
 ..param {any} iterable - the items to compare
@@ -132,7 +132,7 @@ let min = fn(iterable)
     iterable |+>[] _ == () or it < _ ? it : _
 end
 
-let max = fn(iterable)
+export let max = fn(iterable)
     "The largest item of iterable.
 .func max(iterable)
 ..param {any} iterable - the items to compare
@@ -140,7 +140,7 @@ let max = fn(iterable)
     iterable |+>[] _ == () or it > _ ? it : _
 end
 
-let abs = fn(x)
+export let abs = fn(x)
     "The absolute value of x.
 .func abs(x)
 ..param {number} x - the number
@@ -148,7 +148,7 @@ let abs = fn(x)
     x < 0 ? -x : x
 end
 
-let divmod = fn(a, b)
+export let divmod = fn(a, b)
     "The quotient and remainder of a divided by b, as [quotient, remainder].
 The quotient rounds towards negative infinity, so the remainder has the sign of b.
 .func divmod(a, b)
@@ -160,7 +160,7 @@ The quotient rounds towards negative infinity, so the remainder has the sign of 
     [(a - r) / b, r]
 end
 
-let ord = fn(s)
+export let ord = fn(s)
     "The Unicode code point of the first character of s.
 .func ord(s)
 ..param {string} s - a string of length at least 1
@@ -168,5 +168,3 @@ let ord = fn(s)
     s.codePointAt(0)
 end
 
-export [`range:, `enumerate:, `zip:, `reversed:, `sorted:, `map:, `filter:,
-    `all:, `any:, `sum:, `min:, `max:, `abs:, `divmod:, `ord:]

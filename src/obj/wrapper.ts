@@ -127,3 +127,25 @@ export class RefWrapper extends Wrapper {
         return yield* callValue(ctx, this.ref.__get__, this.ref, []);
     }
 }
+
+/**
+ * The wrapper a simple `let` evaluates to: the references it declared, plus the
+ * let's value (the last binding's value). Evaluation unwraps it to that value,
+ * so a `let` in a value position behaves exactly as before; a caller that
+ * whitelists wrappers -- `export`, so `export let x = 1` exports x -- receives
+ * the declared references whole.
+ */
+export class LetWrapper extends Wrapper {
+    constructor(
+        /** The locations the let declared, in declaration order. */
+        readonly refs: readonly Ref[],
+        /** The let's value: the last binding's value. */
+        readonly value: any,
+        ctx?: Context,
+    ) {
+        super(ctx);
+    }
+    protected *unwrap(_ctx: Context): TaskGen<any> {
+        return this.value;
+    }
+}

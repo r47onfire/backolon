@@ -99,6 +99,7 @@ instanceof check by setting this to `undefined` at runtime.
 - `__bool__: Builtin<Signature<[], never, [], never>, boolean>`
 *Inherits 5 properties from `Ref` — see [`Ref`](../ref.md)*
 **Methods:**
+- `isRealRef<T>(obj: unknown, class_: (args: any[]) => T): obj is T`
 - `get(): TaskGen<any>` — Read this location's current value.
 - `set(): TaskGen<void>` — A computed write (compound assignment, destructuring) is discarded.
 - `assign(): TaskGen<any>` — Default: evaluate the form, store the value, and return it (assignment is
@@ -141,7 +142,8 @@ default assign does that and then passes it to set.)
 - `hasThis: boolean` — True if this reference can supply a "this" context.
 - `this_: unknown` — The value of the reference's "this" context, if hasThis is true.
 **Methods:**
-- `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is duck typed - anything with a `__get__` and `__set__` is considered
+- `isRealRef<T>(obj: unknown, class_: (args: any[]) => T): obj is T`
+- `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is considered
 a Ref.
 - `assign(ctx: Context, form: CSTNode<any>): TaskGen<any>` — Default: evaluate the form, store the value, and return it (assignment is
 an expression). Override this in subclasses that need to skip evaluation
@@ -164,7 +166,8 @@ defines it).
 - `name: string`
 *Inherits 5 properties from `Ref` — see [`Ref`](../ref.md)*
 **Methods:**
-- `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is duck typed - anything with a `__get__` and `__set__` is considered
+- `isRealRef<T>(obj: unknown, class_: (args: any[]) => T): obj is T`
+- `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is considered
 a Ref.
 - `get(ctx: Context): TaskGen<any>` — Read this location's current value.
 - `del(ctx: Context): TaskGen<void>` — Delete the location this reference denotes. The default fails
@@ -191,7 +194,8 @@ constructor(container: any, key: any): MemberRef
 - `delDunder: string` — The dunder a deletion of this reference dispatches through.
 *Inherits 5 properties from `Ref` — see [`Ref`](../ref.md)*
 **Methods:**
-- `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is duck typed - anything with a `__get__` and `__set__` is considered
+- `isRealRef<T>(obj: unknown, class_: (args: any[]) => T): obj is T`
+- `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is considered
 a Ref.
 - `get(ctx: Context): TaskGen<any>` — Read this location's current value.
 - `set(ctx: Context, value: any): TaskGen<void>` — Store an already-computed value in this location.
@@ -210,7 +214,8 @@ constructor(container: any, key: any): AttrRef
 ```
 *Inherits 9 properties from `MemberRef` — see [`MemberRef`](../memberref.md)*
 **Methods:**
-- `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is duck typed - anything with a `__get__` and `__set__` is considered
+- `isRealRef<T>(obj: unknown, class_: (args: any[]) => T): obj is T`
+- `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is considered
 a Ref.
 - `get(ctx: Context): TaskGen<any>` — Read this location's current value.
 - `set(ctx: Context, value: any): TaskGen<void>` — Store an already-computed value in this location.
@@ -229,7 +234,8 @@ constructor(container: any, key: any): ItemRef
 ```
 *Inherits 10 properties from `MemberRef` — see [`MemberRef`](../memberref.md)*
 **Methods:**
-- `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is duck typed - anything with a `__get__` and `__set__` is considered
+- `isRealRef<T>(obj: unknown, class_: (args: any[]) => T): obj is T`
+- `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is considered
 a Ref.
 - `get(ctx: Context): TaskGen<any>` — Read this location's current value.
 - `set(ctx: Context, value: any): TaskGen<void>` — Store an already-computed value in this location.
@@ -319,3 +325,20 @@ constructor(ref: Ref, ctx?: Context): RefWrapper
 *Inherits 2 properties from `Wrapper` — see [`Wrapper`](../wrapper.md)*
 **Methods:**
 - `unwrap(ctx: Context): TaskGen<any>`
+
+### `LetWrapper`
+The wrapper a simple `let` evaluates to: the references it declared, plus the
+let's value (the last binding's value). Evaluation unwraps it to that value,
+so a `let` in a value position behaves exactly as before; a caller that
+whitelists wrappers -- `export`, so `export let x = 1` exports x -- receives
+the declared references whole.
+*extends `Wrapper`*
+```ts
+constructor(refs: readonly Ref[], value: any, ctx?: Context): LetWrapper
+```
+**Properties:**
+- `refs: readonly Ref[]` — The locations the let declared, in declaration order.
+- `value: any` — The let's value: the last binding's value.
+*Inherits 2 properties from `Wrapper` — see [`Wrapper`](../wrapper.md)*
+**Methods:**
+- `unwrap(_ctx: Context): TaskGen<any>`

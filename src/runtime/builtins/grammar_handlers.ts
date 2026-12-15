@@ -29,8 +29,8 @@ import {
     type WrapperClass,
 } from "../../obj/protocol";
 import { AttrRef, ItemRef, NameRef, Ref } from "../../obj/ref";
-import { RefWrapper, TailCall } from "../../obj/wrapper";
-import { objectEntries, type Identifier } from "../../utils";
+import { LetWrapper, RefWrapper, TailCall } from "../../obj/wrapper";
+import { objectEntries, objectValues, type Identifier } from "../../utils";
 import { Block, BLOCK_SIG, formValue, makeValueForm } from "../block";
 import { callValue, constructValue } from "../call";
 import type { Context } from "../context";
@@ -1836,17 +1836,36 @@ export const assignRevImpl: FormImpl = function* (ctx, node) {
     return yield* assignOrDestructure(ctx, targetNode!, valueNode!);
 };
 
+/** Flatten a captured pattern tree into its references, in order. */
+const flattenCaptured = (captured: CapturedTarget, refs: Ref[]) => {
+    if (Ref.isRealRef(captured)) {
+        refs.push(captured);
+    } else if (isArray(captured)) {
+        for (const item of captured) flattenCaptured(item, refs);
+    } else {
+        for (const item of objectValues(captured))
+            flattenCaptured(item, refs);
+    }
+}
+
 /**
  * Declare a `let`'s bindings in the current environment: each binding's value
  * is destructured into its pattern, declaring the pattern's names; a bare
  * binding initializes to `null`. Only a name or a destructuring pattern can be
- * declared. Returns the last binding's value.
+ * declared. Returns the last binding's value and the references declared, in
+ * declaration order (captured from the patterns once they exist).
  */
-function* declareBindings(ctx: Context, bindings: CSTNode<any>): TaskGen<any> {
+function* declareBindings(
+    ctx: Context,
+    bindings: CSTNode<any>,
+): TaskGen<{ value: any; refs: Ref[] }> {
     let result: any = null;
+    const refs: Ref[] = [];
     for (const binding of bindings.children!) {
         if (binding.type === "name") {
-            yield* ctx.env.addG(leafText(binding), null, ctx);
+            const name = leafText(binding);
+            yield* ctx.env.addG(name, null, ctx);
+            refs.push(new NameRef(ctx.env, name));
             result = null;
         } else {
             const { 0: pattern, 1: valueNode } = binding.children!;
@@ -1863,17 +1882,21 @@ function* declareBindings(ctx: Context, bindings: CSTNode<any>): TaskGen<any> {
                 );
             result = yield* ctx.task.eval(valueNode!, ctx, []);
             yield* destructure(ctx, pattern!, result, true);
+            flattenCaptured(yield* captureTarget(ctx, pattern!), refs);
         }
     }
-    return result;
+    return { value: result, refs };
 }
 
 /**
  * A simple `let`: declares its bindings in the current environment (blocks do
- * not create scopes) and evaluates to the last binding's value.
+ * not create scopes) and evaluates to the last binding's value, wrapped with
+ * the declared references so `export let x = 1` can export what was declared.
+ * (A `let ... in ...` evaluates to its body and is not exportable this way.)
  */
 export const simpleLetImpl: FormImpl = function* (ctx, node) {
-    return yield* declareBindings(ctx, node.children![0]!);
+    const { value, refs } = yield* declareBindings(ctx, node.children![0]!);
+    return new LetWrapper(refs, value, ctx);
 };
 
 /**
