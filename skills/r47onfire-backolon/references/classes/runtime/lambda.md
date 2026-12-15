@@ -19,9 +19,6 @@ constructor(body: CSTNode<any>, closureEnv: Env, vm: BackolonVM, signature: Sign
 - `vm: BackolonVM` — The VM the lambda was defined on; enables Javascript-&gt;Backolon
 calling.
 - `__set_name__: Builtin<Signature<["arg"], never, [], never>, void>`
-- `__repr__: Builtin<Signature<[], never, [], never>, string>` — The unambiguous form of the value, as `repr()` returns it. Container
-implementations format their elements by calling `repr()` back, so shared
-and cyclic structure gets datum labels.
 - `name: string` (optional)
 - `__doc__: string | undefined`
 - `[SIGNATURE]: Signature`

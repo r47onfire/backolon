@@ -3,6 +3,7 @@ import { StackEntryKind } from "../errors";
 import { callValue } from "../runtime/call";
 import type { Context } from "../runtime/context";
 import type { Env } from "../runtime/env";
+import { Return } from "../runtime/lambda";
 import type { TaskGen } from "../runtime/vm";
 import { Builtin, NO_ARGS_SIG } from "./builtin_function";
 import { Ref } from "./ref";
@@ -73,11 +74,39 @@ export class TailCall extends Wrapper {
         /** The environment to evaluate it in (a forwarder may cross scopes). */
         readonly env: Env,
         ctx?: Context,
+        /**
+         * The return token of the lambda invocation whose body this is, when
+         * this tail call is a lambda invocation rather than a form merely
+         * forwarding another form. The eval loop that trampolines it collects
+         * the token, so a `return` for that invocation -- or for any earlier
+         * invocation tail-called into it, whose token the same loop also
+         * collected -- ends the whole trampoline with the returned value. A
+         * forwarding form's TailCall has no token.
+         */
+        readonly returnToken?: symbol,
     ) {
         super(ctx);
     }
     protected *unwrap(ctx: Context): TaskGen<any> {
-        return yield* ctx.task.eval(this.form, ctx.setEnv(this.env), []);
+        // Unwrapping outside an eval trampoline (a host caller that needs the
+        // value now): evaluate the body here, whitelisting MacroWrapper as a
+        // lambda body evaluation always has, and catch this invocation's own
+        // return. A return for some outer invocation is not ours to catch.
+        try {
+            return yield* ctx.task.eval(
+                this.form,
+                ctx.setEnv(this.env),
+                this.returnToken !== undefined ? [MacroWrapper] : [],
+            );
+        } catch (e) {
+            if (
+                e instanceof Return &&
+                this.returnToken !== undefined &&
+                e.tag === this.returnToken
+            )
+                return e.value;
+            throw e;
+        }
     }
 }
 /**

@@ -6,6 +6,7 @@ import {
 } from "../obj/builtin_function";
 import { Ellipsis } from "../obj/no_truth_value";
 import type { Iterable, Iterator } from "../obj/protocol";
+import { TailCall } from "../obj/wrapper";
 import { callValue } from "./call";
 import type { Context } from "./context";
 import { Lambda } from "./lambda";
@@ -110,11 +111,32 @@ export class GeneratorLambda extends Lambda {
         realArgs: any[],
     ): TaskGen<BackolonGenerator> {
         // super.run is a generator function: calling it only captures the
-        // invocation, the body does not run until the first __next__.
-        return new BackolonGenerator(super.run(ctx, thisArg, realArgs));
+        // invocation, the body does not run until the first __next__. A
+        // lambda invocation is a TailCall for its body, but we actually
+        // need the value here
+        const invocation = super.run(ctx, thisArg, realArgs);
+        return new BackolonGenerator(
+            (function* (): TaskGen<any> {
+                const result = yield* invocation;
+                if (result instanceof TailCall)
+                    return yield* callValue(
+                        ctx,
+                        result.__unwrap__,
+                        result,
+                        [],
+                        true,
+                    );
+                return result;
+            })(),
+        );
     }
 
-    __iter__ = new Builtin(function* (this: GeneratorLambda, ctx) {
-        return yield* callValue(ctx, this, undefined, [], true);
-    }, NO_ARGS_SIG);
+    static {
+        this.prototype.__iter__ = new Builtin(function* (
+            this: GeneratorLambda,
+            ctx,
+        ) {
+            return yield* callValue(ctx, this, undefined, [], true);
+        }, NO_ARGS_SIG);
+    }
 }

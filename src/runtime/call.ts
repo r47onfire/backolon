@@ -11,7 +11,7 @@ import type {
     CallableObject,
     ConstructibleObject,
 } from "../obj/protocol";
-import { MacroWrapper } from "../obj/wrapper";
+import { MacroWrapper, TailCall } from "../obj/wrapper";
 import type { Context } from "./context";
 import { doargs } from "./doargs";
 import { handleError } from "./trycatch";
@@ -23,6 +23,7 @@ export function callValue<P extends Signature, R>(
     thisArg: any,
     args: readonly CSTNode<any>[],
     computed?: false,
+    tail?: boolean,
 ): TaskGen<R>;
 export function callValue<P extends Signature, R>(
     ctx: Context,
@@ -30,6 +31,7 @@ export function callValue<P extends Signature, R>(
     thisArg: any,
     args: readonly any[],
     computed: true,
+    tail?: boolean,
 ): TaskGen<R>;
 export function* callValue<P extends Signature, R>(
     ctx: Context,
@@ -37,6 +39,7 @@ export function* callValue<P extends Signature, R>(
     thisArg: any,
     args: readonly any[],
     computed?: boolean,
+    tail?: boolean,
 ): TaskGen<R> {
     const {
         0: callable,
@@ -81,6 +84,13 @@ export function* callValue<P extends Signature, R>(
         !(callable instanceof Builtin && callable.isInternal)
     )
         result.name ??= callable.name;
+    // A lambda invocation is a TailCall carrying its return token. In tail
+    // position the caller (a call form) forwards it to the eval loop, which
+    // trampolines it; anywhere else the caller needs the value now, so
+    // unwrap it here -- that evaluates the body under its own trampoline,
+    // which is also what keeps a non-tail call's frame on the stack.
+    if (!tail && result instanceof TailCall && result.returnToken !== undefined)
+        result = yield* callValue(ctx, result.__unwrap__, result, [], true);
     return result;
 }
 
@@ -96,18 +106,21 @@ export function constructValue<P extends Signature, R>(
     f: Callable<P, R> | ConstructibleObject<P, R> | undefined,
     args: readonly CSTNode<any>[],
     computed?: false,
+    tail?: boolean,
 ): TaskGen<R>;
 export function constructValue<P extends Signature, R>(
     ctx: Context,
     f: Callable<P, R> | ConstructibleObject<P, R> | undefined,
     args: readonly any[],
     computed: true,
+    tail?: boolean,
 ): TaskGen<R>;
 export function* constructValue<P extends Signature, R>(
     ctx: Context,
     f: Callable<P, R> | ConstructibleObject<P, R> | undefined,
     args: readonly any[],
     computed?: boolean,
+    tail?: boolean,
 ): TaskGen<R> {
     // Python-style: construction is a call to the value's `__new__`,
     // with the value itself as `this`, and whatever it returns is the
@@ -124,7 +137,7 @@ export function* constructValue<P extends Signature, R>(
             ctx,
             new BTypeError("backolon.call.not_constructible", [f]),
         );
-    return yield* callValue(ctx, newMethod, f, args, computed as any);
+    return yield* callValue(ctx, newMethod, f, args, computed as any, tail);
 }
 
 /**

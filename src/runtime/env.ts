@@ -26,73 +26,56 @@ export class Env implements Subscriptable, Container {
      * Names defined as constants in this scope; {@link set} refuses to change
      * them
      */
-    readonly constants = new Set<Identifier>();
+    // Lazily created: an Env is made per lambda invocation, and most
+    // scopes never have constants, unshadowables, or watchers.
+    #constants: Set<Identifier> | undefined;
+    #unshadowables: Set<Identifier> | undefined;
+    #watchers:
+        | Map<Identifier, RemovableSet<Callable<typeof NO_ARGS_SIG, void>>>
+        | undefined;
+    /**
+     * Names defined as constants in this scope; {@link set} refuses to change
+     * them
+     */
+    get constants(): Set<Identifier> {
+        return (this.#constants ??= new Set());
+    }
     /**
      * Names defined as unshadowable in this scope; {@link addG} refuses to
      * shadow them
      */
-    readonly unshadowables = new Set<Identifier>();
+    get unshadowables(): Set<Identifier> {
+        return (this.#unshadowables ??= new Set());
+    }
     /**
      * Handler blocks registered with {@link watch}, by variable name. The
      * handlers run (in the environment where the variable lives) whenever the
      * variable is assigned.
      */
-    readonly watchers = new Map<
+    get watchers(): Map<
         Identifier,
         RemovableSet<Callable<typeof NO_ARGS_SIG, void>>
-    >();
+    > {
+        return (this.#watchers ??= new Map());
+    }
+    // Force the dunder methods to be on the prototype (saves memory).
     /**
      * Member access prefers bindings over Javascript properties, so a module
-     * member named e.g. ''grammar'' is not shadowed by Module's own ''grammar''
+     * member named e.g. `grammar` is not shadowed by Module's own `grammar`
      * accessor. Non-binding properties still read through.
      */
-    readonly __getattribute__ = new Builtin(function* (
-        this: Env,
-        ctx,
-        name: any,
-    ) {
-        const { 0: value, 1: exists } = this.getC(name);
-        if (exists) return value;
-        if (Reflect.has(this, name)) {
-            const result = Reflect.get(this, name);
-            return typeof result === "function" ? result.bind(this) : result;
-        }
-        return yield* handleError(
-            ctx,
-            new AttributeError("backolon.eval.no_attribute", [this, name]),
-        );
-    }, ONE_ARG_SIG);
+    declare __getattribute__: Builtin<typeof ONE_ARG_SIG, any>;
     /**
      * Member access on an environment looks up the bindings, following
      * inheritance.
      */
-    readonly __getattr__ = new Builtin(function* (this: Env, ctx, name: any) {
-        const { 0: value, 1: exists } = this.getC(name);
-        if (exists) return value;
-        return yield* handleError(
-            ctx,
-            new AttributeError("backolon.eval.no_attribute", [this, name]),
-        );
-    }, ONE_ARG_SIG);
-    readonly __setattr__ = new Builtin(function* (
-        this: Env,
-        ctx,
-        name: any,
-        value: any,
-    ) {
-        yield* this.addG(name, value, ctx);
-        return value;
-    }, TWO_ARGS_SIG);
-    readonly __getitem__ = this.__getattr__;
-    readonly __setitem__ = this.__setattr__;
-    readonly __delattr__ = new Builtin(function* (this: Env, ctx, name: any) {
-        yield* this.delete(name, ctx);
-    }, ONE_ARG_SIG);
-    readonly __delitem__ = this.__delattr__;
-
-    readonly __contains__ = new Builtin(function* (this: Env, _ctx, name: any) {
-        return this.has(name);
-    }, ONE_ARG_SIG);
+    declare __getattr__: Builtin<typeof ONE_ARG_SIG, any>;
+    declare __setattr__: Builtin<typeof TWO_ARGS_SIG, any>;
+    declare __getitem__: Builtin<typeof ONE_ARG_SIG, any>;
+    declare __setitem__: Builtin<typeof TWO_ARGS_SIG, any>;
+    declare __delattr__: Builtin<typeof ONE_ARG_SIG, any>;
+    declare __delitem__: Builtin<typeof ONE_ARG_SIG, any>;
+    declare __contains__: Builtin<typeof ONE_ARG_SIG, any>;
 
     constructor(
         /** Parent environments searched after this one, in order */
@@ -147,7 +130,7 @@ export class Env implements Subscriptable, Container {
      */
     *addG(name: Identifier, value: any, ctx: Context) {
         const exist = this.find(name);
-        if (exist && exist.unshadowables.has(name))
+        if (exist && exist.#unshadowables?.has(name))
             return yield* handleError(
                 ctx.setEnv(this),
                 new BTypeError("backolon.variable.unshadowable", [name]),
@@ -197,7 +180,7 @@ export class Env implements Subscriptable, Container {
                 ctx.setEnv(this),
                 new NameError("backolon.variable.nonexistent", [name]),
             );
-        if (res.constants.has(name))
+        if (res.#constants?.has(name))
             return yield* handleError(
                 ctx.setEnv(this),
                 new BTypeError("backolon.variable.readonly", [name]),
@@ -217,7 +200,7 @@ export class Env implements Subscriptable, Container {
                 ctx.setEnv(this),
                 new NameError("backolon.variable.nonexistent", [name]),
             );
-        if (res.constants.has(name))
+        if (res.#constants?.has(name))
             return yield* handleError(
                 ctx.setEnv(this),
                 new BTypeError("backolon.variable.readonly", [name]),
@@ -226,12 +209,71 @@ export class Env implements Subscriptable, Container {
         yield* this.#runWatchers(ctx, name);
     }
     *#runWatchers(ctx: Context, name: Identifier) {
-        const w = this.watchers.get(name);
+        const w = this.#watchers?.get(name);
         if (w) {
             for (let watcher of w) {
                 yield* callValue(ctx.setEnv(this), watcher, undefined, []);
             }
         }
+    }
+
+    static {
+        this.prototype.__getattribute__ = new Builtin(function* (
+            this: Env,
+            ctx,
+            name: any,
+        ) {
+            const { 0: value, 1: exists } = this.getC(name);
+            if (exists) return value;
+            if (Reflect.has(this, name)) {
+                const result = Reflect.get(this, name);
+                return typeof result === "function"
+                    ? result.bind(this)
+                    : result;
+            }
+            return yield* handleError(
+                ctx,
+                new AttributeError("backolon.eval.no_attribute", [this, name]),
+            );
+        }, ONE_ARG_SIG);
+        this.prototype.__getattr__ = new Builtin(function* (
+            this: Env,
+            ctx,
+            name: any,
+        ) {
+            const { 0: value, 1: exists } = this.getC(name);
+            if (exists) return value;
+            return yield* handleError(
+                ctx,
+                new AttributeError("backolon.eval.no_attribute", [this, name]),
+            );
+        }, ONE_ARG_SIG);
+        this.prototype.__setattr__ = new Builtin(function* (
+            this: Env,
+            ctx,
+            name: any,
+            value: any,
+        ) {
+            yield* this.addG(name, value, ctx);
+            return value;
+        }, TWO_ARGS_SIG);
+        this.prototype.__getitem__ = Env.prototype.__getattr__;
+        this.prototype.__setitem__ = Env.prototype.__setattr__;
+        this.prototype.__delattr__ = new Builtin(function* (
+            this: Env,
+            ctx,
+            name: any,
+        ) {
+            yield* this.delete(name, ctx);
+        }, ONE_ARG_SIG);
+        this.prototype.__delitem__ = Env.prototype.__delattr__;
+        this.prototype.__contains__ = new Builtin(function* (
+            this: Env,
+            _ctx,
+            name: any,
+        ) {
+            return this.has(name);
+        }, ONE_ARG_SIG);
     }
 }
 

@@ -37,6 +37,10 @@ keeping its body, closure, signature, and docstring.
 
 `__iter__` calls it with no arguments, so `for x = genFn do ... end` works
 when the generator takes no parameters. |
+| [Return](return.md) | Thrown by a lambda invocation's `return` function. The token identifies the
+invocation being returned from; whoever trampolines that invocation (the eval
+loop that collected its token from a TailCall, or the TailCall's own unwrap)
+catches it and yields the value. |
 | [Lambda](lambda.md) | A Backolon function implemented as a body form and the signature its `fn`
 declared, closed over the environment it was defined in.
 

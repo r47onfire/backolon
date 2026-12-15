@@ -40,10 +40,26 @@ replaced by its unwrapped value.
 
 A handler may instead return a TailCall: a form that merely
 forwards another form's value (a parenthesized form, a sequence's last
-form). The tail call is handled inline here -- evaluation restarts on the
-wrapped form, with this call's whitelist unchanged -- so a wrapper the
-inner form produces reaches the original caller instead of being
-unexpectedly unwrapped on the way through.
+form), or a lambda invocation forwarding its body. The tail call is
+handled inline here -- evaluation restarts on the wrapped form -- so a
+chain of them (a tail-recursive call, say) runs in a loop instead of
+nesting an eval per link.
+
+A lambda invocation's TailCall carries its return token, and this loop
+collects the tokens of every invocation it trampolines: a `return` for
+any of them ends the whole trampoline with the returned value, which is
+exactly the value of the outermost of those calls. A return for an
+invocation this loop did not trampoline (an outer function's, reached
+through a nested evaluation) propagates, running whatever
+`finally`/`with` cleanup lies between.
+
+Whitelisting follows the lambda boundary: a forwarding form keeps this
+call's whitelist, so a wrapper the inner form produces reaches the
+original caller, but a lambda body is evaluated whitelisting only
+MacroWrapper (a body result that is a reference or a let is read, not
+handed to whoever called the function). A MacroWrapper the body produces
+is then subject to the original whitelist again, expanding in the
+original caller's environment.
 - `on<N>(name: N, action: (arg: TaskEvents[N]) => void): EventSubscriptionController<unknown>`
 - `onF<N>(name: N, filter: TaskEvents[N] extends [X, any] ? X | X[] : never, action: TaskEvents[N] extends [any, Y] ? EventCallback<Y> : never): EventSubscriptionController<unknown>`
 - `onP<N>(name: N, predicate: TaskEvents[N] extends [X, any] ? (x: X) => boolean : never, action: TaskEvents[N] extends [any, Y] ? EventCallback<Y> : never): EventSubscriptionController<unknown>`

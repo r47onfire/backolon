@@ -10,7 +10,7 @@ import {
     type Signature,
 } from "../obj/builtin_function";
 import { HasRepr, Nameable } from "../obj/protocol";
-import { MacroWrapper, TailCall } from "../obj/wrapper";
+import { TailCall } from "../obj/wrapper";
 import type { Identifier } from "../utils";
 import type { Context } from "./context";
 import { Env, gensym } from "./env";
@@ -23,8 +23,13 @@ import type { BackolonVM, TaskGen } from "./vm";
  */
 export const THIS_KEY = Symbol("@this");
 
-/** Thrown by a lambda's `return` function. */
-class Return extends Signal {
+/**
+ * Thrown by a lambda invocation's `return` function. The token identifies the
+ * invocation being returned from; whoever trampolines that invocation (the eval
+ * loop that collected its token from a TailCall, or the TailCall's own unwrap)
+ * catches it and yields the value.
+ */
+export class Return extends Signal {
     constructor(
         tag: symbol,
         readonly value: any,
@@ -98,29 +103,30 @@ export class Lambda
             )
             .setEnv(new Env([this.closureEnv], bindings));
 
-        if (this.#isInternal) {
-            // No return, so just TCO it I guess?
-            return new TailCall(this.body, bodyCtx.env, bodyCtx);
-        }
-
-        let result: any;
-        try {
-            result = yield* ctx.task.eval(this.body, bodyCtx, [MacroWrapper]);
-        } catch (e) {
-            if (e instanceof Return && e.tag === tag) result = e.value;
-            else throw e;
-        }
-        return result;
+        // Tail-call optimization, yayyy!!
+        return new TailCall(
+            this.body,
+            bodyCtx.env,
+            bodyCtx,
+            this.#isInternal ? undefined : tag,
+        );
     }
 
     /** Javascript calling into Backolon: run the invocation to completion. */
     __invoke(...args: any[]): any {
         return this.vm.call(this, undefined, args, this.closureEnv);
     }
-    __set_name__ = new Builtin(function* (this: Lambda, ctx, arg) {
-        this.__name__ = arg as string;
-    }, ONE_ARG_SIG);
-    __repr__ = new Builtin(function* (this: Lambda) {
-        return `<fn ${this.name ?? "unnamed"}>`;
-    }, NO_ARGS_SIG);
+    declare __set_name__: Builtin<typeof ONE_ARG_SIG, void>;
+    static {
+        this.prototype.__set_name__ = new Builtin(function* (
+            this: Lambda,
+            ctx,
+            arg,
+        ) {
+            this.__name__ = arg as string;
+        }, ONE_ARG_SIG);
+        this.prototype.__repr__ = new Builtin(function* (this: Lambda) {
+            return `<fn ${this.name ?? "unnamed"}>`;
+        }, NO_ARGS_SIG);
+    }
 }

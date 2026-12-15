@@ -33,7 +33,7 @@ showForm(node: CSTNode<any>): string
 
 ### `callValue`
 ```ts
-callValue<P, R>(ctx: Context, f: Callable<P, R> | undefined, thisArg: any, args: readonly CSTNode<any>[], computed?: false): TaskGen<R>
+callValue<P, R>(ctx: Context, f: Callable<P, R> | undefined, thisArg: any, args: readonly CSTNode<any>[], computed?: false, tail?: boolean): TaskGen<R>
 ```
 **Parameters:**
 - `ctx: Context`
@@ -41,10 +41,11 @@ callValue<P, R>(ctx: Context, f: Callable<P, R> | undefined, thisArg: any, args:
 - `thisArg: any`
 - `args: readonly CSTNode<any>[]`
 - `computed: false` (optional)
+- `tail: boolean` (optional)
 **Returns:** `TaskGen<R>`
 **Overloads:**
 ```ts
-callValue<P, R>(ctx: Context, f: Callable<P, R> | undefined, thisArg: any, args: readonly any[], computed: true): TaskGen<R>
+callValue<P, R>(ctx: Context, f: Callable<P, R> | undefined, thisArg: any, args: readonly any[], computed: true, tail?: boolean): TaskGen<R>
 ```
 
 ### `constructValue`
@@ -54,17 +55,18 @@ value itself as `this` (see ConstructibleObject); the arguments bind
 against `__new__`'s signature, not the value's own, so a constructible need
 not be callable at all.
 ```ts
-constructValue<P, R>(ctx: Context, f: Callable<P, R> | ConstructibleObject<P, R> | undefined, args: readonly CSTNode<any>[], computed?: false): TaskGen<R>
+constructValue<P, R>(ctx: Context, f: Callable<P, R> | ConstructibleObject<P, R> | undefined, args: readonly CSTNode<any>[], computed?: false, tail?: boolean): TaskGen<R>
 ```
 **Parameters:**
 - `ctx: Context`
 - `f: Callable<P, R> | ConstructibleObject<P, R> | undefined`
 - `args: readonly CSTNode<any>[]`
 - `computed: false` (optional)
+- `tail: boolean` (optional)
 **Returns:** `TaskGen<R>`
 **Overloads:**
 ```ts
-constructValue<P, R>(ctx: Context, f: Callable<P, R> | ConstructibleObject<P, R> | undefined, args: readonly any[], computed: true): TaskGen<R>
+constructValue<P, R>(ctx: Context, f: Callable<P, R> | ConstructibleObject<P, R> | undefined, args: readonly any[], computed: true, tail?: boolean): TaskGen<R>
 ```
 
 ### `toNativeCallable`

@@ -1,4 +1,8 @@
-import { EventDispatcher, insertionSort } from "@r47onfire/game-math";
+import {
+    EventDispatcher,
+    insertionSort,
+    LinkedList_push,
+} from "@r47onfire/game-math";
 import { CSTNode } from "@r47onfire/nebula";
 import {
     BaseBackolonError,
@@ -9,12 +13,13 @@ import {
 } from "../errors/classes";
 import { StackEntryKind } from "../errors/compress";
 import { type Callable, type WrapperClass } from "../obj/protocol";
-import { isWrapper, TailCall } from "../obj/wrapper";
+import { isWrapper, MacroWrapper, TailCall } from "../obj/wrapper";
 import { BackolonAuditEvents } from "./audit";
 import { callValue } from "./call";
 import { Context } from "./context";
 import { Env } from "./env";
 import { Yielded } from "./generator";
+import { Return } from "./lambda";
 import { Importer } from "./modules/importer";
 import { loadModuleText } from "./modules/loader";
 import { currentModule, LazyBuiltinModule, Module } from "./modules/module";
@@ -504,10 +509,26 @@ export class Task extends EventDispatcher<TaskEvents> {
      *
      * A handler may instead return a {@link TailCall}: a form that merely
      * forwards another form's value (a parenthesized form, a sequence's last
-     * form). The tail call is handled inline here -- evaluation restarts on the
-     * wrapped form, with this call's whitelist unchanged -- so a wrapper the
-     * inner form produces reaches the original caller instead of being
-     * unexpectedly unwrapped on the way through.
+     * form), or a lambda invocation forwarding its body. The tail call is
+     * handled inline here -- evaluation restarts on the wrapped form -- so a
+     * chain of them (a tail-recursive call, say) runs in a loop instead of
+     * nesting an eval per link.
+     *
+     * A lambda invocation's TailCall carries its return token, and this loop
+     * collects the tokens of every invocation it trampolines: a `return` for
+     * any of them ends the whole trampoline with the returned value, which is
+     * exactly the value of the outermost of those calls. A return for an
+     * invocation this loop did not trampoline (an outer function's, reached
+     * through a nested evaluation) propagates, running whatever
+     * `finally`/`with` cleanup lies between.
+     *
+     * Whitelisting follows the lambda boundary: a forwarding form keeps this
+     * call's whitelist, so a wrapper the inner form produces reaches the
+     * original caller, but a lambda body is evaluated whitelisting only
+     * MacroWrapper (a body result that is a reference or a let is read, not
+     * handed to whoever called the function). A MacroWrapper the body produces
+     * is then subject to the original whitelist again, expanding in the
+     * original caller's environment.
      */
     *eval(
         form: CSTNode<any>,
@@ -519,12 +540,24 @@ export class Task extends EventDispatcher<TaskEvents> {
             yield Promise.resolve();
         }
         let currentCtx = ctx;
-        try {
-            let currentForm = form;
-            for (;;) {
+        let currentForm = form;
+        let currentWrappers = wrappers;
+        // Weak, so a recursion where the return function handles are not stored
+        // don't build up in here and OOM.
+        const returnTokens = new WeakSet<symbol>();
+        let lambdaCallerCtx: Context | undefined;
+        let tailFunctionName: string | undefined;
+        let tailBaseTraceback: Context["traceback"] | undefined;
+        const collectedReturn = (e: unknown) =>
+            e instanceof Return && returnTokens.has(e.tag)
+                ? { value: e.value }
+                : undefined;
+        formLoop: for (;;) {
+            let x: any;
+            try {
                 const rule =
                     currentModule(currentCtx)!.grammar[currentForm.type];
-                if (!rule) {
+                if (!rule || !rule.run) {
                     currentForm = yield* handleError(
                         currentCtx.addTraceback(
                             currentForm.type ?? undefined,
@@ -534,7 +567,7 @@ export class Task extends EventDispatcher<TaskEvents> {
                         // a BAD node is error recovery's mark for text
                         // that did not parse: a syntax error, highlighted
                         // by the traceback frame's span
-                        currentForm.type === "BAD"
+                        !rule && currentForm.type === "BAD"
                             ? currentForm.errorExpected?.op === "die"
                                 ? new BSyntaxError("backolon.syntax.fatal", [
                                       (currentForm.errorExpected as any)
@@ -544,26 +577,16 @@ export class Task extends EventDispatcher<TaskEvents> {
                                 : new BSyntaxError("backolon.syntax.unparsed", [
                                       currentForm,
                                   ])
-                            : new BTypeError("backolon.eval.unknown_cst_type", [
-                                  currentForm,
-                              ]),
+                            : new BTypeError(
+                                  !rule
+                                      ? "backolon.eval.unknown_cst_type"
+                                      : "backolon.eval.cst_type_not_runnable",
+                                  [currentForm],
+                              ),
                     );
                     continue;
                 }
-                if (!rule.run) {
-                    currentForm = yield* handleError(
-                        currentCtx.addTraceback(
-                            currentForm.type ?? undefined,
-                            currentForm.span,
-                            StackEntryKind.CONTROL_FLOW,
-                        ),
-                        new BTypeError("backolon.eval.cst_type_not_runnable", [
-                            currentForm,
-                        ]),
-                    );
-                    continue;
-                }
-                let x = yield* callValue(
+                x = yield* callValue(
                     currentCtx.addTraceback(
                         currentForm.type ?? undefined,
                         currentForm.span,
@@ -573,9 +596,61 @@ export class Task extends EventDispatcher<TaskEvents> {
                     rule,
                     [currentForm],
                     true,
+                    // the handler's result forwards to this loop, tail
+                    // calls included
+                    true,
                 );
-                for (;;) {
-                    if (isWrapper(x))
+            } catch (e) {
+                const returned = collectedReturn(e);
+                if (!returned) {
+                    const error = upgradeError(e);
+                    // the innermost eval frame to see the error knows the
+                    // traceback it was raised with; outer frames must not
+                    // overwrite it
+                    if (error instanceof BaseBackolonError)
+                        error.traceback ??= currentCtx.traceback;
+                    throw error;
+                }
+                x = returned.value;
+            }
+            for (;;) {
+                try {
+                    if (x instanceof TailCall) {
+                        if (x.returnToken !== undefined) {
+                            returnTokens.add(x.returnToken);
+                            lambdaCallerCtx ??= currentCtx;
+                            if (x.ctx?.traceback) {
+                                tailBaseTraceback ??= x.ctx.traceback.next;
+                                currentCtx = currentCtx.setTraceback(
+                                    LinkedList_push(
+                                        tailBaseTraceback,
+                                        x.ctx.traceback.value,
+                                    ),
+                                );
+                            }
+                            currentWrappers = [MacroWrapper];
+                            const frame = x.ctx?.traceback?.value;
+                            tailFunctionName =
+                                frame?.leaf && frame.name !== undefined
+                                    ? String(frame.name)
+                                    : undefined;
+                        } else if (x.ctx) {
+                            currentCtx = currentCtx.setTraceback(
+                                x.ctx.traceback,
+                            );
+                        } else {
+                            currentCtx = currentCtx.addTraceback(
+                                currentForm.type ?? undefined,
+                                currentForm.span,
+                                StackEntryKind.CONTROL_FLOW,
+                            );
+                        }
+                        currentForm = x.form;
+                        currentCtx = currentCtx.setEnv(x.env);
+                        continue formLoop;
+                    }
+                    if (x instanceof MacroWrapper) x.name ??= tailFunctionName;
+                    if (isWrapper(x)) {
                         // the wrapper carries its producing form's context
                         // to frame errors at where the wrapper was made
                         currentCtx = x.ctx
@@ -585,32 +660,48 @@ export class Task extends EventDispatcher<TaskEvents> {
                                   currentForm.span,
                                   StackEntryKind.CONTROL_FLOW,
                               );
-                    if (x instanceof TailCall) {
-                        currentForm = x.form;
-                        currentCtx = currentCtx.setEnv(x.env);
-                        break;
+                        if (!currentWrappers.some((cls) => x instanceof cls)) {
+                            x = yield* callValue(
+                                currentCtx,
+                                x.__unwrap__,
+                                x,
+                                [],
+                                true,
+                            );
+                            continue;
+                        }
+                        if (
+                            x instanceof MacroWrapper &&
+                            !wrappers.some((cls) => x instanceof cls)
+                        ) {
+                            // Produced by a lambda body this loop
+                            // trampolined: expand it where the outermost
+                            // of those calls was written, under the
+                            // original whitelist.
+                            currentCtx = lambdaCallerCtx ?? currentCtx;
+                            currentWrappers = wrappers;
+                            x = yield* callValue(
+                                currentCtx,
+                                x.__unwrap__,
+                                x,
+                                [],
+                                true,
+                            );
+                            continue;
+                        }
                     }
-                    if (
-                        isWrapper(x) &&
-                        !wrappers.some((cls) => x instanceof cls)
-                    )
-                        x = yield* callValue(
-                            currentCtx,
-                            x.__unwrap__,
-                            x,
-                            [],
-                            true,
-                        );
-                    else return x;
+                    return x;
+                } catch (e) {
+                    const returned = collectedReturn(e);
+                    if (!returned) {
+                        const error = upgradeError(e);
+                        if (error instanceof BaseBackolonError)
+                            error.traceback ??= currentCtx.traceback;
+                        throw error;
+                    }
+                    x = returned.value;
                 }
             }
-        } catch (e) {
-            const error = upgradeError(e);
-            // the innermost eval frame to see the error knows the traceback
-            // it was raised with; outer frames must not overwrite it
-            if (error instanceof BaseBackolonError)
-                error.traceback ??= currentCtx.traceback;
-            throw error;
         }
     }
 }

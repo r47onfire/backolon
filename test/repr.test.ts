@@ -111,7 +111,7 @@ test("__repr__ is called exactly once per occurrence", () => {
     expect(
         evalIn(
             vm,
-            "let n = 0; let o = [__repr__: fn() n += 1; \"call\\(n)\" end]; [repr([o, o]), n]",
+            'let n = 0; let o = [__repr__: fn() n += 1; "call\\(n)" end]; [repr([o, o]), n]',
         ),
     ).toEqual(["[#1=call1, #1#]", 1]);
 });

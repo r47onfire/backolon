@@ -119,11 +119,15 @@ describe("evalText (REPL cells)", () => {
         ).rejects.toThrow();
     });
 
-    test("unbounded recursion is a RecursionError", async () => {
+    test("unbounded non-tail recursion is a RecursionError", async () => {
         const vm = makeVMWithBuiltins();
         const mod = vm.createAndCacheModule(new URL("repl:main"), null);
         expect(
-            vm.evalText(mod, new URL("repl:cell-1"), "let f = fn() f()\nf()"),
+            vm.evalText(
+                mod,
+                new URL("repl:cell-1"),
+                "let f = fn() f() + 1\nf()",
+            ),
         ).rejects.toThrow("backolon.eval.recursion_limit");
     });
 

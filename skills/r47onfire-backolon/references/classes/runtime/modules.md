@@ -128,21 +128,14 @@ not finished loading.
 - `__repr__: Builtin<Signature<[], never, [], never>, string>` — The unambiguous form of the value, as `repr()` returns it. Container
 implementations format their elements by calling `repr()` back, so shared
 and cyclic structure gets datum labels.
-- `constants: Set<Identifier>` — Names defined as constants in this scope; set refuses to change
-them
-- `unshadowables: Set<Identifier>` — Names defined as unshadowable in this scope; addG refuses to
-shadow them
-- `watchers: Map<Identifier, RemovableSet<Callable<Signature<[], never, [], never>, void>>>` — Handler blocks registered with watch, by variable name. The
-handlers run (in the environment where the variable lives) whenever the
-variable is assigned.
 - `__getattr__: Builtin<Signature<["arg"], never, [], never>, any>` — Member access on an environment looks up the bindings, following
 inheritance.
 - `__setattr__: Builtin<Signature<["a", "b"], never, [], never>, any>`
 - `__getitem__: Builtin<Signature<["arg"], never, [], never>, any>`
 - `__setitem__: Builtin<Signature<["a", "b"], never, [], never>, any>`
-- `__delattr__: Builtin<Signature<["arg"], never, [], never>, void>`
-- `__delitem__: Builtin<Signature<["arg"], never, [], never>, void>`
-- `__contains__: Builtin<Signature<["arg"], never, [], never>, boolean>`
+- `__delattr__: Builtin<Signature<["arg"], never, [], never>, any>`
+- `__delitem__: Builtin<Signature<["arg"], never, [], never>, any>`
+- `__contains__: Builtin<Signature<["arg"], never, [], never>, any>`
 - `parents: readonly Env[]` — Parent environments searched after this one, in order
 - `bindings: Map<Identifier, any>` — The bindings defined directly in this scope
 **Methods:**
@@ -190,7 +183,7 @@ throws, the module stays unloaded and a later import retries from the thunk
 ```ts
 constructor(builtins: Env[], id: URL, parent: Module | null, loadBody?: () => CSTNode<any>): LazyBuiltinModule
 ```
-*Inherits 19 properties from `Module` — see [`Module`](../module.md)*
+*Inherits 16 properties from `Module` — see [`Module`](../module.md)*
 **Methods:**
 - `ensureLoaded(ctx: Context): TaskGen<void>` — Run the body if it has not run yet. Called by the importer on first
 import; re-entering while the body is running (the body importing itself,

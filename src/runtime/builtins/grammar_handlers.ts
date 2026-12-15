@@ -499,11 +499,14 @@ export const callImpl: FormImpl = function* (ctx, node) {
         (callable === null || callable === undefined)
     )
         return callable;
+    // Tail call!
     return yield* callValue(
         ctx.withCallSite(node.span),
         callable,
         thisArg,
         argsNode!.children!,
+        false,
+        true,
     );
 };
 
@@ -516,6 +519,7 @@ export const constructImpl: FormImpl = function* (ctx, node) {
         callable,
         argsNode!.children!,
         false,
+        true,
     );
 };
 
@@ -816,7 +820,7 @@ const logicalFactory = (isAnd: boolean): FormImpl =>
         const { 0: leftNode, 1: rightNode } = node.children!;
         const left = yield* ctx.task.eval(leftNode!, ctx, []);
         if ((yield* bool(ctx, left)) === isAnd)
-            return yield* ctx.task.eval(rightNode!, ctx, []);
+            return new TailCall(rightNode!, ctx.env, ctx);
         return left;
     };
 
@@ -1310,7 +1314,13 @@ const evalWithIt = function* (
 export const normalPipeImpl: FormImpl = function* (ctx, node) {
     const { 0: lhs, 1: form } = node.children!;
     const value = yield* ctx.task.eval(lhs!, ctx, []);
-    return yield* evalWithIt(ctx, form!, value);
+    // A single expression, so it can be tail-call optimized instead of
+    // using evalWithIt.
+    return new TailCall(
+        form!,
+        new Env([ctx.env], new Map<Identifier, any>([["it", value]])),
+        ctx,
+    );
 };
 
 /**
