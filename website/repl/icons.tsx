@@ -23,6 +23,8 @@ export const icons = {
     runBefore: '<path d="M5 4h14"/><path d="M9 10l8 5-8 5z"/>',
     runAfter: '<path d="M5 20h14"/><path d="M9 4l8 5-8 5z"/>',
     import: '<path d="M12 15V3m5 5-5-5-5 5"/><path d="M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
+    export: '<path d="M12 3v12m5-5-5 5-5-5"/><path d="M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
+    submit: '<path d="M20 5v7a4 4 0 0 1-4 4H5"/><path d="M9 12l-4 4 4 4"/>',
     toTop: '<path d="M12 19V5M5 12l7-7 7 7"/>',
 } as const;
 

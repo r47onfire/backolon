@@ -130,20 +130,6 @@ export const inlineInput = (label: string): Promise<string | null> => {
                 placeholder="Shift+Enter for multiple lines"
             ></textarea>
         ) as HTMLTextAreaElement;
-        const submit = (
-            <button class="inline-input-submit" title="Submit input (Enter)">
-                &#9166;
-            </button>
-        );
-        const row = (
-            <div class="inline-input">
-                <span class="stdout">{label}</span>
-                {field}
-                {submit}
-            </div>
-        );
-        currentOutputHTML?.append(row);
-        field.focus();
         let done = false;
         const freeze = (answer: string) => {
             currentOutputList?.push(
@@ -190,7 +176,6 @@ export const inlineInput = (label: string): Promise<string | null> => {
             resolve(null);
         };
         cancelCurrentInput = interrupt;
-        submit.addEventListener("click", finish);
         field.addEventListener("input", () => {
             field.style.height = "auto";
             field.style.height = field.scrollHeight + "px";
@@ -208,6 +193,19 @@ export const inlineInput = (label: string): Promise<string | null> => {
                 eof();
             }
         });
+        const row = (
+            <div class="inline-input">
+                <span class="stdout">{label}</span>
+                {field}
+                <IconButton
+                    icon="submit"
+                    title="Submit input (Enter)"
+                    onClick={finish}
+                />
+            </div>
+        );
+        currentOutputHTML?.append(row);
+        field.focus();
     });
 };
 

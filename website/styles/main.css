@@ -665,17 +665,6 @@ html,
     height: 18px;
 }
 
-.notebook-button {
-    background-color: var(--bg3);
-    color: var(--text1);
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    padding: 0.2rem 0.6rem;
-    cursor: pointer;
-    font-family: monospace;
-    font-size: 0.85rem;
-}
-
 .traceback-text {
     background: none;
     border: none;
@@ -840,6 +829,7 @@ html,
     overflow: hidden;
     font: inherit;
     color: inherit;
+    field-sizing: content;
     background: var(--bg1);
     border: 1px solid var(--border);
     border-radius: 4px;

@@ -72,13 +72,17 @@ export const saveNotebook = (cells: SerializableCell[]) => {
     exportNotebook(cells);
 };
 
-export const makeExportButton = (
-    getCells: () => SerializableCell[],
-): HTMLElement => {
-    const exportButton = <button class="notebook-button">Export</button>;
-    exportButton.addEventListener("click", () => exportNotebook(getCells()));
-    return exportButton;
-};
+export const ExportButton = ({
+    getCells,
+}: {
+    getCells: () => SerializableCell[];
+}): HTMLElement => (
+    <IconButton
+        icon="export"
+        title="Export notebook (.bknb download)"
+        onClick={() => exportNotebook(getCells())}
+    />
+);
 
 export interface ImportTarget {
     /** True when the session is just the untouched default cell. */

@@ -18,6 +18,7 @@ import { initializeModule, sources } from "./kernel";
 import { globalPreferences, updatePreferences } from "./preferences";
 import { ReturnToTop } from "./return-to-top";
 import {
+    ExportButton,
     loadFromHash,
     ImportButton,
     saveNotebook,
@@ -110,9 +111,10 @@ verbositySelect.addEventListener("change", () => {
     });
 });
 
-// Global toolbar, Jupyter order: Save, Add cell, Cut, Copy, Paste,
-// Run cell, Interrupt, Reset workspace, Run all cells -- then Import
-// and the traceback verbosity select. Sticky via .notebook-toolbar.
+// Global toolbar: Import, Export, then Jupyter order: Save, Add cell,
+// Cut, Copy, Paste, Run cell, Interrupt, Reset workspace, Run all
+// cells -- then the traceback verbosity select. Sticky via
+// .notebook-toolbar.
 const saveButton = (
     <IconButton
         icon="save"
@@ -186,6 +188,7 @@ notebookStateChange.add(refreshToolbar);
 notebook.before(
     <div class="notebook-toolbar">
         {importButton}
+        <ExportButton getCells={() => CELLS} />
         {saveButton}
         {addButton}
         {cutButton}
