@@ -1,4 +1,3 @@
-import { max } from "lib0/math";
 import { IconButton } from "./icons";
 
 /**
@@ -39,12 +38,10 @@ export const ReturnToTop = (): HTMLButtonElement => {
     };
 
     const update = () => {
-        const scrolled = max(
+        const scrolled = Math.max(
             window.scrollY,
-            max(
-                document.scrollingElement?.scrollTop ?? 0,
-                positions.values().reduce(max),
-            ),
+            document.scrollingElement?.scrollTop ?? 0,
+            ...positions.values(),
         );
         button.classList.toggle("visible", scrolled > 400);
     };
