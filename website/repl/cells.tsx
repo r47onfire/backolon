@@ -350,8 +350,8 @@ export const insertCell = (
         <section class="cell">
             <div class="cell-toolbar">
                 <span class="cell-number" />
-                {perCellToolbar}
                 <span class="spacer" />
+                {perCellToolbar}
                 {runButton}
             </div>
             {input}

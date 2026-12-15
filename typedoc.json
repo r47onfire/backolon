@@ -17,7 +17,11 @@
         "@r47onfire/nebula": {
             "CSTNode": "https://r47onfire.github.io/nebula/classes/nebula.CSTNode.html",
             "applyGrammarPatches": "https://r47onfire.github.io/nebula/functions/nebula.applyGrammarPatches.html",
-            "GrammarPatchError": "https://r47onfire.github.io/nebula/functions/nebula.GrammarPatchError.html"
+            "GrammarPatchError": "https://r47onfire.github.io/nebula/functions/nebula.GrammarPatchError.html",
+            "CSTNode.ignored": "https://r47onfire.github.io/nebula/classes/nebula.CSTNode.html#ignored",
+            "CSTNode.type": "https://r47onfire.github.io/nebula/classes/nebula.CSTNode.html#type",
+            "ParameterizedRule": "https://r47onfire.github.io/nebula/types/nebula.ParameterizedRule.html",
+            "condenseCST": "https://r47onfire.github.io/nebula/functions/compile.condenseCST.html"
         }
     },
     "sort": [
