@@ -80,6 +80,7 @@ const RESERVED = new Set([
     "__grammar__",
     "__memo__",
     "__frozen__",
+    "__all__",
 ]);
 
 /** Force lazy builtin module bodies to run, so their patches are recorded. */
