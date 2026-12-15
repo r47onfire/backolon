@@ -468,7 +468,7 @@ export const insertCell = (
             currentOutputHTML =
                 currentOutputList =
                 entry.requestStop =
-                undefined;
+                    undefined;
             stopButton.replaceWith(runButton);
             entry.running = false;
             saveToHash(CELLS);

@@ -604,23 +604,65 @@ footer {
     }
 }
 
-/* Floating return-to-top, REPL and docs pages */
+/* Smooth scrolling for the page scrollers (the window, and the docs
+   sidebar's own overflow container), unless reduced motion is
+   preferred. The return-to-top button uses behavior: "auto" in JS,
+   which defers to this. */
+html,
+.sidebar {
+    scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html,
+    .sidebar {
+        scroll-behavior: auto;
+    }
+
+    .return-to-top {
+        transition: none;
+    }
+}
+
+/* Floating return-to-top, REPL and docs pages. Self-contained rather
+   than relying on .icon-button for size/background/color, and the
+   .visible rule unnested, so nothing about specificity, rule order,
+   or nesting support can leave it invisible while the class toggles. */
 .return-to-top {
     position: fixed;
     right: 1.5rem;
     bottom: 1.5rem;
-    z-index: 20;
+    z-index: 100;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
     padding: 0.6rem;
+    border: 1px solid var(--border);
     border-radius: 50%;
+    background-color: var(--bg3);
+    color: var(--text1);
+    cursor: pointer;
     box-shadow: 0 2px 8px #00000080;
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
-    transition: opacity 0.2s ease;
+    transition:
+        opacity 0.2s ease,
+        visibility 0.2s ease;
+}
 
-    &.visible {
-        opacity: 1;
-        pointer-events: auto;
-    }
+.return-to-top.visible {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+}
+
+.return-to-top svg {
+    display: block;
+    width: 18px;
+    height: 18px;
 }
 
 .notebook-button {
