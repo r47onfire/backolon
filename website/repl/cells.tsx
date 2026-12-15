@@ -1,8 +1,12 @@
+import { SingleEvent } from "@r47onfire/game-math";
 import codeInput from "@webcoder49/code-input";
 import Indent from "@webcoder49/code-input/plugins/indent.mjs";
 import { last } from "lib0/array";
+import { get } from "vanilla";
 import { highlightLinesToHTML, KeyboardInterrupt } from "../../src";
-import { ErrorView, errorOutput } from "./errors";
+import { insertAt, moveBy, removeAt, runRangeIndices } from "./cell-ops";
+import { errorOutput, ErrorView } from "./errors";
+import { IconButton } from "./icons";
 import {
     inArray,
     kernelHooks,
@@ -18,10 +22,7 @@ import {
     type CellOutput,
     type NotebookCell,
 } from "./nbformat";
-import { insertAt, moveBy, removeAt, runRangeIndices } from "./cell-ops";
-import { IconButton } from "./icons";
 import { saveToHash } from "./sharing";
-import { SingleEvent } from "@r47onfire/game-math";
 
 codeInput.registerTemplate(
     "backolon",
@@ -47,7 +48,7 @@ codeInput.registerTemplate(
     ),
 );
 
-export const notebook = document.querySelector("#notebook")!;
+export const notebook = get("#notebook")!;
 
 let currentOutputHTML: HTMLElement | undefined;
 /** Structured outputs of the cell currently running, for serialization. */

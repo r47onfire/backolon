@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta property="og:title" content="404 -- Backolon" />
+        <meta
+            property="og:description"
+            content="This page does not exist. The grammar could not parse that URL."
+        />
+        <link rel="icon" href="./images/sad_icon.png" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>404 -- Backolon</title>
+        <link rel="stylesheet" href="./styles/main.css" />
+        <link
+            rel="stylesheet"
+            href="../node_modules/prismjs/themes/prism-tomorrow.css"
+        />
+        <script src="404.ts"></script>
+        <script src="footer.tsx"></script>
+    </head>
+
+    <body>
+        <header>
+            <div class="logo">Backolon</div>
+            <nav>
+                <a href="/repl">REPL</a>
+                <a href="/docs">Language Docs</a>
+                <a href="/js">JS API</a>
+                <a href="https://github.com/r47onfire/backolon" target="_blank"
+                    >GitHub</a
+                >
+            </nav>
+        </header>
+        <main class="container">
+            <section class="hero">
+                <div>
+                    <img src="./images/sad_icon.png" alt="Sad Backolon logo" />
+                    <h1>404: Page not found</h1>
+                    <p>
+                        Even a self-modifying grammar could not parse that URL.
+                    </p>
+                </div>
+
+                <div class="showcase">
+                    <pre
+                        class="language-backolon"
+                    ><code class="language-backolon" id="sad"></code></pre>
+                </div>
+
+                <div class="cta-buttons">
+                    <a href="/" class="btn primary">Back Home</a>
+                    <a href="/repl" class="btn secondary">Try the REPL</a>
+                    <a href="/docs" class="btn secondary">Language Docs</a>
+                </div>
+            </section>
+        </main>
+    </body>
+</html>

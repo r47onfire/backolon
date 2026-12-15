@@ -11,10 +11,13 @@ await build({
     minify: true,
     entrypoints: [
         "website/index.html",
+        "website/404.html",
         "website/repl/index.html",
         "website/docs/index.html",
     ],
     outdir: "./docs",
+    // 404 could be anywhere so make sure it's all rooted
+    publicPath: "/",
     naming: {
         entry: "[dir]/[name].[ext]",
         chunk: "[dir]/[hash].[ext]",

@@ -8,8 +8,9 @@ import { NamespaceResolver, sloink } from "sloink";
 import { backolonGrammar } from "../runtime";
 
 /**
- * [ESBuild](https://esbuild.github.io) or [Bun](https://bun.com) plugin that
- * loads `.bk` files as their Backolon AST.
+ * [ESBuild](https://esbuild.github.io/plugins/) or
+ * [Bun](https://bun.com/docs/bundler/plugins) plugin that loads `.bk` files as
+ * their {@link condenseCST|condensed} Backolon {@link CSTNode|CST}.
  */
 const plugin: BunPlugin = {
     name: "esbuild-plugin-backolon",
