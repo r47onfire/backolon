@@ -14,7 +14,6 @@ constructor(forms: CSTNode<any>[], env: Env, doc?: string): Block
 - `forms: CSTNode<any>[]`
 - `env: Env`
 - `__str__: Builtin<Signature<[], never, [], never>, string>`
-- `name: string` (optional)
 - `__doc__: string | undefined`
 - `[SIGNATURE]: Signature`
 **Methods:**

@@ -10,22 +10,21 @@ handle; assignment hooks record patch operations (see module docs).
 constructor(target: Module, name: string): RuleHandle
 ```
 **Properties:**
-- `hasThis: boolean` — True if this reference can supply a "this" context.
-- `this_: RuleHandle` — The value of the reference's "this" context, if hasThis is true.
+- `hasThis: true` — True if this reference can supply a "this" context.
 - `target: Module`
 - `name: string`
-- `__iadd__: Builtin<Signature<["alt"], never, [], never>, any>`
-- `__isub__: Builtin<Signature<["selector"], never, [], never>, any>`
-- `__getattr__: Builtin<Signature<["arg"], never, [], never>, {} | undefined>`
-- `__setattr__: Builtin<Signature<["name", "value"], never, [], never>, any>`
-- `replace: Builtin<Signature<["selector", "alt"], never, [], never>, any>` — OverrideAlt: replace the selected alternative.
-- `override: Builtin<Signature<["arg"], never, [], never>, any>` — OverrideRule: replace the whole entry.
-- `insert_above: Builtin<Signature<["name", "entry"], never, [], never>, any>` — InsertAbove: new rule above this one in the reference chain.
+- `__iadd__: Builtin<any, any>`
+- `__isub__: Builtin<any, any>`
+- `__getattr__: Builtin<any, any>`
+- `__setattr__: Builtin<any, any>`
+- `replace: Builtin<any, any>` — OverrideAlt: replace the selected alternative.
+- `override: Builtin<any, any>` — OverrideRule: replace the whole entry.
+- `insert_above: Builtin<any, any>` — InsertAbove: new rule above this one in the reference chain.
 - `__get__: Builtin<Signature<[], never, [], never>, any>` — Default: dispatch directly to get.
 - `__set__: Builtin<Signature<["value"], never, [], never>, any>` — Default: dispatch directly to assign. (Does not dispatch to
 set since that expects the value to be evaluated first; the
 default assign does that and then passes it to set.)
-- `__del__: Builtin<Signature<[], never, [], never>, void>` — Default: dispatch directly to del.
+- `__del__: Builtin<Signature<[], never, [], never>, any>` — Default: dispatch directly to del.
 **Methods:**
 - `isRealRef<T>(obj: unknown, class_: (args: any[]) => T): obj is T`
 - `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is
@@ -46,17 +45,16 @@ The special object `grammar()` returns: members are rule handles.
 constructor(target: Module): GrammarHandle
 ```
 **Properties:**
-- `hasThis: boolean` — True if this reference can supply a "this" context.
-- `this_: GrammarHandle` — The value of the reference's "this" context, if hasThis is true.
+- `hasThis: true` — True if this reference can supply a "this" context.
 - `target: Module`
-- `__getattr__: Builtin<Signature<["arg"], never, [], never>, RuleHandle>`
-- `__setattr__: Builtin<Signature<["name", "value"], never, [], never>, any>`
-- `__delattr__: Builtin<Signature<["arg"], never, [], never>, any>`
+- `__getattr__: Builtin<any, any>`
+- `__setattr__: Builtin<any, any>`
+- `__delattr__: Builtin<any, any>`
 - `__get__: Builtin<Signature<[], never, [], never>, any>` — Default: dispatch directly to get.
 - `__set__: Builtin<Signature<["value"], never, [], never>, any>` — Default: dispatch directly to assign. (Does not dispatch to
 set since that expects the value to be evaluated first; the
 default assign does that and then passes it to set.)
-- `__del__: Builtin<Signature<[], never, [], never>, void>` — Default: dispatch directly to del.
+- `__del__: Builtin<Signature<[], never, [], never>, any>` — Default: dispatch directly to del.
 **Methods:**
 - `isRealRef<T>(obj: unknown, class_: (args: any[]) => T): obj is T`
 - `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is

@@ -20,16 +20,7 @@ environments. |
 | [Yielded](yielded.md) | A value a script `yield` hands to its consumer, JS-yielded up the
 TaskGen chain. |
 | [YieldAllFrom](yield-all-from.md) | A value that should be an iterable and yield every value. |
-| [BackolonGenerator](backolon-generator.md) | A running generator. Wraps a parked TaskGen and provides the
-
-`__next__(send?)` steps the parked generator: a Yielded value is
-returned to the caller and the generator stays parked; a promise is
-re-yielded to the outer task driver to await, and its resolution is fed back
-in -- so async inside the generator body (input(), host calls) is invisible
-to both sides, as everywhere else. When the body finishes (or throws), the
-generator is exhausted and every later `__next__` returns Ellipsis. The
-body's return value is discarded: Ellipsis is the only exhaustion signal, so
-a return value would have nowhere to go. |
+| [BackolonGenerator](backolon-generator.md) |  |
 | [GeneratorLambda](generator-lambda.md) | A generator function: a Lambda whose call does not run the body, but
 captures the would-be invocation as a parked generator and returns it as a
 BackolonGenerator. Made by the `gen` builtin from an ordinary fn,
@@ -41,10 +32,11 @@ when the generator takes no parameters. |
 invocation being returned from; whoever trampolines that invocation (the eval
 loop that collected its token from a TailCall, or the TailCall's own unwrap)
 catches it and yields the value. |
-| [Lambda](lambda.md) | A Backolon function implemented as a body form and the signature its `fn`
-declared, closed over the environment it was defined in.
+| [Lambda](lambda.md) | Base class for anything that can be called natively. It implements
+SIGNATURE.
 
-A Lambda is a NativelyCallable, so `typeof lambda === "function"`. |
+NOTE: This is a subclass of CallableClass so `typeof someCallable ===
+"function"`. |
 | [BackolonVM](backolon-vm.md) | The Backolon VM, storing the module cache and handling task scheduling and
 audit events. |
 | [Task](task.md) |  |

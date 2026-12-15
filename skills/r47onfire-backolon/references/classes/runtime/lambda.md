@@ -3,10 +3,11 @@
 ## runtime
 
 ### `Lambda`
-A Backolon function implemented as a body form and the signature its `fn`
-declared, closed over the environment it was defined in.
+Base class for anything that can be called natively. It implements
+SIGNATURE.
 
-A Lambda is a NativelyCallable, so `typeof lambda === "function"`.
+NOTE: This is a subclass of CallableClass so `typeof someCallable ===
+"function"`.
 *extends `NativelyCallable<Signature, any>`*
 *implements `Nameable`, `HasRepr`*
 ```ts
@@ -19,7 +20,7 @@ constructor(body: CSTNode<any>, closureEnv: Env, vm: BackolonVM, signature: Sign
 - `vm: BackolonVM` — The VM the lambda was defined on; enables Javascript-&gt;Backolon
 calling.
 - `__set_name__: Builtin<Signature<["arg"], never, [], never>, void>`
-- `name: string` (optional)
+- `[IS_INTERNAL]: boolean`
 - `__doc__: string | undefined`
 - `[SIGNATURE]: Signature`
 **Methods:**

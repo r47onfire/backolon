@@ -22,6 +22,7 @@ export const SET_SIG: Signature<["value"], never, [], never> = {
     head: ["value"],
     tail: [],
 };
+
 /**
  * A reference to an assignable slot, with a `__get__` and a `__set__` to read
  * and write it, and a `__del__` to delete it.
@@ -32,27 +33,32 @@ export const SET_SIG: Signature<["value"], never, [], never> = {
  * control over the right-hand side's evaluation overrides {@link assign}
  * instead.
  */
-
 export abstract class Ref {
     /** Default: dispatch directly to {@link get}. */
-    readonly __get__ = new Builtin(
-        (ctx: Context) => this.get(ctx),
-        NO_ARGS_SIG,
-    );
+    declare __get__: Builtin<typeof NO_ARGS_SIG, any>;
     /**
      * Default: dispatch directly to {@link assign}. (Does not dispatch to
      * {@link set} since that expects the value to be evaluated first; the
      * default {@link assign} does that and then passes it to {@link set}.)
      */
-    readonly __set__ = new Builtin(
-        (ctx: Context, form: unknown) => this.assign(ctx, form as CSTNode<any>),
-        SET_SIG,
-    );
+    declare __set__: Builtin<typeof SET_SIG, any>;
     /** Default: dispatch directly to {@link del}. */
-    readonly __del__ = new Builtin(
-        (ctx: Context) => this.del(ctx),
-        NO_ARGS_SIG,
-    );
+    declare __del__: Builtin<typeof NO_ARGS_SIG, any>;
+    static {
+        this.prototype.__get__ = new Builtin(function (this: Ref, ctx) {
+            return this.get(ctx);
+        }, NO_ARGS_SIG);
+        this.prototype.__set__ = new Builtin(function (
+            this: Ref,
+            ctx,
+            form: unknown,
+        ) {
+            return this.assign(ctx, form as CSTNode<any>);
+        }, SET_SIG);
+        this.prototype.__del__ = new Builtin(function (this: Ref, ctx) {
+            return this.del(ctx);
+        }, NO_ARGS_SIG);
+    }
     /**
      * Default: evaluate the form, store the value, and return it (assignment is
      * an expression). Override this in subclasses that need to skip evaluation
@@ -110,8 +116,12 @@ export abstract class Ref {
 /** A reference to a variable: reads and writes go through the Env. */
 
 export class NameRef extends Ref {
-    override hasThis = false;
-    override this_ = undefined;
+    declare hasThis: false;
+    declare this_: undefined;
+    static {
+        this.prototype.hasThis = false;
+        this.prototype.this_ = undefined;
+    }
     constructor(
         /**
          * The environment the name was looked up in (Env finds the scope that
@@ -221,10 +231,16 @@ export abstract class MemberRef extends Ref {
 
 /** A reference to `container.name`. Binds `this` as well. */
 export class AttrRef extends MemberRef {
-    override hasThis = true;
-    protected getDunder = "__getattribute__";
-    protected setDunder = "__setattr__";
-    protected delDunder = "__delattr__";
+    declare hasThis: true;
+    declare protected getDunder: "__getattribute__";
+    declare protected setDunder: "__setattr__";
+    declare protected delDunder: "__delattr__";
+    static {
+        this.prototype.hasThis = true;
+        this.prototype.getDunder = "__getattribute__";
+        this.prototype.setDunder = "__setattr__";
+        this.prototype.delDunder = "__delattr__";
+    }
     override get this_() {
         return this.container;
     }
@@ -232,9 +248,16 @@ export class AttrRef extends MemberRef {
 
 /** A reference to `container.(key)`. Does not bind `this`. */
 export class ItemRef extends MemberRef {
-    override hasThis = false;
-    override this_ = undefined;
-    protected getDunder = "__getitem__";
-    protected setDunder = "__setitem__";
-    protected delDunder = "__delitem__";
+    declare hasThis: false;
+    declare this_: undefined;
+    declare protected getDunder: "__getitem__";
+    declare protected setDunder: "__setitem__";
+    declare protected delDunder: "__delitem__";
+    static {
+        this.prototype.hasThis = false;
+        this.prototype.this_ = undefined;
+        this.prototype.getDunder = "__getitem__";
+        this.prototype.setDunder = "__setitem__";
+        this.prototype.delDunder = "__delitem__";
+    }
 }

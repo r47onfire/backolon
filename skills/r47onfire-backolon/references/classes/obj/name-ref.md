@@ -9,7 +9,7 @@ A reference to a variable: reads and writes go through the Env.
 constructor(env: Env, name: string): NameRef
 ```
 **Properties:**
-- `hasThis: boolean` — True if this reference can supply a "this" context.
+- `hasThis: false` — True if this reference can supply a "this" context.
 - `this_: undefined` — The value of the reference's "this" context, if hasThis is true.
 - `env: Env` — The environment the name was looked up in (Env finds the scope that
 defines it).
@@ -18,7 +18,7 @@ defines it).
 - `__set__: Builtin<Signature<["value"], never, [], never>, any>` — Default: dispatch directly to assign. (Does not dispatch to
 set since that expects the value to be evaluated first; the
 default assign does that and then passes it to set.)
-- `__del__: Builtin<Signature<[], never, [], never>, void>` — Default: dispatch directly to del.
+- `__del__: Builtin<Signature<[], never, [], never>, any>` — Default: dispatch directly to del.
 **Methods:**
 - `isRealRef<T>(obj: unknown, class_: (args: any[]) => T): obj is T`
 - `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is

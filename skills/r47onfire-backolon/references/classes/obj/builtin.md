@@ -15,7 +15,7 @@ constructor<P, R>(func: BuiltinFunc<P, R>, signature: P, doc?: string): Builtin<
 - `__repr__: Builtin<Signature<[], never, [], never>, string>` — The unambiguous form of the value, as `repr()` returns it. Container
 implementations format their elements by calling `repr()` back, so shared
 and cyclic structure gets datum labels.
-- `name: string` (optional)
+- `[IS_INTERNAL]: boolean`
 - `__doc__: string | undefined`
 - `[SIGNATURE]: P`
 **Methods:**

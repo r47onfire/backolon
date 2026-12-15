@@ -23,7 +23,7 @@ constructor(value: null | undefined): None
 **Properties:**
 - `[hasInstance]: (x: unknown) => x is None` — Unlike Ref's, None is not duck-typed, so it goes by the usual
 instanceof check by setting this to `undefined` at runtime.
-- `hasThis: boolean` — True if this reference can supply a "this" context.
+- `hasThis: false` — True if this reference can supply a "this" context.
 - `this_: undefined` — The value of the reference's "this" context, if hasThis is true.
 - `value: null | undefined` — The null or undefined the dead chain started from.
 - `__call__: Builtin<Signature<[], "arguments", [], "kwargs">, None>` — Calls are discarded as well: everything lazy, returns the None.
@@ -32,7 +32,7 @@ instanceof check by setting this to `undefined` at runtime.
 - `__set__: Builtin<Signature<["value"], never, [], never>, any>` — Default: dispatch directly to assign. (Does not dispatch to
 set since that expects the value to be evaluated first; the
 default assign does that and then passes it to set.)
-- `__del__: Builtin<Signature<[], never, [], never>, void>` — Default: dispatch directly to del.
+- `__del__: Builtin<Signature<[], never, [], never>, any>` — Default: dispatch directly to del.
 **Methods:**
 - `isRealRef<T>(obj: unknown, class_: (args: any[]) => T): obj is T`
 - `get(): TaskGen<any>` — Read this location's current value.

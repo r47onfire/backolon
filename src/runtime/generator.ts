@@ -37,49 +37,57 @@ export class YieldAllFrom {
  * body's return value is discarded: Ellipsis is the only exhaustion signal, so
  * a return value would have nowhere to go.
  */
+const DONE = Symbol("done");
+
 export class BackolonGenerator implements Iterable, Iterator {
-    #done = false;
+    declare [DONE]: boolean;
     constructor(private readonly gen: TaskGen<any>) {}
 
-    __iter__ = new Builtin(function* (this: BackolonGenerator) {
-        return this;
-    }, NO_ARGS_SIG);
-
-    __next__: Builtin<any, any> = new Builtin(
-        function* (this: BackolonGenerator, _ctx, send): TaskGen<any> {
-            if (this.#done) return Ellipsis;
-            let resume: any = send;
-            let throwIn: { error: unknown } | undefined;
-            for (;;) {
-                let step: IteratorResult<any, any>;
-                try {
-                    step = throwIn
-                        ? this.gen.throw(throwIn.error)
-                        : this.gen.next(resume);
-                } catch (e) {
-                    this.#done = true;
-                    throw e;
+    declare __iter__: Builtin<typeof NO_ARGS_SIG, BackolonGenerator>;
+    declare __next__: Builtin<any, any>;
+    static {
+        this.prototype[DONE] = false;
+        this.prototype.__iter__ = new Builtin(function* (
+            this: BackolonGenerator,
+        ) {
+            return this;
+        }, NO_ARGS_SIG);
+        this.prototype.__next__ = new Builtin(
+            function* (this: BackolonGenerator, _ctx, send): TaskGen<any> {
+                if (this[DONE]) return Ellipsis;
+                let resume: any = send;
+                let throwIn: { error: unknown } | undefined;
+                for (;;) {
+                    let step: IteratorResult<any, any>;
+                    try {
+                        step = throwIn
+                            ? this.gen.throw(throwIn.error)
+                            : this.gen.next(resume);
+                    } catch (e) {
+                        this[DONE] = true;
+                        throw e;
+                    }
+                    if (step.done) {
+                        this[DONE] = true;
+                        return Ellipsis;
+                    }
+                    if (step.value instanceof Yielded) return step.value.value;
+                    // sort of have to duplicate the promise park code from Task here :(
+                    try {
+                        resume = yield step.value;
+                        throwIn = undefined;
+                    } catch (e) {
+                        throwIn = { error: e };
+                    }
                 }
-                if (step.done) {
-                    this.#done = true;
-                    return Ellipsis;
-                }
-                if (step.value instanceof Yielded) return step.value.value;
-                // sort of have to duplicate the promise park code from Task here :(
-                try {
-                    resume = yield step.value;
-                    throwIn = undefined;
-                } catch (e) {
-                    throwIn = { error: e };
-                }
-            }
-        },
-        {
-            head: ["send"],
-            tail: [],
-            byName: { send: { kind: "normal", opt: true } },
-        } satisfies Signature<["send"], never, [], never>,
-    );
+            },
+            {
+                head: ["send"],
+                tail: [],
+                byName: { send: { kind: "normal", opt: true } },
+            } satisfies Signature<["send"], never, [], never>,
+        );
+    }
 }
 
 /**

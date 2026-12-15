@@ -17,6 +17,8 @@ import { callValue } from "./call";
 import type { Context } from "./context";
 import { handleError } from "./trycatch";
 
+const NO_PARENTS: readonly Env[] = Object.freeze([]);
+
 /**
  * Key-value store for managing an environment, with inheritance from parent
  * environments.
@@ -79,7 +81,7 @@ export class Env implements Subscriptable, Container {
 
     constructor(
         /** Parent environments searched after this one, in order */
-        readonly parents: readonly Env[] = [],
+        readonly parents: readonly Env[] = NO_PARENTS,
         /** The bindings defined directly in this scope */
         readonly bindings = new Map<Identifier, any>(),
     ) {}

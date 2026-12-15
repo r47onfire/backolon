@@ -14,7 +14,6 @@ NOTE: This is a subclass of CallableClass so `typeof someCallable ===
 constructor<P, R>(signature: P, doc?: string): NativelyCallable<P, R>
 ```
 **Properties:**
-- `name: string` (optional)
 - `__doc__: string | undefined`
 - `[SIGNATURE]: P`
 **Methods:**

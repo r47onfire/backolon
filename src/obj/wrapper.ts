@@ -28,11 +28,14 @@ export abstract class Wrapper {
      * unwrap it. The unwrap site's handlers and environment still apply -- only
      * the traceback is the creation point's.
      */
-    readonly __unwrap__ = new Builtin(
-        (ctx) =>
-            this.unwrap(this.ctx ? ctx.setTraceback(this.ctx.traceback) : ctx),
-        NO_ARGS_SIG,
-    );
+    declare __unwrap__: Builtin<typeof NO_ARGS_SIG, any>;
+    static {
+        this.prototype.__unwrap__ = new Builtin(function (this: Wrapper, ctx) {
+            return this.unwrap(
+                this.ctx ? ctx.setTraceback(this.ctx.traceback) : ctx,
+            );
+        }, NO_ARGS_SIG);
+    }
     constructor(
         /**
          * The context the wrapper was created in, if any. A form's run handler
@@ -118,7 +121,7 @@ export class TailCall extends Wrapper {
  */
 
 export class MacroWrapper extends Wrapper {
-    name?: string;
+    declare name?: string;
     constructor(
         /** The form to evaluate in the receiving code's place. */
         readonly form: CSTNode<any>,

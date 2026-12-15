@@ -13,6 +13,9 @@ export abstract class CallableClass extends class {
             return self.__invoke(...args);
         } as any as CallableClass;
         Reflect.setPrototypeOf(self, new.target.prototype);
+        // save a little memory
+        Reflect.deleteProperty(self, "name");
+        Reflect.deleteProperty(self, "length");
         super(self);
     }
 
@@ -27,5 +30,7 @@ export abstract class CallableClass extends class {
      * "Private" kludge to prevent stuff that tests for typeof=="function" and
      * automatically `.bind()`s it to its owner from breaking.
      */
-    private bind = () => this;
+    private bind(): this {
+        return this;
+    }
 }

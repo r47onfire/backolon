@@ -226,7 +226,12 @@ export class Block extends NativelyCallable<typeof BLOCK_SIG, any> {
         }
         return result;
     }
-    __str__ = new Builtin(() => this.toString(), NO_ARGS_SIG);
+    declare __str__: Builtin<typeof NO_ARGS_SIG, string>;
+    static {
+        this.prototype.__str__ = new Builtin(function (this: Block) {
+            return this.toString();
+        }, NO_ARGS_SIG);
+    }
     override toString(): string {
         return "(" + this.forms.map(showForm).join("; ") + ")";
     }

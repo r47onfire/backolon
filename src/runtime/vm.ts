@@ -402,17 +402,17 @@ export class Task extends EventDispatcher<TaskEvents> {
         super();
     }
     /** Whether the task's generator has returned or thrown. */
-    done = false;
+    declare done: boolean;
     /**
      * Cooperative tasks yield a resolved promise every few thousand evals, so
      * the host driving them (the REPL) stays responsive and can interrupt a
      * runaway loop. Off by default: synchronous drivers treat any yield as an
      * async error.
      */
-    cooperative = false;
+    declare cooperative: boolean;
     #evalsSinceYield = 0;
     /** The task's return value, once it has finished. */
-    result: any = undefined;
+    declare result: any;
     /**
      * The settlement of the promise the task last yielded, waiting to be
      * delivered into the generator at its next step: a fulfillment becomes the
@@ -427,7 +427,13 @@ export class Task extends EventDispatcher<TaskEvents> {
      * `undefined` while the task is not parked (which only occurs if you're
      * driving the task manually).
      */
-    awaiting: Promise<void> | undefined = undefined;
+    declare awaiting: Promise<void> | undefined;
+    static {
+        this.prototype.done = false;
+        this.prototype.cooperative = false;
+        this.prototype.result = undefined;
+        this.prototype.awaiting = undefined;
+    }
     /** Whether the task can be stepped right now: not finished, not parked. */
     isRunnable(): boolean {
         return !this.done && this.awaiting === undefined;

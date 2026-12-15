@@ -21,7 +21,7 @@ constructor(body: CSTNode<any>, closureEnv: Env, vm: BackolonVM, signature: Sign
 - `vm: BackolonVM` — The VM the lambda was defined on; enables Javascript-&gt;Backolon
 calling.
 - `__set_name__: Builtin<Signature<["arg"], never, [], never>, void>`
-- `name: string` (optional)
+- `[IS_INTERNAL]: boolean`
 - `__doc__: string | undefined`
 - `[SIGNATURE]: Signature`
 **Methods:**

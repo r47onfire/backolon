@@ -6,7 +6,7 @@
 Generic base class for an error thrown by a Backolon program.
 *extends `Error`*
 ```ts
-constructor<T>(message?: T, offense: BackolonErrorArgs[T], traceback: LinkedList<StackTreeNode>, children: BaseBackolonError<keyof BackolonErrorArgs>[], options: ErrorOptions): BaseBackolonError<T>
+constructor<T>(message?: T, offense: BackolonErrorArgs[T], traceback: LinkedList<StackTreeNode>, children: readonly BaseBackolonError<keyof BackolonErrorArgs>[], options: ErrorOptions): BaseBackolonError<T>
 ```
 **Properties:**
 - `stackTraceLimit: number` — The `Error.stackTraceLimit` property specifies the number of stack frames
@@ -20,8 +20,7 @@ If set to a non-number value, or set to a negative number, stack traces will
 not capture any frames.
 - `offense: BackolonErrorArgs[T]`
 - `traceback: LinkedList<StackTreeNode>`
-- `children: BaseBackolonError<keyof BackolonErrorArgs>[]`
-- `name: string`
+- `children: readonly BaseBackolonError<keyof BackolonErrorArgs>[]`
 - `message: string`
 - `stack: string` (optional)
 - `cause: unknown` (optional) — The cause of the error.

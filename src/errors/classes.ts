@@ -3,19 +3,24 @@ import { compressStackTree, StackTreeNode } from "./compress";
 import { formatStackTraceCompact } from "./format";
 import { BackolonErrorArgs, BackolonErrorMessageKey } from "./messages";
 
+const NO_OFFENSE: readonly never[] = Object.freeze([]);
+const NO_CHILDREN: readonly BaseBackolonError[] = Object.freeze([]);
+
 /** Generic base class for an error thrown by a Backolon program. */
 export class BaseBackolonError<
     T extends BackolonErrorMessageKey = BackolonErrorMessageKey,
 > extends Error {
     constructor(
         message?: T,
-        readonly offense: BackolonErrorArgs[T] = [] as any,
+        readonly offense: BackolonErrorArgs[T] = NO_OFFENSE as any,
         public traceback: LinkedList<StackTreeNode> = null,
-        readonly children: BaseBackolonError[] = [],
+        readonly children: readonly BaseBackolonError[] = NO_CHILDREN,
         options: ErrorOptions = {},
     ) {
         super(message, options);
-        this.name = this.constructor.name;
+    }
+    override get name(): string {
+        return this.constructor.name;
     }
     toString(): string {
         return `${this.name}: ${this.message}\n${formatStackTraceCompact(

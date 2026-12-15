@@ -108,24 +108,15 @@ created and cached by BackolonVM.createAndCacheModule.
 constructor(builtins: Env[], id: URL, parent: Module | null): Module
 ```
 **Properties:**
-- `patches: PatchOp[]` — The grammar patches this module declares, in declaration order. Importing
-a module only records them; a task applies them explicitly (see
-includeSyntax), which actually changes the grammar for that
-task.
-- `docs: Map<Identifier, string>` — Docstrings for this module's members that do not carry their own
-Documented.__doc__ -- plain values cannot hold a property, and
-frozen or host-owned values should not be mutated -- recorded by
-moduleHelper. Callable members carry their docstring on
-themselves instead; this map is only for the rest.
 - `exports: Set<Identifier>` — Names exported from this module: export calls add to it, and
 moduleHelper seeds it for host modules (default: every native
 binding). Default: some of the reserved dunders.
-- `__getattribute__: Builtin<Signature<["arg"], never, [], never>, any>` — Member access from outside checks the export list.
 - `parent: Module | null` — This is used to detect and throw a "circular import!" error when
 attempting to do something (access properties, etc) of a module when it's
 not finished loading.
 - `id: URL`
-- `__repr__: Builtin<Signature<[], never, [], never>, string>` — The unambiguous form of the value, as `repr()` returns it. Container
+- `__getattribute__: Builtin<any, any>` — Member access from outside checks the export list.
+- `__repr__: Builtin<any, any>` — The unambiguous form of the value, as `repr()` returns it. Container
 implementations format their elements by calling `repr()` back, so shared
 and cyclic structure gets datum labels.
 - `__getattr__: Builtin<Signature<["arg"], never, [], never>, any>` — Member access on an environment looks up the bindings, following
@@ -183,7 +174,7 @@ throws, the module stays unloaded and a later import retries from the thunk
 ```ts
 constructor(builtins: Env[], id: URL, parent: Module | null, loadBody?: () => CSTNode<any>): LazyBuiltinModule
 ```
-*Inherits 16 properties from `Module` — see [`Module`](../module.md)*
+*Inherits 14 properties from `Module` — see [`Module`](../module.md)*
 **Methods:**
 - `ensureLoaded(ctx: Context): TaskGen<void>` — Run the body if it has not run yet. Called by the importer on first
 import; re-entering while the body is running (the body importing itself,

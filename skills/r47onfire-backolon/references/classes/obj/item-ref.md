@@ -9,18 +9,18 @@ A reference to `container.(key)`. Does not bind `this`.
 constructor(container: any, key: any): ItemRef
 ```
 **Properties:**
-- `hasThis: boolean` — True if this reference can supply a "this" context.
+- `hasThis: false` — True if this reference can supply a "this" context.
 - `this_: undefined` — The value of the reference's "this" context, if hasThis is true.
-- `getDunder: string` — The dunder a read of this reference dispatches through.
-- `setDunder: string` — The dunder a write of this reference dispatches through.
-- `delDunder: string` — The dunder a deletion of this reference dispatches through.
+- `getDunder: "__getitem__"` — The dunder a read of this reference dispatches through.
+- `setDunder: "__setitem__"` — The dunder a write of this reference dispatches through.
+- `delDunder: "__delitem__"` — The dunder a deletion of this reference dispatches through.
 - `container: any`
 - `key: any`
 - `__get__: Builtin<Signature<[], never, [], never>, any>` — Default: dispatch directly to get.
 - `__set__: Builtin<Signature<["value"], never, [], never>, any>` — Default: dispatch directly to assign. (Does not dispatch to
 set since that expects the value to be evaluated first; the
 default assign does that and then passes it to set.)
-- `__del__: Builtin<Signature<[], never, [], never>, void>` — Default: dispatch directly to del.
+- `__del__: Builtin<Signature<[], never, [], never>, any>` — Default: dispatch directly to del.
 **Methods:**
 - `isRealRef<T>(obj: unknown, class_: (args: any[]) => T): obj is T`
 - `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is

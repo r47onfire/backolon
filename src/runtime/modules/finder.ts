@@ -17,10 +17,14 @@ const defaultDecoder = new TextDecoder();
  * contents through the `get*` methods.
  */
 export abstract class Finder {
-    resolver = new NamespaceResolver({
-        CSTNode,
-        Span,
-    });
+    declare resolver: NamespaceResolver;
+    static {
+        // Shared: it is only the class registry unsloink reads.
+        this.prototype.resolver = new NamespaceResolver({
+            CSTNode,
+            Span,
+        });
+    }
     /**
      * Returns the finder that serves `url` (usually `this`), or undefined if
      * this finder doesn't handle URLs like it.

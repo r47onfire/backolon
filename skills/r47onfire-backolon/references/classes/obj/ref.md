@@ -19,7 +19,7 @@ constructor(): Ref
 - `__set__: Builtin<Signature<["value"], never, [], never>, any>` — Default: dispatch directly to assign. (Does not dispatch to
 set since that expects the value to be evaluated first; the
 default assign does that and then passes it to set.)
-- `__del__: Builtin<Signature<[], never, [], never>, void>` — Default: dispatch directly to del.
+- `__del__: Builtin<Signature<[], never, [], never>, any>` — Default: dispatch directly to del.
 - `hasThis: boolean` — True if this reference can supply a "this" context.
 - `this_: unknown` — The value of the reference's "this" context, if hasThis is true.
 **Methods:**

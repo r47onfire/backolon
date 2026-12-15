@@ -17,6 +17,6 @@
         "jsx": "react-jsx",
         "jsxImportSource": "vanilla"
     },
-    "include": ["./**/*.ts", "./**/*.tsx", "./**/*.cts"],
+    "include": ["./**/*.ts", "./**/*.tsx"],
     "exclude": ["v1/**"]
 }

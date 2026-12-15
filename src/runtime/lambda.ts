@@ -44,12 +44,14 @@ export class Return extends Signal {
  *
  * A Lambda is a {@link NativelyCallable}, so `typeof lambda === "function"`.
  */
+const IS_INTERNAL = Symbol("isInternal");
+
 export class Lambda
     extends NativelyCallable<Signature, any>
     implements Nameable, HasRepr
 {
-    #isInternal = false;
-    __name__: string | undefined;
+    declare [IS_INTERNAL]: boolean;
+    declare __name__: string | undefined;
 
     constructor(
         /** The form the lambda evaluates per invocation. */
@@ -68,7 +70,7 @@ export class Lambda
     }
 
     internal(): this {
-        this.#isInternal = true;
+        this[IS_INTERNAL] = true;
         return this;
     }
 
@@ -85,7 +87,7 @@ export class Lambda
         // Every invocation gets a `return` function of its own, tagged with
         // the invocation, that abandons the body with a value.
         const tag = gensym("return");
-        if (!this.#isInternal) {
+        if (!this[IS_INTERNAL]) {
             bindings.set(
                 "return",
                 new Builtin((_ctx: Context, args: any[]) => {
@@ -97,7 +99,7 @@ export class Lambda
             .withFunctionFrame(
                 this.name,
                 ctx.callSite ?? this.body.span,
-                this.#isInternal
+                this[IS_INTERNAL]
                     ? StackEntryKind.CONTROL_FLOW
                     : StackEntryKind.FUNCTION,
             )
@@ -108,7 +110,7 @@ export class Lambda
             this.body,
             bodyCtx.env,
             bodyCtx,
-            this.#isInternal ? undefined : tag,
+            this[IS_INTERNAL] ? undefined : tag,
         );
     }
 
@@ -118,6 +120,7 @@ export class Lambda
     }
     declare __set_name__: Builtin<typeof ONE_ARG_SIG, void>;
     static {
+        this.prototype[IS_INTERNAL] = false;
         this.prototype.__set_name__ = new Builtin(function* (
             this: Lambda,
             ctx,

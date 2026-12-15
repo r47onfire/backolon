@@ -544,25 +544,26 @@ objectMethod(
 /** An iterator over a Javascript iterable, in __next__/Ellipsis shape. */
 class JSIterator {
     constructor(private readonly iterator: Iterator<any>) {}
-    __iter__ = new Builtin(function* (this: JSIterator) {
-        return this;
-    }, NO_ARGS_SIG);
-    __next__ = new Builtin(function* (this: JSIterator) {
-        const step = this.iterator.next();
-        return step.done ? Ellipsis : step.value;
-    }, NO_ARGS_SIG);
+    declare __iter__: Builtin<typeof NO_ARGS_SIG, JSIterator>;
+    declare __next__: Builtin<typeof NO_ARGS_SIG, any>;
+    static {
+        this.prototype.__iter__ = new Builtin(function* (this: JSIterator) {
+            return this;
+        }, NO_ARGS_SIG);
+        this.prototype.__next__ = new Builtin(function* (this: JSIterator) {
+            const step = this.iterator.next();
+            return step.done ? Ellipsis : step.value;
+        }, NO_ARGS_SIG);
+    }
 }
 
 // The default __iter__: adapt anything Javascript-iterable (lists, strings,
-// Sets, Maps -- whose entries are [key, value] pairs) to the Python-style
-// protocol; anything else declines with NotImplemented.
+// Sets, Maps -- whose entries are [key, value] pairs) to the Backolon
+// protocol.
 objectMethod(
     "__iter__",
     new Builtin(function* (this: any, ctx) {
-        const method =
-            this === null || this === undefined
-                ? undefined
-                : Object(this)[Symbol.iterator];
+        const method = this && Object(this)[Symbol.iterator];
         if (typeof method !== "function")
             return yield* handleError(
                 ctx,

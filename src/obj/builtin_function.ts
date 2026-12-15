@@ -189,13 +189,26 @@ export abstract class NativelyCallable<P extends Signature, R>
     extends CallableClass
     implements Documented
 {
-    name?: string;
     readonly [SIGNATURE]: P;
-    readonly __doc__: string | undefined;
+    /** The callable's name, once named; unnamed callables carry no slot. */
+    get name(): string | undefined {
+        return undefined;
+    }
+    set name(value: string | undefined) {
+        Object.defineProperty(this, "name", {
+            value,
+            writable: true,
+            configurable: true,
+        });
+    }
+    declare __doc__: string | undefined;
+    static {
+        this.prototype.__doc__ = undefined;
+    }
     constructor(signature: P, doc?: string) {
         super();
         this[SIGNATURE] = signature;
-        this.__doc__ = doc;
+        if (doc !== undefined) this.__doc__ = doc;
     }
     abstract run(
         ctx: Context,
@@ -210,6 +223,7 @@ export abstract class NativelyCallable<P extends Signature, R>
     }
 }
 
+const IS_INTERNAL = Symbol("isInternal");
 /**
  * A Javascript function wrapped up as a Callable, together with the signature
  * its calls are bound and evaluated against.
@@ -218,7 +232,10 @@ export class Builtin<P extends Signature, R = unknown>
     extends NativelyCallable<P, R>
     implements HasRepr
 {
-    #isInternal = false;
+    declare [IS_INTERNAL]: boolean;
+    static {
+        this.prototype[IS_INTERNAL] = false;
+    }
     constructor(
         /** @see {@link BuiltinFunc} */
         readonly func: BuiltinFunc<P, R>,
@@ -234,11 +251,11 @@ export class Builtin<P extends Signature, R = unknown>
      * from tracebacks.
      */
     internal(): this {
-        this.#isInternal = true;
+        this[IS_INTERNAL] = true;
         return this;
     }
     get isInternal(): boolean {
-        return this.#isInternal;
+        return this[IS_INTERNAL];
     }
     *run(
         ctx: Context,
@@ -258,9 +275,13 @@ export class Builtin<P extends Signature, R = unknown>
         return result as R;
     }
     declare __repr__: Builtin<typeof NO_ARGS_SIG, string>;
+    static {
+        // On the prototype, not an instance field: a Builtin field holding a
+        // Builtin would recurse forever constructing itself.
+        this.prototype.__repr__ = new Builtin(function* (
+            this: Builtin<any, any>,
+        ) {
+            return `<built-in function ${this.name ?? "unnamed"}>`;
+        }, NO_ARGS_SIG);
+    }
 }
-// On the prototype, not an instance field: a Builtin field holding a
-// Builtin would recurse forever constructing itself.
-Builtin.prototype.__repr__ = new Builtin(function* (this: Builtin<any, any>) {
-    return `<built-in function ${this.name ?? "unnamed"}>`;
-}, NO_ARGS_SIG);

@@ -28,7 +28,10 @@ export class Module extends Env implements HasRepr {
      * {@link includeSyntax}), which actually changes the grammar for that
      * task.
      */
-    patches: PatchOp[] = [];
+    #patches: PatchOp[] | undefined;
+    get patches(): PatchOp[] {
+        return (this.#patches ??= []);
+    }
     /**
      * Docstrings for this module's members that do not carry their own
      * {@link Documented.__doc__} -- plain values cannot hold a property, and
@@ -36,7 +39,10 @@ export class Module extends Env implements HasRepr {
      * {@link moduleHelper}. Callable members carry their docstring on
      * themselves instead; this map is only for the rest.
      */
-    docs: Map<Identifier, string> = new Map();
+    #docs: Map<Identifier, string> | undefined;
+    get docs(): Map<Identifier, string> {
+        return (this.#docs ??= new Map());
+    }
     /**
      * Names exported from this module: {@link export} calls add to it, and
      * {@link moduleHelper} seeds it for host modules (default: every native
@@ -59,35 +65,6 @@ export class Module extends Env implements HasRepr {
     export(names: Iterable<Identifier>): void {
         for (const name of names) this.exports.add(name);
     }
-    /** Member access from outside checks the export list. */
-    override readonly __getattribute__ = new Builtin(function* (
-        this: Module,
-        ctx,
-        name: any,
-    ) {
-        if (
-            this.has(name) &&
-            !this.isExported(name) &&
-            currentModule(ctx) !== this
-        )
-            return yield* handleError(
-                ctx,
-                new AttributeError("backolon.eval.not_exported", [
-                    this.id.href,
-                    name,
-                ]),
-            );
-        const { 0: value, 1: exists } = this.getC(name);
-        if (exists) return value;
-        if (Reflect.has(this, name)) {
-            const result = Reflect.get(this, name);
-            return typeof result === "function" ? result.bind(this) : result;
-        }
-        return yield* handleError(
-            ctx,
-            new AttributeError("backolon.eval.no_attribute", [this, name]),
-        );
-    }, ONE_ARG_SIG);
     /**
      * This is used to detect and throw a "circular import!" error when
      * attempting to do something (access properties, etc) of a module when it's
@@ -143,9 +120,44 @@ export class Module extends Env implements HasRepr {
         this.grammar = applyGrammarPatches(this.grammar, module.patches);
         this.memo = {};
     }
-    __repr__ = new Builtin(function* (this: Module) {
-        return `<module ${this.id.href}>`;
-    }, NO_ARGS_SIG);
+    /** Member access from outside checks the export list. */
+    declare __getattribute__: Builtin<any, any>;
+    declare __repr__: Builtin<any, any>;
+    static {
+        this.prototype.__getattribute__ = new Builtin(function* (
+            this: Module,
+            ctx,
+            name: any,
+        ) {
+            if (
+                this.has(name) &&
+                !this.isExported(name) &&
+                currentModule(ctx) !== this
+            )
+                return yield* handleError(
+                    ctx,
+                    new AttributeError("backolon.eval.not_exported", [
+                        this.id.href,
+                        name,
+                    ]),
+                );
+            const { 0: value, 1: exists } = this.getC(name);
+            if (exists) return value;
+            if (Reflect.has(this, name)) {
+                const result = Reflect.get(this, name);
+                return typeof result === "function"
+                    ? result.bind(this)
+                    : result;
+            }
+            return yield* handleError(
+                ctx,
+                new AttributeError("backolon.eval.no_attribute", [this, name]),
+            );
+        }, ONE_ARG_SIG);
+        this.prototype.__repr__ = new Builtin(function* (this: Module) {
+            return `<module ${this.id.href}>`;
+        }, NO_ARGS_SIG);
+    }
 }
 
 const enum LazyLoadState {

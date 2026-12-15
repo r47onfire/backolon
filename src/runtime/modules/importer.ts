@@ -18,6 +18,13 @@ import {
 import { LazyBuiltinModule, Module } from "./module";
 import { Resolver } from "./resolver";
 
+/** Shared: loaders are stateless. Pass your own array to customize. */
+const DEFAULT_LOADERS: Loader[] = [
+    new JavascriptModuleLoader(),
+    new JSONModuleLoader(),
+    new BackolonSourceModuleLoader(),
+];
+
 /**
  * Coordinates the whole module-loading pipeline: a {@link Resolver} expands an
  * import specifier into candidate URLs, {@link Finder}s fetch the winning
@@ -28,11 +35,7 @@ export class Importer {
     constructor(
         public resolver: Resolver,
         public finders: Finder[],
-        public loaders: Loader[] = [
-            new JavascriptModuleLoader(),
-            new JSONModuleLoader(),
-            new BackolonSourceModuleLoader(),
-        ],
+        public loaders: Loader[] = DEFAULT_LOADERS,
     ) {}
     /**
      * Pushes the required opcodes to the stack to load the module at the given

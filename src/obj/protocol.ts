@@ -351,8 +351,8 @@ export class None
     extends Ref
     implements CallableObject<typeof LAZY_ARGUMENTS_SIG, None>
 {
-    hasThis = false;
-    this_ = undefined;
+    declare hasThis: false;
+    declare this_: undefined;
     constructor(
         /** The null or undefined the dead chain started from. */
         readonly value: null | undefined,
@@ -377,9 +377,16 @@ export class None
     /** Deletion is discarded too. */
     override *del(): TaskGen<void> {}
     /** Calls are discarded as well: everything lazy, returns the None. */
-    readonly __call__ = new Builtin(() => this, LAZY_ARGUMENTS_SIG);
-
-    readonly __bool__ = new Builtin(() => false, NO_ARGS_SIG);
+    declare __call__: Builtin<typeof LAZY_ARGUMENTS_SIG, None>;
+    declare __bool__: Builtin<typeof NO_ARGS_SIG, boolean>;
+    static {
+        this.prototype.hasThis = false;
+        this.prototype.this_ = undefined;
+        this.prototype.__call__ = new Builtin(function (this: None) {
+            return this;
+        }, LAZY_ARGUMENTS_SIG);
+        this.prototype.__bool__ = new Builtin(() => false, NO_ARGS_SIG);
+    }
 }
 
 /**
