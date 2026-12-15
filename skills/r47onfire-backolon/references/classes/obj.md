@@ -36,6 +36,8 @@ constructor<P, R>(func: BuiltinFunc<P, R>, signature: P, doc?: string): Builtin<
 - `__doc__: string | undefined`
 - `[SIGNATURE]: P`
 **Methods:**
+- `internal(): this` — Mark this builtin as plumbing rather than a real function, which hides it
+from tracebacks.
 - `run(ctx: Context, thisArg: any, realArgs: Tuple<any, SignatureToParameters<P>["length"]>): TaskGen<R>`
 - `__invoke(args: any[]): any` — Called when the object is invoked as a function (i.e. `this(...)`)
 - `__construct(args: any[]): any` — Called when the object is invoked as a class constructor (i.e. `new

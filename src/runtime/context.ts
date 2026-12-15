@@ -59,6 +59,25 @@ export class Context {
     ): Context {
         return this.setTraceback(tbAdd(name, location, kind, this.traceback));
     }
+    /**
+     * Enter a function call: the `call` form's own control-flow frame, if it is
+     * on top, is replaced by the function's frame at the call site, so a call
+     * is one frame named for the callee rather than two.
+     */
+    withFunctionFrame(
+        name: Identifier | undefined,
+        location: Span,
+        kind: StackEntryKind = StackEntryKind.FUNCTION,
+    ): Context {
+        const top = this.traceback?.value;
+        const base =
+            top?.leaf &&
+            top.kind === StackEntryKind.CONTROL_FLOW &&
+            top.name === "call"
+                ? this.setTraceback(this.traceback!.next)
+                : this;
+        return base.addTraceback(name, location, kind);
+    }
     setTraceback(tb: LinkedList<StackTreeNode>) {
         if (tb === this.traceback) return this;
         return new Context(

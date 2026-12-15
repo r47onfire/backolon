@@ -1,6 +1,7 @@
 import type { CSTNode } from "@r47onfire/nebula";
-import { BTypeError } from "../errors/classes";
+import { BaseBackolonError, BTypeError } from "../errors/classes";
 import {
+    Builtin,
     NativelyCallable,
     SIGNATURE,
     type Signature,
@@ -47,15 +48,39 @@ export function* callValue<P extends Signature, R>(
           // overloaded with one overload true and the other overload false.
           doargs(ctx, sig, args, true)
         : doargs(ctx, sig, args, false);
-    const result = (yield* callable.run(
-        ctx.withArgForms(argForms),
-        realThisArg,
-        finalArgs as any,
-    )) as R;
+    // A named builtin called from source gets a function frame like a
+    // Lambda's, so an error it raises -- or an interrupt thrown into it
+    // while it waits, as input does -- is attributed to the builtin at its
+    // call site, not to whatever form encloses the call. Form handlers and
+    // other unnamed or computed calls keep the caller's context as-is.
+    const runCtx =
+        callable instanceof Builtin &&
+        !callable.isInternal &&
+        callable.name &&
+        ctx.callSite
+            ? ctx
+                  .withArgForms(argForms)
+                  .withFunctionFrame(callable.name, ctx.callSite)
+            : ctx.withArgForms(argForms);
+    let result: R;
+    try {
+        result = (yield* callable.run(
+            runCtx,
+            realThisArg,
+            finalArgs as any,
+        )) as R;
+    } catch (e) {
+        if (e instanceof BaseBackolonError) e.traceback ??= runCtx.traceback;
+        throw e;
+    }
     // A macro result takes the name of the callable that produced it, so
     // its expansion is attributed to the macro in tracebacks. A wrapper
     // that is merely passing through keeps the name it already has.
-    if (result instanceof MacroWrapper) result.name ??= callable.name;
+    if (
+        result instanceof MacroWrapper &&
+        !(callable instanceof Builtin && callable.isInternal)
+    )
+        result.name ??= callable.name;
     return result;
 }
 

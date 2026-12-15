@@ -73,6 +73,7 @@ export class Builtin<P extends Signature, R = unknown> extends NativelyCallable<
     P,
     R
 > {
+    #isInternal = false;
     constructor(
         /** @see {@link BuiltinFunc} */
         readonly func: BuiltinFunc<P, R>,
@@ -82,6 +83,17 @@ export class Builtin<P extends Signature, R = unknown> extends NativelyCallable<
         doc?: string,
     ) {
         super(signature, doc);
+    }
+    /**
+     * Mark this builtin as plumbing rather than a real function, which hides it
+     * from tracebacks.
+     */
+    internal(): this {
+        this.#isInternal = true;
+        return this;
+    }
+    get isInternal(): boolean {
+        return this.#isInternal;
     }
     *run(
         ctx: Context,

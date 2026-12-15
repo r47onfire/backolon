@@ -9,6 +9,7 @@ import {
     IndexError,
     ItemRef,
     KeyError,
+    KeyboardInterrupt,
     Lambda,
     MacroWrapper,
     Module,
@@ -20,6 +21,7 @@ import {
     NotImplementedError,
     ONE_ARG_SIG,
     Ref,
+    StackEntryKind,
     type Signature,
     type TaskGen,
 } from "../src";
@@ -596,6 +598,27 @@ describe("macro results", () => {
         }
         expect(caught).toBeInstanceOf(NameError);
         expect(caught.toString()).toContain("<macro expand>");
+    });
+    testTest(test, "interrupting input attributes the error to input", (vm) => {
+        vm.inputhook = function* () {
+            throw new KeyboardInterrupt();
+        };
+        let caught: any;
+        try {
+            vm.evalStr('input "foo"', {}, true);
+        } catch (e) {
+            caught = e;
+        }
+        expect(caught).toBeInstanceOf(KeyboardInterrupt);
+        const frames: any[] = [];
+        for (let n = caught.traceback; n; n = n.next)
+            if (n.value.leaf) frames.push(n.value);
+        // the innermost frame is the input call itself, not the
+        // enclosing sequence form
+        expect(frames[0].name).toBe("input");
+        expect(frames[0].kind).toBe(StackEntryKind.FUNCTION);
+        expect(frames[0].location.begin).toBe(0);
+        expect(frames[0].location.end).toBe('input "foo"'.length);
     });
 });
 

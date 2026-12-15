@@ -29,6 +29,9 @@ splat or a computed value has no entry.
 **Methods:**
 - `setEnv(env: Env): Context` — Change the execution environment
 - `addTraceback(name: Identifier | undefined, location: Span, kind: StackEntryKind): Context` — Add a new traceback entry
+- `withFunctionFrame(name: Identifier | undefined, location: Span, kind: StackEntryKind): Context` — Enter a function call: the `call` form's own control-flow frame, if it is
+on top, is replaced by the function's frame at the call site, so a call
+is one frame named for the callee rather than two.
 - `setTraceback(tb: LinkedList<StackTreeNode>): Context`
 - `withCallSite(callSite: Span): Context` — Record where the call being made was written
 - `withArgForms(argForms: ReadonlyMap<Identifier, CSTNode<any>> | null): Context` — Record the argument forms the call being made was bound from

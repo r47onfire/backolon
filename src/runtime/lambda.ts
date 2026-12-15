@@ -87,15 +87,8 @@ export class Lambda
                 }, ARGUMENTS_SIG),
             );
         }
-        const curTB = ctx.traceback?.value;
-        const droppedTB = ctx.traceback?.next;
-        const canDrop =
-            curTB &&
-            curTB.leaf &&
-            curTB.kind === StackEntryKind.CONTROL_FLOW &&
-            curTB.name === "call";
-        const bodyCtx = (canDrop ? ctx.setTraceback(droppedTB!) : ctx)
-            .addTraceback(
+        const bodyCtx = ctx
+            .withFunctionFrame(
                 this.name,
                 ctx.callSite ?? this.body.span,
                 this.#isInternal

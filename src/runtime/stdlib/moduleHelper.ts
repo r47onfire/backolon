@@ -1,6 +1,7 @@
 import type { CSTNode } from "@r47onfire/nebula";
 import { keys } from "lib0/object";
 import type { Documented } from "../../doc";
+import { NativelyCallable } from "../../obj/builtin_function";
 import { Identifier, objectEntries, Writable } from "../../utils";
 import { LazyBuiltinModule } from "../modules/module";
 import type { BackolonVM } from "../vm";
@@ -31,7 +32,13 @@ export const moduleHelper = <T extends Identifier>(
             loadBody,
         ),
     );
-    for (const [key, value] of objectEntries(bindings)) mod.const(key, value);
+    for (const [key, value] of objectEntries(bindings)) {
+        mod.const(key, value);
+        // Name native callables for their binding, as assignment through a
+        // NameRef would, so traceback frames can name the builtin called.
+        if (value instanceof NativelyCallable && typeof key === "string")
+            value.name ??= key;
+    }
     mod.export(exports);
     for (const [key, doc] of objectEntries(docs as Record<T, string>)) {
         if (doc === undefined) continue;

@@ -262,7 +262,8 @@ Construct errors with the error classes, e.g. ''throw ValueError::()'' or with a
  * environment, instead of here. The form may be a template (`{...}`, whose
  * unquotes already ran here), a quoted form (`` `... ``, which quotes a name to
  * its text and anything else to a block), or a macro parameter's form forwarded
- * as-is.
+ * as-is. Internal, so the expansion is attributed to the enclosing function
+ * rather than to `macro` itself.
  */
 export const macroBuiltin = new Builtin(
     function* (ctx, form): TaskGen<any> {
@@ -309,7 +310,7 @@ Returning ''macro(form)'' from a function makes the call evaluate form in the ca
 ..param {block | string | CSTNode} form - the form to expand at the receiving site; a string is a quoted name
 ..returns {any} whatever form evaluates to where it lands
 ..throws [[TypeError]] - the argument is not a form`,
-);
+).internal();
 
 /**
  * `del(target)`: delete the location target denotes -- a variable binding, a
