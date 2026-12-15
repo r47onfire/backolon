@@ -283,9 +283,11 @@ export const insertCell = (
     input.value = source;
     const output = <div class="cell-output" />;
     const runButton = (
-        <button class="cell-run" title="Run cell (Ctrl+Enter)">
-            &#9654; Run
-        </button>
+        <IconButton
+            icon="run"
+            title="Run cell (Ctrl+Enter)"
+            onClick={() => entry.run()}
+        />
     ) as HTMLButtonElement;
 
     const entry: CellEntry = {
@@ -350,6 +352,7 @@ export const insertCell = (
             <div class="cell-toolbar">
                 <span class="cell-number" />
                 {perCellToolbar}
+                <span class="spacer" />
                 {runButton}
             </div>
             {input}
@@ -396,19 +399,20 @@ export const insertCell = (
         notebookStateChange.fire();
 
         let stop = false;
-        const stopButton = (
-            <button class="cell-stop" title="Interrupt running code (Ctrl+C)">
-                &#9632; Stop
-            </button>
-        );
         const requestStop = () => {
             stop = true;
             // if parked on an input box, cancel it now: shouldStop alone
             // would only be noticed after the input is submitted
             cancelCurrentInput?.();
         };
+        const stopButton = (
+            <IconButton
+                icon="stop"
+                title="Interrupt running code (Ctrl+C)"
+                onClick={requestStop}
+            />
+        );
         entry.requestStop = requestStop;
-        stopButton.addEventListener("click", requestStop);
         // Global ^C handler (but also don't intercept copy on windows)
         const ctrlC = (event: KeyboardEvent) => {
             if (
@@ -464,7 +468,7 @@ export const insertCell = (
             currentOutputHTML =
                 currentOutputList =
                 entry.requestStop =
-                    undefined;
+                undefined;
             stopButton.replaceWith(runButton);
             entry.running = false;
             saveToHash(CELLS);
@@ -474,7 +478,6 @@ export const insertCell = (
         if (options?.appendFresh !== false && last(CELLS) === entry) addCell();
         return succeeded;
     };
-    runButton.addEventListener("click", () => entry.run());
     // capture phase: code-input's own keydown handler on the textarea
     // would otherwise insert the newline before this runs, so running a
     // cell with the cursor mid-line would edit the source first

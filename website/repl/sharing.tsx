@@ -5,6 +5,7 @@ import {
     type NotebookCell,
     type SerializableCell,
 } from "./nbformat";
+import { IconButton } from "./icons";
 
 const toBase64Url = (bytes: Uint8Array) =>
     bytes
@@ -86,11 +87,16 @@ export interface ImportTarget {
     replaceSession: (imported: NotebookCell[]) => void;
 }
 
-export const makeImportButton = (target: ImportTarget): HTMLElement => {
-    const importButton = <button class="notebook-button">Import</button>;
+export const ImportButton = ({
+    isDefault,
+    replaceSession,
+}: ImportTarget): HTMLElement => {
+    const importButton = (
+        <IconButton icon="import" title="Import notebook (.bknb/.ipynb)" />
+    ) as HTMLButtonElement;
     importButton.addEventListener("click", () => {
         if (
-            !target.isDefault() &&
+            !isDefault() &&
             !confirm(
                 "Importing replaces your current cells and resets the environment. Continue?",
             )
@@ -104,7 +110,7 @@ export const makeImportButton = (target: ImportTarget): HTMLElement => {
             if (!file) return;
             const imported = parseNotebook(JSON.parse(await file.text()));
             if (!imported?.length) return;
-            target.replaceSession(imported);
+            replaceSession(imported);
         });
         picker.click();
     });

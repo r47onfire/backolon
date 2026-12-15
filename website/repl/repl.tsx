@@ -16,10 +16,10 @@ import {
 import { IconButton } from "./icons";
 import { initializeModule, sources } from "./kernel";
 import { globalPreferences, updatePreferences } from "./preferences";
-import { makeReturnToTop } from "./return-to-top";
+import { ReturnToTop } from "./return-to-top";
 import {
     loadFromHash,
-    makeImportButton,
+    ImportButton,
     saveNotebook,
     saveToHash,
 } from "./sharing";
@@ -36,27 +36,22 @@ const isDefaultSession = () =>
     CELLS[0]!.input.value === defaultSource &&
     CELLS[0]!.outputs.length === 0;
 
-// Cell clipboard: the system clipboard when available (cell source as
-// plain text), with an in-page fallback for when it is not (permissions,
-// non-secure context). Paste inserts a new cell below the current one.
-let fallbackClipboard = "";
 const copyCurrentCell = async (): Promise<boolean> => {
     const entry = currentCell();
     if (!entry) return false;
-    fallbackClipboard = entry.input.value;
     try {
-        await navigator.clipboard.writeText(fallbackClipboard);
+        await navigator.clipboard.writeText(entry.input.value);
+        return true;
     } catch {
-        // fallbackClipboard already holds it for paste
+        return false;
     }
-    return true;
 };
 const pasteCell = async () => {
-    let text = fallbackClipboard;
+    let text: string;
     try {
-        text = (await navigator.clipboard.readText()) || text;
+        text = await navigator.clipboard.readText();
     } catch {
-        // use the fallback
+        text = `## Failed to read from clipboard, check your browser settings?`;
     }
     if (!text) return;
     const entry = currentCell();
@@ -80,16 +75,19 @@ const resetWorkspace = () => {
     saveToHash(CELLS);
 };
 
-const importButton = makeImportButton({
-    isDefault: isDefaultSession,
-    replaceSession: (imported) => {
-        clearNotebook();
-        sources.clear();
-        initializeModule();
-        for (const cell of imported) addCell(cell.source.join(""), false, cell);
-        saveToHash(CELLS);
-    },
-});
+const importButton = (
+    <ImportButton
+        isDefault={isDefaultSession}
+        replaceSession={(imported) => {
+            clearNotebook();
+            sources.clear();
+            initializeModule();
+            for (const cell of imported)
+                addCell(cell.source.join(""), false, cell);
+            saveToHash(CELLS);
+        }}
+    />
+);
 const verbositySelect = (
     <select title="Traceback verbosity">
         {Object.values(StackEntryKind)
@@ -160,13 +158,6 @@ const pasteButton = (
         onClick={pasteCell}
     />
 );
-const runButton = (
-    <IconButton
-        icon="run"
-        title="Run current cell (Ctrl+Enter)"
-        onClick={() => currentCell()?.run()}
-    />
-) as HTMLButtonElement;
 const interruptButton = (
     <IconButton
         icon="stop"
@@ -187,32 +178,29 @@ const runAllButton = (
 
 const refreshToolbar = () => {
     const running = anyRunning();
-    runButton.disabled = running;
     runAllButton.disabled = running;
     interruptButton.disabled = !running;
 };
 notebookStateChange.add(refreshToolbar);
-refreshToolbar();
 
 notebook.before(
     <div class="notebook-toolbar">
+        {importButton}
         {saveButton}
         {addButton}
         {cutButton}
         {copyButton}
         {pasteButton}
-        {runButton}
         {interruptButton}
         {resetButton}
         {runAllButton}
-        {importButton}
         <label class="verbosity-label">
             Traceback verbosity:{" "}
             <span class="select-wrap">{verbositySelect}</span>
         </label>
     </div>,
 );
-document.body.append(makeReturnToTop());
+document.body.append(<ReturnToTop />);
 
 window.addEventListener("keydown", (event) => {
     if (event.ctrlKey && event.key === "s") {

@@ -548,6 +548,7 @@ footer {
 .notebook-toolbar {
     display: flex;
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
     margin-bottom: 1rem;
@@ -605,7 +606,7 @@ footer {
 
 /* Floating return-to-top, REPL and docs pages */
 .return-to-top {
-    position: absolute;
+    position: fixed;
     right: 1.5rem;
     bottom: 1.5rem;
     z-index: 20;
@@ -657,6 +658,8 @@ footer {
 
 .cell-toolbar {
     display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
     padding: 0.4rem 0.6rem;
@@ -669,9 +672,8 @@ footer {
     color: var(--text2);
 }
 
-.cell-run,
-.cell-stop {
-    margin-left: auto;
+.spacer {
+    flex: 1;
 }
 
 .cell-toolbar button,

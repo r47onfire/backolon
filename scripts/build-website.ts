@@ -8,7 +8,7 @@ import { compileAllBackolonDocs } from "./doc-extract";
 
 await build({
     splitting: true,
-    // minify: true,
+    minify: true,
     entrypoints: [
         "website/index.html",
         "website/repl/index.html",

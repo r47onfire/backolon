@@ -1,7 +1,7 @@
 // Inline SVG toolbar icons (stroke style, currentColor, no external
 // assets). Each value is the inner markup of a 24x24 viewBox svg.
 
-import { html } from "vanilla";
+import { objectEntries } from "../../src";
 
 export const icons = {
     save: '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3"/><rect x="8" y="14" width="8" height="7"/>',
@@ -22,6 +22,7 @@ export const icons = {
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/>',
     runBefore: '<path d="M5 4h14"/><path d="M9 10l8 5-8 5z"/>',
     runAfter: '<path d="M5 20h14"/><path d="M9 4l8 5-8 5z"/>',
+    import: '<path d="M12 15V3m5 5-5-5-5 5"/><path d="M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
     toTop: '<path d="M12 19V5M5 12l7-7 7 7"/>',
 } as const;
 
@@ -36,25 +37,31 @@ export const IconButton = ({
 }: {
     icon: IconName;
     title: string;
-    onClick: () => void;
+    onClick?: () => void;
     className?: string;
 }): HTMLButtonElement => {
     const button = (
-        <button class={className} title={title} aria-label={title}>
-            <svg
-                viewBox="0 0 24 24"
-                width="18"
-                height="18"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-            ></svg>
-        </button>
+        <button class={className} title={title} aria-label={title}></button>
     ) as HTMLButtonElement;
-    button.querySelector("svg")!.append(html(icons[icon]));
-    button.addEventListener("click", onClick);
+    // vanilla's make() uses document.createElement, which makes an
+    // HTMLUnknownElement for "svg" that never renders; build the icon in
+    // the SVG namespace instead. Setting innerHTML on a real SVG element
+    // parses the paths as SVG elements.
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    for (const [attr, value] of objectEntries({
+        viewBox: "0 0 24 24",
+        width: "18",
+        height: "18",
+        fill: "none",
+        stroke: "currentColor",
+        "stroke-width": "2",
+        "stroke-linejoin": "round",
+        "stroke-linecap": "round",
+        "aria-hidden": "true",
+    }))
+        svg.setAttribute(attr, value);
+    svg.innerHTML = icons[icon];
+    button.append(svg);
+    if (onClick) button.addEventListener("click", onClick);
     return button;
 };

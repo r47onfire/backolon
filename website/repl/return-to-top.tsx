@@ -2,10 +2,9 @@ import { IconButton } from "./icons";
 
 /**
  * Floating return-to-top button: hidden until the page is scrolled,
- * smooth-scrolls back up. The docs page carries the same button as static
- * markup (website/docs/index.html) with the .return-to-top class.
+ * smooth-scrolls back up.
  */
-export const makeReturnToTop = (): HTMLButtonElement => {
+export const ReturnToTop = (): HTMLButtonElement => {
     const button = (
         <IconButton
             icon="toTop"
