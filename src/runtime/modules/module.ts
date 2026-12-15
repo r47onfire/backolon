@@ -48,6 +48,7 @@ export class Module extends Env {
         "__grammar__",
         "__memo__",
         "__frozen__",
+        "__all__",
     ]);
     /** Whether name may be read from outside this module. */
     isExported(name: Identifier): boolean {
@@ -105,6 +106,7 @@ export class Module extends Env {
         // (import("foo.bk?x=1")), the same URLSearchParams a JS module's
         // setup() receives. Empty when the import had no query.
         this.reserve("__argv__", id.searchParams);
+        this.reserve("__all__", this.exports);
         this.grammar = backolonGrammar;
         this.memo = {};
         this.frozen = false;
