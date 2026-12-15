@@ -166,69 +166,65 @@ end
 
 export let repr = fn(obj)
     "The unambiguous string form of obj, from its ''__repr__'' method (or ''__str__'' if it has no ''__repr__'' of its own).
-Strings are quoted, containers show their elements with [[repr]] applied recursively, and shared or cyclic structure gets datum labels: ''#N='' defines a value exactly once, and every other occurrence of it is just ''#N#''.
+Strings are quoted, containers show their elements with ''repr'' applied recursively, and a value that occurs more than once in the tree (shared or cyclic) gets datum labels: ''#N='' defines it at its first occurrence (if it occurs multiple times), and every later occurrence is just ''#N#''.
+The string returned by a nested ''repr'' (i.e. what you get when you call ''repr(childObject)'' from inside a super-object's ''__repr__()'' method) may have internal placeholders, so don't use it directly.
     let a = []
     a..push(a)
     repr(a) ## -> \"#0=[#0#]\"
-The tracking lives in ''repr.__context__'': undefined outside a top-level call, and a Map from each tracked value to ''[index, state]'' during one, where the state distinguishes a value still being expanded (an ancestor of itself, for cycles) from one already finished (merely shared).
+The tracking lives in ''repr.__context__'': undefined outside a top-level call, and a Map from each tracked value to ''[index, state, repeated]'' during one.
 .func repr(obj)
 ..param {any} obj - the value to show
 ..returns {string} its unambiguous form"
     ## null and undefined have no __repr__ to call
     if obj == () then return "()"
     if obj == void then return "void"
-    let top = repr.__context__ == void
-    if top then repr.__context__ = %[:]
-    let getRepr = fn(obj) obj.__repr__?.() or "\(obj)"
-    try
-        ## __boring__ is a boolean, or a method returning one when
-        ## boringness depends on the instance (interned symbols are
-        ## boring, uninterned ones are not, for example)
-        let boring = obj.__boring__
-        if boring != true and boring != false then boring = obj.__boring__()
-        if boring then return getRepr obj
-        ## States: "ancestor" (being expanded, no label yet),
-        ## "ancestor-labelled" (being expanded, label owed on exit --
-        ## either a cycle referred back to it, or this expansion is
-        ## itself the labelled second occurrence), "done" (finished,
-        ## no label yet), "done-labelled" (label already emitted).
-        ## #N= is emitted only on the way into "done-labelled", so it
-        ## appears exactly once; every other repeat is #N#.
-        let context = repr.__context__
-        let index
-        let label = false
-        if context has obj
-            let [i, state] = context.(obj)
-            index = i
-            if state == "ancestor"
-                ## a cycle: refer back, and owe the definition on exit
-                context.(obj) = [index, "ancestor-labelled"]
-                return "#\(index)#"
-            else if state == "done"
-                ## merely shared: this expansion is the definition
-                context.(obj) = [index, "ancestor-labelled"]
-                label = true
-            else
-                return "#\(index)#"
+    if repr.__context__ == void
+        ## top level: expand once, then resolve the placeholders
+        repr.__context__ = %[:]
+        repr.__counter__ += 1
+        repr.__token__ = "\u0000backolon-repr-\(repr.__counter__)-"
+        try
+            let text = repr(obj)
+            for pair = repr.__context__
+                let entry = pair.1
+                text = text.replaceAll(
+                    "\(repr.__token__)\(entry.0)\u0000",
+                    entry.2 ? "#\(entry.0)=" : "",
+                )
             end
-        else
-            index = context.size
-            context.(obj) = [index, "ancestor"]
+            return text
+        finally
+            repr.__token__ = void
+            repr.__context__ = void
         end
-        let text = obj.__repr__()
-        if text == () or text.__repr__ != "".__repr__
-            throw TypeError::("backolon.repr.not_a_string", [obj])
-        end
-        if label or context.get(obj).1 == "ancestor-labelled"
-            context.(obj) = [index, "done-labelled"]
-            text = "#\(index)=" + text
-        else
-            context.(obj) = [index, "done"]
-        end
-        text
-    finally
-        if top then repr.__context__ = void
     end
+    let getRepr = fn(obj) obj.__repr__?.() or "\(obj)"
+    ## __boring__ is a boolean, or a method returning one when
+    ## boringness depends on the instance (interned symbols are
+    ## boring, uninterned ones are not, for example)
+    let boring = obj.__boring__
+    if boring != true and boring != false then boring = obj.__boring__()
+    if boring then return getRepr obj
+    let context = repr.__context__
+    if context has obj
+        ## a repeat (shared or cyclic): mark it so the outermost
+        ## call turns its first occurrence's placeholder into the
+        ## definition, and refer back to it here
+        let entry = context.(obj)
+        context.(obj) = [entry.0, entry.1, true]
+        return "#\(entry.0)#"
+    end
+    let index = context.size
+    context.(obj) = [index, "ancestor", false]
+    let text = obj.__repr__()
+    if text == () or text.__repr__ != "".__repr__
+        throw TypeError::("backolon.repr.not_a_string", [obj])
+    end
+    context.(obj) = [index, "done", context.(obj).2]
+    "\(repr.__token__)\(index)\u0000" + text
 end
 repr.__context__ = void
-
+## Placeholder token for the current top-level call, and a counter
+## making each top-level call's token distinct.
+repr.__token__ = void
+repr.__counter__ = 0

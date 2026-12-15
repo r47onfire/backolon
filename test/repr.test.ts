@@ -58,11 +58,11 @@ test("self-referential list and map get datum labels", () => {
     expect(evalIn(vm, "let a = []; a..push(a); a.__repr__()")).toBe("#0=[#0#]");
 });
 
-test("shared (non-cyclic) values are labelled on later occurrences", () => {
+test("shared values are defined at first occurrence", () => {
     const vm = makeVMWithBuiltins();
-    expect(evalIn(vm, "let x = [1]; repr([x, x])")).toBe("[[1], #1=[1]]");
+    expect(evalIn(vm, "let x = [1]; repr([x, x])")).toBe("[#1=[1], #1#]");
     expect(evalIn(vm, "let x = [1]; repr([x, x, x])")).toBe(
-        "[[1], #1=[1], #1#]",
+        "[#1=[1], #1#, #1#]",
     );
     // primitives are not tracked, so repeats stay plain
     expect(evalIn(vm, 'repr([1, 1, "a", "a"])')).toBe('[1, 1, "a", "a"]');
@@ -102,7 +102,18 @@ test("nested repr inside a custom __repr__ shares the context", () => {
             vm,
             'let o = [__repr__: fn() "W(" + repr([1, 2]) + ")" end]; repr([o, o])',
         ),
-    ).toBe("[W([1, 2]), #1=W([1, 2])]");
+    ).toBe("[#1=W([1, 2]), #1#]");
+});
+
+test("__repr__ is called exactly once per occurrence", () => {
+    const vm = makeVMWithBuiltins();
+    // a side-effecting __repr__ must not be re-run by a second pass
+    expect(
+        evalIn(
+            vm,
+            "let n = 0; let o = [__repr__: fn() n += 1; \"call\\(n)\" end]; [repr([o, o]), n]",
+        ),
+    ).toEqual(["[#1=call1, #1#]", 1]);
 });
 
 test("__context__ gets cleaned up properly", () => {
@@ -126,6 +137,9 @@ test("interned symbols are boring, uninterned are tracked", () => {
     expect(evalIn(vm, "repr([s, s])", { s: interned })).toBe("[:foo, :foo]");
     // an uninterned symbol is identity-bearing, so it gets labels
     const s = Symbol("foo");
+    // a lone occurrence gets no marker; markers are only for
+    // values that appear at least twice
+    expect(evalIn(vm, "repr(s)", { s })).toBe("::foo");
     expect(evalIn(vm, "repr([s, s])", { s })).toBe("[#1=::foo, #1#]");
     expect(evalIn(vm, "repr([s, s, s])", { s })).toBe("[#1=::foo, #1#, #1#]");
 });
