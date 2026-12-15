@@ -52,23 +52,30 @@ export const loadFromHash = (): NotebookCell[] | undefined => {
 // the hash carries, uncompressed). The buttons are built here; what they
 // act on (the live cells, resetting the environment) is passed in from
 // the glue code, so this file does not import the cell code.
+
+/** Download the notebook as a .bknb file. */
+export const exportNotebook = (cells: SerializableCell[]) => {
+    const blob = new Blob([JSON.stringify(serializeNotebook(cells), null, 1)], {
+        type: "application/json",
+    });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "notebook.bknb";
+    link.click();
+    URL.revokeObjectURL(link.href);
+};
+
+/** Save: shareable URL hash plus a .bknb download. */
+export const saveNotebook = (cells: SerializableCell[]) => {
+    saveToHash(cells);
+    exportNotebook(cells);
+};
+
 export const makeExportButton = (
     getCells: () => SerializableCell[],
 ): HTMLElement => {
     const exportButton = <button class="notebook-button">Export</button>;
-    exportButton.addEventListener("click", () => {
-        const blob = new Blob(
-            [JSON.stringify(serializeNotebook(getCells()), null, 1)],
-            {
-                type: "application/json",
-            },
-        );
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(blob);
-        link.download = "notebook.bknb";
-        link.click();
-        URL.revokeObjectURL(link.href);
-    });
+    exportButton.addEventListener("click", () => exportNotebook(getCells()));
     return exportButton;
 };
 

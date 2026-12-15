@@ -1843,10 +1843,9 @@ const flattenCaptured = (captured: CapturedTarget, refs: Ref[]) => {
     } else if (isArray(captured)) {
         for (const item of captured) flattenCaptured(item, refs);
     } else {
-        for (const item of objectValues(captured))
-            flattenCaptured(item, refs);
+        for (const item of objectValues(captured)) flattenCaptured(item, refs);
     }
-}
+};
 
 /**
  * Declare a `let`'s bindings in the current environment: each binding's value

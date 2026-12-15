@@ -28,8 +28,8 @@ default assign does that and then passes it to set.)
 - `__del__: Builtin<Signature<[], never, [], never>, void>` — Default: dispatch directly to del.
 **Methods:**
 - `isRealRef<T>(obj: unknown, class_: (args: any[]) => T): obj is T`
-- `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is considered
-a Ref.
+- `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is
+considered a Ref.
 - `get(_ctx: Context): TaskGen<any>` — Read this location's current value.
 - `set(ctx: Context, value: any): TaskGen<any>` — Store an already-computed value in this location.
 - `del(ctx: Context): TaskGen<any>` — Delete the location this reference denotes. The default fails
@@ -59,8 +59,8 @@ default assign does that and then passes it to set.)
 - `__del__: Builtin<Signature<[], never, [], never>, void>` — Default: dispatch directly to del.
 **Methods:**
 - `isRealRef<T>(obj: unknown, class_: (args: any[]) => T): obj is T`
-- `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is considered
-a Ref.
+- `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is
+considered a Ref.
 - `get(_ctx: Context): TaskGen<any>` — Read this location's current value.
 - `set(ctx: Context, value: any): TaskGen<any>` — Store an already-computed value in this location.
 - `assign(ctx: Context, form: CSTNode<any>): TaskGen<any>` — Default: evaluate the form, store the value, and return it (assignment is

@@ -143,8 +143,8 @@ default assign does that and then passes it to set.)
 - `this_: unknown` — The value of the reference's "this" context, if hasThis is true.
 **Methods:**
 - `isRealRef<T>(obj: unknown, class_: (args: any[]) => T): obj is T`
-- `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is considered
-a Ref.
+- `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is
+considered a Ref.
 - `assign(ctx: Context, form: CSTNode<any>): TaskGen<any>` — Default: evaluate the form, store the value, and return it (assignment is
 an expression). Override this in subclasses that need to skip evaluation
 of values.
@@ -167,8 +167,8 @@ defines it).
 *Inherits 5 properties from `Ref` — see [`Ref`](../ref.md)*
 **Methods:**
 - `isRealRef<T>(obj: unknown, class_: (args: any[]) => T): obj is T`
-- `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is considered
-a Ref.
+- `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is
+considered a Ref.
 - `get(ctx: Context): TaskGen<any>` — Read this location's current value.
 - `del(ctx: Context): TaskGen<void>` — Delete the location this reference denotes. The default fails
 unconditionally (a subclass whose locations can be deleted overrides
@@ -195,8 +195,8 @@ constructor(container: any, key: any): MemberRef
 *Inherits 5 properties from `Ref` — see [`Ref`](../ref.md)*
 **Methods:**
 - `isRealRef<T>(obj: unknown, class_: (args: any[]) => T): obj is T`
-- `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is considered
-a Ref.
+- `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is
+considered a Ref.
 - `get(ctx: Context): TaskGen<any>` — Read this location's current value.
 - `set(ctx: Context, value: any): TaskGen<void>` — Store an already-computed value in this location.
 - `del(ctx: Context): TaskGen<void>` — Delete the location this reference denotes. The default fails
@@ -215,8 +215,8 @@ constructor(container: any, key: any): AttrRef
 *Inherits 9 properties from `MemberRef` — see [`MemberRef`](../memberref.md)*
 **Methods:**
 - `isRealRef<T>(obj: unknown, class_: (args: any[]) => T): obj is T`
-- `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is considered
-a Ref.
+- `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is
+considered a Ref.
 - `get(ctx: Context): TaskGen<any>` — Read this location's current value.
 - `set(ctx: Context, value: any): TaskGen<void>` — Store an already-computed value in this location.
 - `del(ctx: Context): TaskGen<void>` — Delete the location this reference denotes. The default fails
@@ -235,8 +235,8 @@ constructor(container: any, key: any): ItemRef
 *Inherits 10 properties from `MemberRef` — see [`MemberRef`](../memberref.md)*
 **Methods:**
 - `isRealRef<T>(obj: unknown, class_: (args: any[]) => T): obj is T`
-- `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is considered
-a Ref.
+- `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is
+considered a Ref.
 - `get(ctx: Context): TaskGen<any>` — Read this location's current value.
 - `set(ctx: Context, value: any): TaskGen<void>` — Store an already-computed value in this location.
 - `del(ctx: Context): TaskGen<void>` — Delete the location this reference denotes. The default fails

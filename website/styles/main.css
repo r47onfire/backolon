@@ -547,8 +547,79 @@ footer {
 /* REPL notebook */
 .notebook-toolbar {
     display: flex;
+    flex-direction: row;
+    align-items: center;
     gap: 0.5rem;
     margin-bottom: 1rem;
+    /* sticky header: stays reachable however long the notebook gets */
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background-color: var(--bg1);
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--bg3);
+    color: var(--text1);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.3rem;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        border-color: var(--accent);
+        color: var(--accent-hover);
+    }
+
+    &:disabled {
+        opacity: 0.4;
+        cursor: default;
+    }
+
+    & svg {
+        display: block;
+    }
+}
+
+.cell-actions {
+    display: inline-flex;
+    gap: 0.25rem;
+
+    & .icon-button {
+        padding: 0.15rem;
+        background: none;
+        border-color: transparent;
+        color: var(--text2);
+
+        &:hover:not(:disabled) {
+            border-color: var(--border);
+            color: var(--text1);
+        }
+    }
+}
+
+/* Floating return-to-top, REPL and docs pages */
+.return-to-top {
+    position: absolute;
+    right: 1.5rem;
+    bottom: 1.5rem;
+    z-index: 20;
+    padding: 0.6rem;
+    border-radius: 50%;
+    box-shadow: 0 2px 8px #00000080;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+
+    &.visible {
+        opacity: 1;
+        pointer-events: auto;
+    }
 }
 
 .notebook-button {
@@ -596,7 +667,11 @@ footer {
 
 .cell-number {
     color: var(--text2);
-    margin-right: auto;
+}
+
+.cell-run,
+.cell-stop {
+    margin-left: auto;
 }
 
 .cell-toolbar button,
@@ -832,7 +907,7 @@ footer {
         padding: 0.2rem 1.6rem 0.2rem 0.6rem;
         cursor: pointer;
         font-family: monospace;
-        font-size: 1rem;
+        font-size: 0.85rem;
         field-sizing: content;
 
         &:hover {

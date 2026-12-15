@@ -85,8 +85,8 @@ export abstract class Ref {
     abstract readonly this_: unknown;
 
     /**
-     * Ref is normally duck typed - anything with a `__get__` and `__set__` is considered
-     * a Ref.
+     * Ref is normally duck typed - anything with a `__get__` and `__set__` is
+     * considered a Ref.
      */
     static [Symbol.hasInstance](
         x: unknown,
@@ -99,7 +99,10 @@ export abstract class Ref {
         );
     }
 
-    static isRealRef<T extends Ref = Ref>(obj: unknown, class_: abstract new (...args: any[]) => T = Ref as any): obj is T {
+    static isRealRef<T extends Ref = Ref>(
+        obj: unknown,
+        class_: abstract new (...args: any[]) => T = Ref as any,
+    ): obj is T {
         return Function.prototype[Symbol.hasInstance].call(class_, obj);
     }
 }

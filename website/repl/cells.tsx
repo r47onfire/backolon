@@ -18,7 +18,10 @@ import {
     type CellOutput,
     type NotebookCell,
 } from "./nbformat";
+import { insertAt, moveBy, removeAt, runRangeIndices } from "./cell-ops";
+import { IconButton } from "./icons";
 import { saveToHash } from "./sharing";
+import { SingleEvent } from "@r47onfire/game-math";
 
 codeInput.registerTemplate(
     "backolon",
@@ -212,15 +215,64 @@ export const inlineInput = (label: string): Promise<string | null> => {
 kernelHooks.appendOutput = appendOutput;
 kernelHooks.inlineInput = inlineInput;
 
-export const cells: {
+export interface CellEntry {
+    element: HTMLElement;
     input: HTMLTextAreaElement;
     output: HTMLElement;
     outputs: CellOutput[];
     executionCount: number | null;
-}[] = [];
+    /** Source/result of the last run, for rebuilding In/Out on renumber. */
+    lastSource: string | null;
+    lastResult: unknown;
+    running: boolean;
+    requestStop: (() => void) | undefined;
+    run: (options?: { appendFresh?: boolean }) => Promise<boolean>;
+}
 
-export const addCell = (source = "", focus = true, shared?: NotebookCell) => {
-    const number = cells.length + 1;
+export const CELLS: CellEntry[] = [];
+
+/** The focused (or last-focused) cell: target of the global toolbar. */
+let current: CellEntry | undefined;
+export const currentCell = (): CellEntry | undefined =>
+    current && CELLS.includes(current) ? current : last(CELLS);
+
+/** Notified when running/current state changes (toolbar enablement). */
+export const notebookStateChange = new SingleEvent<void>();
+export const anyRunning = () => CELLS.some((cell) => cell.running);
+
+/**
+ * Cell numbers are positions (In.1 is the first cell), so a structural change
+ * renumbers everything after it. In/Out are rebuilt to match: In.N/Out.N always
+ * refer to the Nth cell's last run, and a cell that has never run leaves its
+ * slots empty.
+ */
+const renumberCells = () => {
+    inArray.length = 1;
+    outArray.length = 1;
+    CELLS.forEach((entry, index) => {
+        const number = index + 1;
+        entry.element.querySelector(".cell-number")!.textContent =
+            `In.${number}`;
+        if (entry.executionCount !== null) {
+            entry.executionCount = number;
+            inArray[number] = entry.lastSource;
+            outArray[number] = entry.lastResult;
+        }
+    });
+};
+
+const focusCell = (entry: CellEntry) => {
+    current = entry;
+    entry.input.focus?.();
+    notebookStateChange.fire();
+};
+
+export const insertCell = (
+    index: number,
+    source = "",
+    focus = true,
+    shared?: NotebookCell,
+): CellEntry => {
     const input = (
         <code-input
             class="code-input_autogrow_height code-input_wrap"
@@ -229,48 +281,119 @@ export const addCell = (source = "", focus = true, shared?: NotebookCell) => {
         ></code-input>
     ) as HTMLTextAreaElement;
     input.value = source;
+    const output = <div class="cell-output" />;
     const runButton = (
         <button class="cell-run" title="Run cell (Ctrl+Enter)">
             &#9654; Run
         </button>
+    ) as HTMLButtonElement;
+
+    const entry: CellEntry = {
+        element: undefined as unknown as HTMLElement,
+        input,
+        output,
+        outputs: shared?.outputs ?? [],
+        executionCount: shared?.execution_count ?? null,
+        lastSource: shared ? source : null,
+        lastResult: undefined,
+        running: false,
+        requestStop: undefined,
+        run: async () => false,
+    };
+
+    const perCellToolbar = (
+        <span class="cell-actions">
+            <IconButton
+                icon="duplicate"
+                title="Duplicate cell"
+                onClick={() => duplicateCell(entry)}
+            />
+            <IconButton
+                icon="moveUp"
+                title="Move cell up"
+                onClick={() => moveCell(entry, -1)}
+            />
+            <IconButton
+                icon="moveDown"
+                title="Move cell down"
+                onClick={() => moveCell(entry, 1)}
+            />
+            <IconButton
+                icon="addAbove"
+                title="Add cell above"
+                onClick={() => insertCell(CELLS.indexOf(entry))}
+            />
+            <IconButton
+                icon="addBelow"
+                title="Add cell below"
+                onClick={() => insertCell(CELLS.indexOf(entry) + 1)}
+            />
+            <IconButton
+                icon="trash"
+                title="Delete cell"
+                onClick={() => deleteCell(entry)}
+            />
+            <IconButton
+                icon="runBefore"
+                title="Run all cells before and including this cell (stops on error)"
+                onClick={() => runRange(0, CELLS.indexOf(entry))}
+            />
+            <IconButton
+                icon="runAfter"
+                title="Run this cell and everything after it (stops on error)"
+                onClick={() => runRange(CELLS.indexOf(entry), CELLS.length - 1)}
+            />
+        </span>
     );
-    const output = <div class="cell-output" />;
     const cell = (
         <section class="cell">
             <div class="cell-toolbar">
-                <span class="cell-number">In.{number}</span>
+                <span class="cell-number" />
+                {perCellToolbar}
                 {runButton}
             </div>
             {input}
             {output}
         </section>
-    );
-    notebook.append(cell);
-    const entry = {
-        input,
-        output,
-        outputs: shared?.outputs ?? ([] as CellOutput[]),
-        executionCount: shared?.execution_count ?? null,
-    };
-    cells.push(entry);
+    ) as HTMLElement;
+    entry.element = cell;
+
+    const at = insertAt(CELLS, index, entry);
+    const next = CELLS[at + 1];
+    if (next) notebook.insertBefore(cell, next.element);
+    else notebook.append(cell);
+    renumberCells();
     if (entry.outputs.length > 0) {
         output.append(
             <div class="shared-output-note">shared output</div>,
             ...renderOutputs(entry.outputs),
         );
     }
-    if (focus) input.focus?.();
-    input.addEventListener("input", () => saveToHash(cells));
+    if (focus) focusCell(entry);
+    else if (!current) current = entry;
+    input.addEventListener("input", () => saveToHash(CELLS));
+    cell.addEventListener("focusin", () => {
+        current = entry;
+        notebookStateChange.fire();
+    });
+    cell.addEventListener("click", () => {
+        current = entry;
+        notebookStateChange.fire();
+    });
 
-    let running = false;
-    const run = async () => {
-        if (running) return;
-        running = true;
+    entry.run = async (options) => {
+        if (entry.running) return false;
+        entry.running = true;
+        current = entry;
+        const number = CELLS.indexOf(entry) + 1;
         const text: string = input.value;
         output.replaceChildren();
         entry.outputs = [];
         entry.executionCount = number;
-        saveToHash(cells);
+        entry.lastSource = text;
+        renumberCells();
+        saveToHash(CELLS);
+        notebookStateChange.fire();
 
         let stop = false;
         const stopButton = (
@@ -284,6 +407,7 @@ export const addCell = (source = "", focus = true, shared?: NotebookCell) => {
             // would only be noticed after the input is submitted
             cancelCurrentInput?.();
         };
+        entry.requestStop = requestStop;
         stopButton.addEventListener("click", requestStop);
         // Global ^C handler (but also don't intercept copy on windows)
         const ctrlC = (event: KeyboardEvent) => {
@@ -305,8 +429,10 @@ export const addCell = (source = "", focus = true, shared?: NotebookCell) => {
         const url = new URL(`repl:cell-${number}`);
         sources.set(url.href, text);
         inArray[number] = text;
+        let succeeded = true;
         try {
             const result = await vm.evalText(replModule, url, text, () => stop);
+            entry.lastResult = result;
             outArray[number] = result;
             if (result !== undefined) {
                 appendOutput(`=> ${showValue(result)}\n`, "result");
@@ -318,6 +444,7 @@ export const addCell = (source = "", focus = true, shared?: NotebookCell) => {
                 };
             }
         } catch (error) {
+            succeeded = false;
             const recorded = errorOutput(error);
             entry.outputs.push(recorded);
             output.append(
@@ -334,16 +461,20 @@ export const addCell = (source = "", focus = true, shared?: NotebookCell) => {
             console.log({ error });
         } finally {
             window.removeEventListener("keydown", ctrlC);
-            currentOutputHTML = undefined;
-            currentOutputList = undefined;
+            currentOutputHTML =
+                currentOutputList =
+                entry.requestStop =
+                    undefined;
             stopButton.replaceWith(runButton);
-            running = false;
-            saveToHash(cells);
+            entry.running = false;
+            saveToHash(CELLS);
+            notebookStateChange.fire();
         }
         // running the last cell appends a fresh one, notebook-style
-        if (last(cells) === entry) addCell();
+        if (options?.appendFresh !== false && last(CELLS) === entry) addCell();
+        return succeeded;
     };
-    runButton.addEventListener("click", run);
+    runButton.addEventListener("click", () => entry.run());
     // capture phase: code-input's own keydown handler on the textarea
     // would otherwise insert the newline before this runs, so running a
     // cell with the cursor mid-line would edit the source first
@@ -353,10 +484,109 @@ export const addCell = (source = "", focus = true, shared?: NotebookCell) => {
             if (event.key === "Enter" && event.ctrlKey) {
                 event.preventDefault();
                 event.stopPropagation();
-                run();
+                entry.run();
             }
         },
         true,
     );
     return entry;
+};
+
+export const addCell = (source = "", focus = true, shared?: NotebookCell) =>
+    insertCell(CELLS.length, source, focus, shared);
+
+/**
+ * Delete a cell. The notebook always keeps at least one cell: deleting the only
+ * cell clears it instead.
+ */
+export const deleteCell = (entry: CellEntry) => {
+    const index = CELLS.indexOf(entry);
+    if (index < 0 || entry.running) return;
+    if (CELLS.length === 1) {
+        entry.input.value = "";
+        entry.output.replaceChildren();
+        entry.outputs = [];
+        entry.executionCount = null;
+        entry.lastSource = null;
+        entry.lastResult = undefined;
+        renumberCells();
+        saveToHash(CELLS);
+        focusCell(entry);
+        return;
+    }
+    removeAt(CELLS, index);
+    entry.element.remove();
+    renumberCells();
+    saveToHash(CELLS);
+    focusCell(CELLS[Math.min(index, CELLS.length - 1)]!);
+};
+
+export const duplicateCell = (entry: CellEntry): CellEntry =>
+    insertCell(CELLS.indexOf(entry) + 1, entry.input.value, true, {
+        cell_type: "code",
+        execution_count: entry.executionCount,
+        source: splitLines(entry.input.value),
+        // deep copy, so running one copy does not mutate the other
+        outputs: JSON.parse(JSON.stringify(entry.outputs)),
+    });
+
+export const moveCell = (entry: CellEntry, direction: -1 | 1) => {
+    const index = CELLS.indexOf(entry);
+    const target = moveBy(CELLS, index, direction);
+    if (target === index) return;
+    const next = CELLS[target + 1];
+    if (next) notebook.insertBefore(entry.element, next.element);
+    else notebook.append(entry.element);
+    renumberCells();
+    saveToHash(CELLS);
+    // moving a focused node drops focus; put it back
+    focusCell(entry);
+};
+
+/** Remove every cell (import / reset); caller adds fresh ones. */
+export const clearNotebook = () => {
+    notebook.replaceChildren();
+    CELLS.length = 0;
+    current = undefined;
+    inArray.length = 1;
+    outArray.length = 1;
+    notebookStateChange.fire();
+};
+
+let rangeRunning = false;
+/**
+ * Run cells from..to (inclusive) in order, sequentially. Stops at the first
+ * error (including an interrupt) rather than running on into cells that depend
+ * on the failed one.
+ */
+export const runRange = async (from: number, to: number) => {
+    if (rangeRunning || anyRunning()) return;
+    rangeRunning = true;
+    notebookStateChange.fire();
+    try {
+        const indices = runRangeIndices(CELLS.length, from, to);
+        let lastRun: CellEntry | undefined;
+        for (const index of indices) {
+            lastRun = CELLS[index]!;
+            const succeeded = await lastRun.run({ appendFresh: false });
+            if (!succeeded) break;
+        }
+        // notebook flow: a fresh cell after a non-empty final cell
+        if (
+            lastRun &&
+            last(CELLS) === lastRun &&
+            lastRun.input.value.trim() !== ""
+        )
+            addCell();
+    } finally {
+        rangeRunning = false;
+        notebookStateChange.fire();
+    }
+};
+
+export const runAllCells = () => runRange(0, CELLS.length - 1);
+
+/** Interrupt whichever cell is running, if any. */
+export const interruptRunning = () => {
+    for (const entry of CELLS) entry.requestStop?.();
 };
