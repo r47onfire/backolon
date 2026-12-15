@@ -57,9 +57,7 @@ export const ReturnToTop = (): HTMLButtonElement => {
             }}
         ></IconButton>
     ) as HTMLButtonElement;
-    button.className = "icon-button return-to-top";
-    button.type = "button";
-    button.disabled = false;
+    button.classList.add("return-to-top");
 
     const onScroll = (event: Event) => {
         const scroller = findWholePageScroller(event.target);
