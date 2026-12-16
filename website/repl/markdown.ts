@@ -7,6 +7,7 @@ import { gfmHeadingId } from "marked-gfm-heading-id";
 import { markedHighlight } from "marked-highlight";
 import { highlightToHTML } from "../../src";
 import { replModule } from "./kernel";
+import type { CellType } from "./nbformat";
 import { highlightWithPrism } from "./prism_shim";
 
 const escapeHTML = (s: string) =>
@@ -93,7 +94,7 @@ export const renderMarkdown = (source: string): string => {
 
 // Lexing for the title uses its own instance: marked-footnote keeps
 // state on the lexer, and a title scan would corrupt the next render.
-const titleLexer = new Marked({ gfm: true });
+const titleLexer = new Marked({ gfm: true, breaks: true });
 
 const inlineText = (tokens: Token[] | undefined): string =>
     (tokens ?? [])
@@ -110,17 +111,15 @@ const inlineText = (tokens: Token[] | undefined): string =>
  * has one, as plain text. Undefined when there is none, so the caller can fall
  * back to the default tab title.
  */
-export const notebookTitle = (
-    cells: readonly { cellType: string; input: { value: string } }[],
-): string | undefined => {
-    for (const cell of cells) {
-        if (cell.cellType !== "markdown") break;
-        for (const token of titleLexer.lexer(cell.input.value)) {
-            if (token.type === "heading" && token.depth === 1) {
-                const title = inlineText(token.tokens).trim();
-                if (title) return title;
-            } else break;
+export const notebookTitle = ({
+    0: firstCell,
+}: readonly { cellType: CellType; input: { value: string } }[]):
+    string | undefined => {
+    if (firstCell && firstCell.cellType === "markdown") {
+        const { 0: token } = titleLexer.lexer(firstCell.input.value);
+        if (token && token.type === "heading" && token.depth === 1) {
+            const title = inlineText(token.tokens).trim();
+            if (title) return title;
         }
     }
-    return undefined;
 };
