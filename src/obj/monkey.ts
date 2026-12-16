@@ -604,10 +604,15 @@ const indexError = (obj: any, key: any) => {
     return undefined;
 };
 
-// The default attribute access: an existing property (own or inherited) is
-// the attribute; anything else is up to __getattr__, which by default does
-// not exist. Item access, both writes, and both deletions go straight
-// through Reflect, so on a plain object attributes and items coincide.
+// The default attribute access: plain Javascript semantics. An existing
+// property (own or inherited, data or accessor) is the attribute -- own
+// properties shadow the prototype, prototype accessors run with the
+// receiver -- and anything else is up to __getattr__, which by default
+// does not exist. There is no Python-like descriptor protocol -
+// property/classmethod/staticmethod are plain JS accessor descriptors
+// on the class prototype (see runtime/class.ts), just bound. Item access,
+// both writes, and both deletions go straight through Reflect, so on a
+// plain object attributes and items coincide.
 objectMethod(
     "__getattribute__",
     new Builtin(function* (this: any, ctx, name: any) {
@@ -617,7 +622,13 @@ objectMethod(
         // Reflect.* throws on primitives; box them (8 .8, "x".length)
         if (Reflect.has(Object(this), name)) {
             const result = Reflect.get(Object(this), name);
-            return typeof result === "function" ? result.bind(this) : result;
+            // Only bind plain functions (not a JS class, not a Backolon callable)
+            return typeof result === "function" &&
+                !Object.hasOwn(result, "__call__") &&
+                !isArray(result.__bases__) &&
+                !/^class[\s{]/.test(Function.prototype.toString.call(result))
+                ? result.bind(this)
+                : result;
         }
         return yield* callValue(ctx, this.__getattr__, this, [name], true);
     }, ONE_ARG_SIG),

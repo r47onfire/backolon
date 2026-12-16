@@ -30,9 +30,20 @@ import {
 } from "../../obj/protocol";
 import { AttrRef, ItemRef, NameRef, Ref } from "../../obj/ref";
 import { LetWrapper, RefWrapper, TailCall } from "../../obj/wrapper";
-import { objectEntries, objectValues, type Identifier } from "../../utils";
+import {
+    instanceofBypassingSymbolHasInstance,
+    objectEntries,
+    objectValues,
+    type Identifier,
+} from "../../utils";
 import { Block, BLOCK_SIG, formValue, makeValueForm } from "../block";
 import { callValue, constructValue } from "../call";
+import {
+    isClassValue,
+    makeBackolonClass,
+    SuperProxy,
+    type BackolonClass,
+} from "../class";
 import type { Context } from "../context";
 import { OPTIONS_KEY } from "../doargs";
 import { Env, gensym } from "../env";
@@ -923,10 +934,11 @@ export const optionImpl: FormImpl = function* (ctx, node) {
 };
 
 /**
- * A this form (`@name`, `@.(key)`): a reference to a member of the current
- * `this`, which the enclosing lambda's invocation binds under {@link THIS_KEY}.
- * Like an indexing, it evaluates to the member's reference, so it can be read
- * or assigned through.
+ * A this form: bare `@` is the current `this` itself, which the enclosing
+ * lambda's invocation binds under {@link THIS_KEY}; `@name` and `@.(key)` are
+ * references to a member of it, like an indexing, so they can be read or
+ * assigned through. `@(key)` is the computed-key form. With no `this` in scope,
+ * all of them are the no_this error.
  */
 export const thisImpl: FormImpl = function* (ctx, node) {
     const { 0: thisValue, 1: found } = ctx.env.getC(THIS_KEY);
@@ -935,19 +947,29 @@ export const thisImpl: FormImpl = function* (ctx, node) {
             ctx,
             new BTypeError("backolon.eval.no_this", []),
         );
-    const operand = node.children![0]!;
+    const children = node.children!;
+    if (children.length === 0) return thisValue;
     let key: any;
     let isAttr = false;
-    if (operand.type === "name") {
-        key = leafText(operand);
-        isAttr = true;
-    } else if (operand.type === "option") {
-        const member = operand.children![0]!;
+    const memberKey = function* (member: CSTNode<any>) {
         if (member.type === "name") {
-            key = leafText(member);
             isAttr = true;
-        } else key = yield* ctx.task.eval(member, ctx, []);
-    } else key = yield* ctx.task.eval(operand, ctx, []);
+            return leafText(member);
+        }
+        return yield* ctx.task.eval(member, ctx, []);
+    };
+    if (children[0]!.type === "option") {
+        // `@.member`: the option node, then the member. (Older
+        // templates may carry the member inside the option node.)
+        const member = children[1] ?? children[0]!.children![0]!;
+        key = yield* memberKey(member);
+    } else if (children[0]!.type === "name") {
+        key = leafText(children[0]!);
+        isAttr = true;
+    } else {
+        // `@(key)`: a parenthesized computed key.
+        key = yield* ctx.task.eval(children[0]!, ctx, []);
+    }
     return new RefWrapper(
         isAttr ? new AttrRef(thisValue, key) : new ItemRef(thisValue, key),
         ctx,
@@ -1746,6 +1768,90 @@ export const fnImpl: FormImpl = function* (ctx, node) {
 };
 
 /**
+ * `class Name(Base, ...) ... end`: run the body in a fresh scope whose bindings
+ * become the class namespace, installed as descriptors on the new class's
+ * prototype (see runtime/class.ts for the JS-close semantics: real constructor
+ * function, depth-first multiple inheritance over Backolon and plain JS bases).
+ * `super` is injected into that scope (so methods close over it): zero-argument
+ * `super()` continues the attribute search after this class, bound to the
+ * current `@`; `super(cls, obj)` is the explicit form. A named class binds its
+ * name in the enclosing scope (and in its own, so methods can refer to it) and
+ * evaluates to a LetWrapper, so `export class Name ... end` works.
+ */
+export const classImpl: FormImpl = function* (ctx, node) {
+    let name: string | undefined;
+    const bases: any[] = [];
+    let body: CSTNode<any> | undefined;
+    for (const child of node.children!) {
+        if (child.type === "name") name = leafText(child);
+        else if (child.type === "class_bases") {
+            for (const baseForm of child.children!) {
+                const base = yield* ctx.task.eval(baseForm, ctx, []);
+                if (!isClassValue(base))
+                    return yield* handleError(
+                        ctx,
+                        new BTypeError("backolon.class.bad_base", [base]),
+                    );
+                bases.push(base);
+            }
+        } else body = child;
+    }
+    const holder: { cls?: BackolonClass } = {};
+    const superBuiltin = new Builtin(
+        function* (innerCtx: Context, args: any[]) {
+            if (args.length === 2 && isClassValue(args[0]))
+                return new SuperProxy(args[0], args[1]);
+            if (args.length !== 0 || !holder.cls)
+                return yield* handleError(
+                    innerCtx,
+                    new BTypeError("backolon.class.bad_super", [args]),
+                );
+            const { 0: thisValue, 1: found } = innerCtx.env.getC(THIS_KEY);
+            if (!found)
+                return yield* handleError(
+                    innerCtx,
+                    new BTypeError("backolon.class.bad_super", [args]),
+                );
+            return new SuperProxy(holder.cls, thisValue);
+        },
+        {
+            head: [],
+            tail: [],
+            posRest: "args",
+            byName: { args: { kind: "normal" } },
+        } as Signature<[], "args", [], never>,
+        `Continue the attribute search after the defining class.
+''super().method()'' calls the next class in the depth-first search order's method, bound to the same receiver. The explicit form is ''super(cls, obj)''.
+.func super()
+..returns {super} a proxy for the next class in the search order`,
+    );
+    superBuiltin.name = "super";
+    const classEnv = new Env([ctx.env]);
+    classEnv.add("super", superBuiltin);
+    const doc = yield* lambdaDocstring(ctx, body!);
+    yield* ctx.task.eval(body!, ctx.setEnv(classEnv), []);
+    const attrs = new Map<Identifier, any>();
+    for (const [key, value] of classEnv.bindings) {
+        if (key === "super") continue;
+        attrs.set(key, value);
+        if (value instanceof Lambda) value.name ??= String(key);
+        if (value?.__set_name__)
+            yield* callValue(ctx, value.__set_name__, value, [key], true);
+    }
+    const cls = makeBackolonClass(name ?? "<anonymous>", bases, attrs, doc, {
+        vm: ctx.task.vm,
+        env: ctx.env,
+    });
+    holder.cls = cls;
+    if (name !== undefined) {
+        classEnv.add(name, cls);
+        yield* ctx.env.addG(name, cls, ctx);
+        return new LetWrapper([new NameRef(ctx.env, name)], cls, ctx);
+    }
+    return cls;
+};
+
+/**
  * `try ... catch ... else ... finally ... end`.
  *
  * Each `catch` becomes a handler on the context the body is evaluated with: its
@@ -1848,7 +1954,7 @@ export const assignRevImpl: FormImpl = function* (ctx, node) {
 
 /** Flatten a captured pattern tree into its references, in order. */
 const flattenCaptured = (captured: CapturedTarget, refs: Ref[]) => {
-    if (Ref.isRealRef(captured)) {
+    if (instanceofBypassingSymbolHasInstance(captured, Ref)) {
         refs.push(captured);
     } else if (isArray(captured)) {
         for (const item of captured) flattenCaptured(item, refs);

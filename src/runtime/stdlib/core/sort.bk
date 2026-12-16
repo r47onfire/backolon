@@ -1,0 +1,182 @@
+##[[
+    The core:sort module: sorting algorithms, written in Backolon.
+    Each takes an iterable and returns a new list; the input is not
+    changed. Items are ordered with the ''<'' operator, so they (or
+    their keys) must be orderable with ''<''.
+##]]
+
+## Decorate each item with the value it is ordered by, so key runs
+## once per item and items themselves are never compared when a key
+## is given. Returns [pairs, less], where less(a, b) on pairs is the
+## strict ordering the algorithms use; reverse flips the comparison
+## rather than reversing the finished list, so the stable algorithms
+## keep equal items in their original order in both directions.
+let prepare = fn(iterable, key, reverse)
+    let pairs = [...(iterable |*> [key == () ? it : key(it), it])]
+    let less = reverse ? fn(a, b) b.(0) < a.(0) end : fn(a, b) a.(0) < b.(0) end
+    [pairs, less]
+end
+
+let undecorate = fn(pairs) pairs |*> it.(0)
+
+let swap = fn(pairs, i, j)
+    let tmp = pairs.(i)
+    pairs.(i) = pairs.(j)
+    pairs.(j) = tmp
+end
+
+export let mergesort = fn(iterable, key = (), reverse = no)
+    "The items of iterable as a list, sorted with merge sort.
+Stable, O(n log n) comparisons in the worst case, O(n) extra space.
+The general-purpose choice; [[sorted]] is this.
+.func mergesort(iterable, key, reverse)
+..param {iterable<T>} iterable - the items to sort
+..param {function} [key=()] - applied to each item once to get the value it is ordered by; () orders by the items themselves
+..param {boolean} [reverse=no] - order descending instead of ascending
+..returns {array<T>} the items in sorted order"
+    let [pairs, less] = prepare iterable, key, reverse
+    let merge = fn(left, right)
+        let out = []
+        let i = 0
+        let j = 0
+        while i < #left and j < #right
+            ## the right head is taken only when it belongs strictly
+            ## before the left head, so equal keys keep their order
+            if less right.(j), left.(i)
+                out.push right.(j)
+                j += 1
+            else
+                out.push left.(i)
+                i += 1
+            end
+        end
+        while i < #left
+            out.push left.(i)
+            i += 1
+        end
+        while j < #right
+            out.push right.(j)
+            j += 1
+        end
+        out
+    end
+    let sort = fn(pairs)
+        if #pairs <= 1 then return pairs
+        let mid = divmod(#pairs, 2).0
+        let left = []
+        let right = []
+        for i = range mid
+            left.push pairs.(i)
+        end
+        for i = range mid, #pairs
+            right.push pairs.(i)
+        end
+        merge sort(left), sort(right)
+    end
+    undecorate sort pairs
+end
+
+export let insertion_sort = fn(iterable, key = (), reverse = no)
+    "The items of iterable as a list, sorted with insertion sort.
+Stable, O(n^2) comparisons in the worst case but O(n) on nearly
+sorted input, O(1) extra space beyond the copy. The best choice
+for short or nearly sorted inputs.
+.func insertion_sort(iterable, key, reverse)
+..param {iterable<T>} iterable - the items to sort
+..param {function} [key=()] - applied to each item once to get the value it is ordered by; () orders by the items themselves
+..param {boolean} [reverse=no] - order descending instead of ascending
+..returns {array<T>} the items in sorted order"
+    let [pairs, less] = prepare iterable, key, reverse
+    for i = range 1, #pairs
+        let current = pairs.(i)
+        let j = i - 1
+        ## shift only strictly-greater items, so equal keys keep
+        ## their original order
+        while j >= 0 and less current, pairs.(j)
+            pairs.(j + 1) = pairs.(j)
+            j -= 1
+        end
+        pairs.(j + 1) = current
+    end
+    undecorate pairs
+end
+
+export let heapsort = fn(iterable, key = (), reverse = no)
+    "The items of iterable as a list, sorted with heapsort.
+Not stable, O(n log n) comparisons in the worst case, O(1) extra
+space beyond the copy. The choice when worst-case time matters
+and stability does not.
+.func heapsort(iterable, key, reverse)
+..param {iterable<T>} iterable - the items to sort
+..param {function} [key=()] - applied to each item once to get the value it is ordered by; () orders by the items themselves
+..param {boolean} [reverse=no] - order descending instead of ascending
+..returns {array<T>} the items in sorted order"
+    let [pairs, less] = prepare iterable, key, reverse
+    let n = #pairs
+    ## sift pairs.(root) down the heap occupying pairs[0..size)
+    let sift_down = fn(root, size)
+        while true
+            let largest = root
+            let left = root * 2 + 1
+            let right = left + 1
+            if left < size and less pairs.(largest), pairs.(left)
+                largest = left
+            end
+            if right < size and less pairs.(largest), pairs.(right)
+                largest = right
+            end
+            if largest == root then return()
+            swap pairs, root, largest
+            root = largest
+        end
+    end
+    for i = range divmod(n, 2).0 - 1, -1, -1
+        sift_down i, n
+    end
+    for last = range n - 1, 0, -1
+        swap pairs, 0, last
+        sift_down 0, last
+    end
+    undecorate pairs
+end
+
+export let quicksort = fn(iterable, key = (), reverse = no)
+    "The items of iterable as a list, sorted with quicksort.
+Not stable, O(n log n) comparisons on average but O(n^2) in the
+worst case, O(log n) extra space beyond the copy. Usually the
+fastest in practice; the pivot is the median of the first, middle,
+and last items, so already-sorted input is not the worst case.
+.func quicksort(iterable, key, reverse)
+..param {iterable<T>} iterable - the items to sort
+..param {function} [key=()] - applied to each item once to get the value it is ordered by; () orders by the items themselves
+..param {boolean} [reverse=no] - order descending instead of ascending
+..returns {array<T>} the items in sorted order"
+    let [pairs, less] = prepare iterable, key, reverse
+    ## partition pairs[lo..hi] around a median-of-three pivot moved
+    ## to pairs.(hi); returns the pivot's final index
+    let partition = fn(lo, hi)
+        let mid = lo + divmod(hi - lo, 2).0
+        if less pairs.(mid), pairs.(lo) then swap pairs, lo, mid
+        if less pairs.(hi), pairs.(mid) then swap pairs, mid, hi
+        if less pairs.(mid), pairs.(lo) then swap pairs, lo, mid
+        swap pairs, mid, hi
+        let pivot = pairs.(hi)
+        let store = lo
+        for i = range lo, hi
+            if less pairs.(i), pivot
+                swap pairs, i, store
+                store += 1
+            end
+        end
+        swap pairs, store, hi
+        store
+    end
+    let sort = fn(lo, hi)
+        if lo >= hi then return()
+        let pivot = partition lo, hi
+        sort lo, pivot - 1
+        sort pivot + 1, hi
+    end
+    sort 0, #pairs - 1
+    undecorate pairs
+end

@@ -1,7 +1,6 @@
 import { CSTNode, parseToCST } from "@r47onfire/nebula";
 import { condenseCST } from "@r47onfire/nebula/compile";
 import { isArray } from "lib0/array";
-import { readFileSync } from "node:fs";
 import {
     AttributeError,
     BackolonError,
@@ -24,21 +23,46 @@ import {
     RuntimeError,
     ValueError,
 } from "../../../errors/classes";
-import { Builtin, ONE_ARG_SIG, Signature } from "../../../obj/builtin_function";
+import {
+    ARGUMENTS_SIG,
+    Builtin,
+    NativelyCallable,
+    ONE_ARG_OPT_SIG,
+    ONE_ARG_SIG,
+    Signature,
+    TWO_ARGS_SIG,
+} from "../../../obj/builtin_function";
+import { Bytes } from "../../../obj/bytes";
 import { Ellipsis, NotImplemented } from "../../../obj/no_truth_value";
 import { bool } from "../../../obj/protocol";
 import { AttrRef, NameRef, Ref } from "../../../obj/ref";
+import { reprOf } from "../../../obj/repr";
 import { LetWrapper, MacroWrapper, RefWrapper } from "../../../obj/wrapper";
+import { instanceofBypassingSymbolHasInstance } from "../../../utils";
 import { Block } from "../../block";
 import { backolonGrammar } from "../../builtins";
 import { callValue } from "../../call";
+import {
+    classAttrNames,
+    ClassMethod,
+    classOf,
+    instanceVars,
+    isBackolonClass,
+    isClassValue,
+    isInstanceOf,
+    isSubclassOf,
+    lookupClassAttr,
+    Property,
+    SuperProxy,
+} from "../../class";
+import { Env } from "../../env";
 import { GeneratorLambda, YieldAllFrom, Yielded } from "../../generator";
 import { getIterator, nextItem } from "../../iterate";
 import { Lambda } from "../../lambda";
 import { currentModule, Module } from "../../modules/module";
 import { handleError } from "../../trycatch";
 import type { BackolonVM, TaskGen } from "../../vm";
-import { moduleHelper } from "../moduleHelper";
+import { bkBody, moduleHelper } from "../moduleHelper";
 // @ts-expect-error
 import builtinsAst from "./builtins.bk";
 
@@ -358,7 +382,7 @@ export const exportBuiltin = new Builtin(
             handleError(ctx, new BTypeError("backolon.export.invalid", [obj]));
         const collect = function* (item: any): TaskGen<boolean> {
             // Hack to bypass Ref's duck-typing override
-            if (Ref.isRealRef(item, NameRef)) {
+            if (instanceofBypassingSymbolHasInstance(item, NameRef)) {
                 if (mod && item.env.find(item.name) !== mod)
                     return yield* handleError(
                         ctx,
@@ -434,33 +458,311 @@ Code inside the module is unaffected and can access any variable normally even i
 ..throws [[TypeError]] - the argument is not a variable, pattern, or list of names, or the variable is not declared at module level`,
 );
 
-// Provided by build script
-declare global {
-    const BUNDLE: boolean | undefined;
+/** Names visible in an environment chain, innermost first. */
+const envNames = (env: Env): Set<string | symbol> => {
+    const names = new Set<string | symbol>();
+    const walk = (e: Env) => {
+        for (const key of e.bindings.keys()) names.add(key);
+        for (const parent of e.parents) walk(parent);
+    };
+    walk(env);
+    return names;
+};
+
+/** Attribute names of a value, for hasattr(). */
+const attributeNames = (ctx: any, obj: any): (string | symbol)[] => {
+    const names = new Set<string | symbol>();
+    if (obj instanceof Module) {
+        const own = currentModule(ctx) === obj;
+        for (const key of obj.bindings.keys())
+            if (own || obj.isExported(key)) names.add(key);
+        return [...names].sort();
+    }
+    if (obj instanceof Env) return [...envNames(obj)].sort();
+    if (isBackolonClass(obj)) {
+        for (const key of classAttrNames(obj)) names.add(key);
+        for (const key of ["__name__", "__doc__", "__bases__", "__mro__"])
+            names.add(key);
+        return [...names].sort();
+    }
+    const cls = classOf(obj);
+    if (cls) {
+        for (const key of instanceVars(obj)!.keys()) names.add(key);
+        for (const key of classAttrNames(cls)) names.add(key);
+        names.add("__class__");
+    }
+    let proto: any = obj;
+    while (proto !== null && proto !== undefined) {
+        for (const key of Reflect.ownKeys(Object(proto))) names.add(key);
+        proto = Reflect.getPrototypeOf(Object(proto));
+        if (proto === Object.prototype) break;
+    }
+    return [...names].sort();
+};
+
+export const callableBuiltin = new Builtin(
+    function* (_ctx, obj) {
+        if (obj instanceof NativelyCallable) return true;
+        if (typeof obj === "function") return true;
+        return (
+            obj !== null &&
+            typeof obj === "object" &&
+            "__call__" in obj &&
+            obj.__call__ !== undefined
+        );
+    },
+    ONE_ARG_SIG,
+    `Whether a value can be called: a function, a builtin, or an object with a ''__call__'' method.
+A class is a constructor function, so it counts as callable, though calling it without ''::()'' is an error.
+.func callable(obj)
+..param {any} obj - the value to test
+..returns {boolean} whether obj can be called`,
+);
+
+export const dirBuiltin = new Builtin(
+    function* (ctx, obj) {
+        if (obj == null) return [...envNames(ctx.env)].sort();
+        return Reflect.ownKeys(Object(obj));
+    },
+    ONE_ARG_OPT_SIG,
+    `The own property keys of a value.
+Inherited attributes are not included; for a class instance that means its own attributes, not its methods.
+With no argument, the names visible in the current scope, sorted.
+.func dir(obj)
+..param {any} [obj=undefined] - the value to inspect
+..returns {list} the own keys, or the scope's names sorted`,
+);
+
+export const globalsBuiltin = new Builtin(
+    function* (ctx) {
+        return currentModule(ctx) ?? ctx.env;
+    },
+    { head: [], tail: [], byName: {} } as Signature<[], never, [], never>,
+    `The current module's environment.
+Mutable, so setting keys on it is the same as assigning variables.
+.func globals()
+..returns {Env} the module environment`,
+);
+
+export const localsBuiltin = new Builtin(
+    function* (ctx) {
+        return ctx.env;
+    },
+    { head: [], tail: [], byName: {} } as Signature<[], never, [], never>,
+    `The current scope's environment.
+Mutable, so setting keys on it is the same as assigning variables.
+.func locals()
+..returns {Env} the local environment`,
+);
+
+export const hasattrBuiltin = new Builtin(
+    function* (ctx, obj, name) {
+        if (obj === null || obj === undefined) return false;
+        // Reflect.has follows the prototype chain (and the class
+        // prototype proxies, so multiple-inheritance attributes and
+        // JS-base statics count) without running any getter.
+        // attributeNames covers what is not a JS property at all:
+        // module and environment bindings.
+        return (
+            Reflect.has(Object(obj), name as PropertyKey) ||
+            attributeNames(ctx, obj).includes(String(name))
+        );
+    },
+    TWO_ARGS_SIG,
+    `Whether a value has an attribute of the given name, inherited ones included, but without reading it (so property getters do not run).
+.func hasattr(obj, name)
+..param {any} obj - the value to test
+..param {string} name - the attribute name
+..returns {boolean} whether the attribute exists`,
+);
+
+export const evalBuiltin = new Builtin(
+    function* (ctx, source) {
+        ctx.task.vm.emit("eval", [source]);
+        if (typeof source === "string") {
+            const mod = currentModule(ctx);
+            const form = condenseCST(
+                parseToCST(
+                    source,
+                    mod?.id ?? new URL("eval:"),
+                    0,
+                    "exprs",
+                    mod?.grammar ?? backolonGrammar,
+                    "exprs",
+                    "BAD",
+                ),
+            );
+            return yield* ctx.task.eval(form, ctx, []);
+        }
+        if (source instanceof CSTNode)
+            return yield* ctx.task.eval(source, ctx, []);
+        if (source instanceof Block)
+            return yield* callValue(ctx, source, undefined, [], true);
+        return yield* handleError(
+            ctx,
+            new BTypeError("backolon.eval.bad_source", [source]),
+        );
+    },
+    ONE_ARG_SIG,
+    `Evaluate source text (or a quoted form) in the current scope, with the current module's grammar, and return its value. Raises an ''eval'' audit event.
+.func eval(source)
+..param {string | block} source - the code to evaluate
+..returns {any} the value of the last expression`,
+);
+
+function* helpText(ctx: any, obj: any): TaskGen<string> {
+    if (obj == null) {
+        const builtins = ctx.task.vm.builtins as Module;
+        const lines = ["Builtins (help(name) for details):"];
+        for (const name of attributeNames(ctx, builtins)) {
+            const value = builtins.get(name);
+            const doc: string | undefined =
+                value?.__doc__ ?? builtins.docs.get(name);
+            const first = doc?.split("\n")[0];
+            const namename = yield* reprOf(ctx, name);
+            lines.push(first ? `  ${namename} - ${first}` : `  ${namename}`);
+        }
+        return lines.join("\n");
+    }
+    if (obj instanceof Module) {
+        const lines = [`module ${obj.id.href}`];
+        for (const name of attributeNames(ctx, obj)) {
+            const value = obj.get(name);
+            const doc: string | undefined =
+                value?.__doc__ ?? obj.docs.get(name);
+            const first = doc?.split("\n")[0];
+            const namename = yield* reprOf(ctx, name);
+            lines.push(first ? `  ${namename} - ${first}` : `  ${namename}`);
+        }
+        return lines.join("\n");
+    }
+    if (isBackolonClass(obj)) {
+        const lines = [
+            `class ${obj.__name__}` +
+                (obj.__bases__.length
+                    ? `(${obj.__bases__.map((b) => b.__name__ ?? b.name).join(", ")})`
+                    : ""),
+        ];
+        if (obj.__doc__) lines.push(obj.__doc__);
+        for (const name of attributeNames(ctx, obj)) {
+            if (
+                typeof name === "string" &&
+                name.startsWith("__") &&
+                name !== "__init__"
+            )
+                continue;
+            const found = lookupClassAttr(obj, name);
+            const doc: string | undefined = found?.value?.__doc__;
+            const first = doc?.split("\n")[0];
+            const namename = yield* reprOf(ctx, name);
+            lines.push(first ? `  ${namename} - ${first}` : `  ${namename}`);
+        }
+        return lines.join("\n");
+    }
+    const doc: string | undefined = obj?.__doc__;
+    if (doc) return doc;
+    const cls = classOf(obj);
+    if (cls?.__doc__) return cls.__doc__;
+    return "No documentation available.";
 }
-/**
- * The parsed builtins.bk. Bundled, the .bk plugin already turned it into a
- * frozen CST; unbundled, parse the file text here, at most once per process
- * (parsing per VM wastes a LOT of time, especially in tests that create a new
- * VM per test)
- */
-let cachedBuiltinsCST: CSTNode<any> | undefined;
-const builtinsCST: () => CSTNode<any> =
-    typeof BUNDLE !== "undefined" && BUNDLE
-        ? // bundled, the plugin's lazy ast function is already the thunk
-          (builtinsAst as () => CSTNode<any>)
-        : () =>
-              (cachedBuiltinsCST ??= condenseCST(
-                  parseToCST(
-                      // unbundled, the .bk import is the file's path
-                      readFileSync(builtinsAst as unknown as string, "utf8"),
-                      new URL("core:builtins/builtins.bk"),
-                      0,
-                      "exprs",
-                      backolonGrammar,
-                      "exprs",
-                  ),
-              ));
+
+export const helpBuiltin = new Builtin(
+    function* (ctx, obj) {
+        return helpText(ctx, obj);
+    },
+    ONE_ARG_OPT_SIG,
+    `Documentation for a value, as a string: its docstring, or for a module or class a listing of its members. With no argument, lists the builtins.
+.func help(obj)
+..param {any} [obj=undefined] - the value to describe
+..returns {string} the documentation text`,
+);
+
+export const issubclassBuiltin = new Builtin(
+    function* (ctx, a, b) {
+        const targets = isArray(b) ? b : [b];
+        if (!isClassValue(a) || !targets.every(isClassValue))
+            return yield* handleError(
+                ctx,
+                new BTypeError("backolon.class.not_a_class", [a, b]),
+            );
+        return targets.some((target) => isSubclassOf(a, target));
+    },
+    TWO_ARGS_SIG,
+    `Whether a class is a subclass of another (or of any in a list).
+A class counts as a subclass of itself.
+Works for Backolon and Javascript classes.
+.func issubclass(a, b)
+..param {class} a - the class to test
+..param {class | list} b - the possible base class, or a list of classes
+..returns {boolean} whether a derives from b`,
+);
+
+export const isinstanceBuiltin = new Builtin(
+    function* (ctx, obj, cls) {
+        const targets = isArray(cls) ? cls : [cls];
+        if (!targets.every((v) => isClassValue(v)))
+            return yield* handleError(
+                ctx,
+                new BTypeError("backolon.class.not_a_class", [obj, cls]),
+            );
+        return targets.some((target) => isInstanceOf(obj, target));
+    },
+    TWO_ARGS_SIG,
+    `Whether a value is an instance of a class (or any class in a list).
+Works for Backolon and Javascript classes.
+.func isinstance(obj, cls)
+..param {any} obj - the value to test
+..param {class | list} cls - the class, or list of classes
+..returns {boolean} whether obj is an instance`,
+);
+
+export const propertyBuiltin = new Builtin(
+    function* (ctx, args: any[]) {
+        return new Property(
+            args[0] ?? null,
+            args[1] ?? null,
+            args[2] ?? null,
+            args[3],
+            { vm: ctx.task.vm, env: ctx.env },
+        );
+    },
+    ARGUMENTS_SIG,
+    `A property, installed on the class prototype as a Javascript accessor descriptor.
+Reading the attribute calls fget, writing calls fset, deleting calls fdel (each with the instance as ''@''). An instance's own property of the same name shadows it. Use ''prop.setter(f)'' to add a setter after the fact.
+    let x = property(fn() @_x end)
+.func property(fget, fset, fdel, doc)
+..returns {property} the property object`,
+);
+
+export const classmethodBuiltin = new Builtin(
+    function* (ctx, fn) {
+        return new ClassMethod(fn, { vm: ctx.task.vm, env: ctx.env });
+    },
+    ONE_ARG_SIG,
+    `A class method.
+When accessed through the class or an instance, ''@'' is always the class (the subclass, when accessed through one).
+.func classmethod(fn)
+..param {function} fn - the method
+..returns {classmethod} the classmethod object`,
+);
+
+export const superBuiltin = new Builtin(
+    function* (ctx, args: any[]) {
+        if (args.length === 2 && isClassValue(args[0]))
+            return new SuperProxy(args[0], args[1]);
+        return yield* handleError(
+            ctx,
+            new BTypeError("backolon.class.bad_super", [args]),
+        );
+    },
+    ARGUMENTS_SIG,
+    `Continue the attribute search after a class: ''super(cls, obj).method()''.
+Inside a method, the zero-argument ''super()'' form is injected by the class body and needs no arguments.
+.func super(cls, obj)
+..returns {super} a proxy for the next class in the search order`,
+);
+
+const builtinsCST = bkBody(builtinsAst, "core:builtins/builtins.bk");
 
 export const createBuiltinsModule = (vm: BackolonVM) => {
     const builtins = moduleHelper(
@@ -479,6 +781,19 @@ export const createBuiltinsModule = (vm: BackolonVM) => {
             macro: macroBuiltin,
             del: delBuiltin,
             export: exportBuiltin,
+            bytes: Bytes,
+            callable: callableBuiltin,
+            dir: dirBuiltin,
+            globals: globalsBuiltin,
+            locals: localsBuiltin,
+            hasattr: hasattrBuiltin,
+            eval: evalBuiltin,
+            help: helpBuiltin,
+            issubclass: issubclassBuiltin,
+            isinstance: isinstanceBuiltin,
+            property: propertyBuiltin,
+            classmethod: classmethodBuiltin,
+            super: superBuiltin,
             NotImplemented,
             Ellipsis,
             void: undefined,

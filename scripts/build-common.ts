@@ -10,17 +10,20 @@ import { BuildConfig } from "bun";
 const stdlibFallbackFix = {
     name: "stdlib-fallback-fix",
     setup(build: any) {
-        build.onLoad({ filter: /core\/[^\/]+\.ts$/ }, async (args: any) => {
-            return {
-                contents: (await Bun.file(args.path).text())
-                    .replace(/import.+?"node:fs";/, "// fs import removed")
-                    .replace(
-                        /readFileSync\(.+?\)/,
-                        '(() => { throw "unreachable" })()',
-                    ),
-                loader: "ts",
-            };
-        });
+        build.onLoad(
+            { filter: /(core\/[^\/]+|moduleHelper)\.ts$/ },
+            async (args: any) => {
+                return {
+                    contents: (await Bun.file(args.path).text())
+                        .replace(/import.+?"node:fs";/, "// fs import removed")
+                        .replace(
+                            /readFileSync\(.+?\)/,
+                            '(() => { throw "unreachable" })()',
+                        ),
+                    loader: "ts",
+                };
+            },
+        );
     },
 };
 

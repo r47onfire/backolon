@@ -44,3 +44,16 @@ prototypeDefaults<T, D>(self: (args: any[]) => T, defaults: D & { [K in string |
 **Parameters:**
 - `self: (args: any[]) => T`
 - `defaults: D & { [K in string | number | symbol]: K extends keyof T ? T[K] : unknown }`
+
+### `instanceofBypassingSymbolHasInstance`
+Same as `obj instanceof class_`, except it does _not_ check the
+`Symbol.hasInstance` override on the `class_`, so it only returns true when
+the `obj` is genuinely in the prototype chain of `class_`, and is not just a
+virtual duck-typed instance.
+```ts
+instanceofBypassingSymbolHasInstance<T>(obj: unknown, class_: (args: any[]) => T): obj is T
+```
+**Parameters:**
+- `obj: unknown`
+- `class_: (args: any[]) => T`
+**Returns:** `obj is T`

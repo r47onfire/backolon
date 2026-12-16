@@ -370,10 +370,11 @@ const optionImpl: FormImpl
 ```
 
 ### `thisImpl`
-A this form (`@name`, `@.(key)`): a reference to a member of the current
-`this`, which the enclosing lambda's invocation binds under THIS_KEY.
-Like an indexing, it evaluates to the member's reference, so it can be read
-or assigned through.
+A this form: bare `@` is the current `this` itself, which the enclosing
+lambda's invocation binds under THIS_KEY; `@name` and `@.(key)` are
+references to a member of it, like an indexing, so they can be read or
+assigned through. `@(key)` is the computed-key form. With no `this` in scope,
+all of them are the no_this error.
 ```ts
 const thisImpl: FormImpl
 ```
@@ -542,6 +543,5 @@ const withImpl: FormImpl
 `always @(names...) ... end`: reactive watchers. Only variable names can be
 watched -- only `Env` can store watchers, and it stores them per name. The
 body runs once at registration, then again whenever any watched name is
-assigned (watchers fire on assignment, not on `let`). The watchers are
 
 <!-- truncated -->

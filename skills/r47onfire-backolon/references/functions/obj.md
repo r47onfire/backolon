@@ -2,6 +2,43 @@
 
 ## obj
 
+### `oneArg`
+A signature of one required parameter with the given name.
+```ts
+oneArg<N>(name: N): Signature<[N], never, [], never>
+```
+**Parameters:**
+- `name: N`
+**Returns:** `Signature<[N], never, [], never>`
+
+### `twoArgs`
+A signature of two required parameters with the given names.
+```ts
+twoArgs<A, B>(a: A, b: B): Signature<[A, B], never, [], never>
+```
+**Parameters:**
+- `a: A`
+- `b: B`
+**Returns:** `Signature<[A, B], never, [], never>`
+
+### `oneOptArg`
+A signature of one optional parameter with the given name.
+```ts
+oneOptArg<N>(name: N): Signature<[N], never, [], never>
+```
+**Parameters:**
+- `name: N`
+**Returns:** `Signature<[N], never, [], never>`
+
+### `restArgs`
+A signature collecting every argument into one rest parameter.
+```ts
+restArgs<N>(name: N): Signature<[], N, [], never>
+```
+**Parameters:**
+- `name: N`
+**Returns:** `Signature<[], N, [], never>`
+
 ### `bool`
 ```ts
 bool(ctx: Context, value: any): TaskGen<boolean>

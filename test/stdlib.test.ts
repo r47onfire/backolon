@@ -168,6 +168,190 @@ describe("core:builtins", () => {
     });
 });
 
+describe("sorted", () => {
+    test("numbers sort numerically, strings lexicographically", () => {
+        const vm = makeVMWithBuiltins();
+        // numeric order, not the lexicographic order JS sort() defaults to
+        expect(evalIn(vm, "sorted([10, 2, 1, -3, 2.5, 2])")).toEqual([
+            -3, 1, 2, 2, 2.5, 10,
+        ]);
+        expect(evalIn(vm, "sorted(['banana', 'apple', '10', '2'])")).toEqual([
+            "10",
+            "2",
+            "apple",
+            "banana",
+        ]);
+        expect(evalIn(vm, "sorted(range(5, 0, -1))")).toEqual([1, 2, 3, 4, 5]);
+    });
+    test("empty, single, and input not mutated", () => {
+        const vm = makeVMWithBuiltins();
+        expect(evalIn(vm, "[sorted([]), sorted([], reverse: yes)]")).toEqual([
+            [],
+            [],
+        ]);
+        expect(evalIn(vm, "sorted([42])")).toEqual([42]);
+        expect(
+            evalIn(vm, "let a = [3, 1, 2]\nlet b = sorted(a)\n[a, b]"),
+        ).toEqual([
+            [3, 1, 2],
+            [1, 2, 3],
+        ]);
+    });
+    test("key orders by the key, applied once per item", () => {
+        const vm = makeVMWithBuiltins();
+        expect(
+            evalIn(
+                vm,
+                [
+                    "let seen = []",
+                    "let out = sorted(['bb', 'a', 'ccc'], key: fn(s)",
+                    "    seen.push(s)",
+                    "    #s",
+                    "end)",
+                    "[out, seen]",
+                ].join("\n"),
+            ),
+        ).toEqual([
+            ["a", "bb", "ccc"],
+            ["bb", "a", "ccc"],
+        ]);
+        // key and reverse may also be given positionally
+        expect(
+            evalIn(vm, "sorted(['bb', 'a', 'ccc'], fn(s) #s end, yes)"),
+        ).toEqual(["ccc", "bb", "a"]);
+    });
+    test("stable, including under reverse", () => {
+        const vm = makeVMWithBuiltins();
+        const data = "let data = [[1, 'a'], [0, 'b'], [1, 'c'], [0, 'd']]\n";
+        // equal keys keep their original relative order...
+        expect(evalIn(vm, data + "sorted(data, key: fn(p) p.0 end)")).toEqual([
+            [0, "b"],
+            [0, "d"],
+            [1, "a"],
+            [1, "c"],
+        ]);
+        // ...also when descending: reverse flips the comparison,
+        // it does not reverse the ascending result
+        expect(
+            evalIn(vm, data + "sorted(data, key: fn(p) p.0 end, reverse: yes)"),
+        ).toEqual([
+            [1, "a"],
+            [1, "c"],
+            [0, "b"],
+            [0, "d"],
+        ]);
+        expect(evalIn(vm, "sorted([3, 1, 2], reverse: yes)")).toEqual([
+            3, 2, 1,
+        ]);
+    });
+    test("orders by a custom __lt__", () => {
+        const vm = makeVMWithBuiltins();
+        const mk =
+            "let mk = fn(x) [x: x, __lt__: fn(other) @x < other.x end] end\n";
+        expect(
+            evalIn(vm, mk + "sorted([mk(3), mk(1), mk(2)]) |*> it.x"),
+        ).toEqual([1, 2, 3]);
+        expect(
+            evalIn(
+                vm,
+                mk + "sorted([mk(3), mk(1), mk(2)], reverse: yes) |*> it.x",
+            ),
+        ).toEqual([3, 2, 1]);
+    });
+});
+
+describe("core:sort", () => {
+    const algorithms = ["mergesort", "insertion_sort", "heapsort", "quicksort"];
+    test("every algorithm sorts, with key and reverse", () => {
+        const vm = makeVMWithBuiltins();
+        for (const name of algorithms) {
+            const call = (args: string) =>
+                evalIn(vm, `let s = import "core:sort"\ns.${name}(${args})`);
+            expect(call("[10, 2, 1, -3, 2.5, 2]")).toEqual([
+                -3, 1, 2, 2, 2.5, 10,
+            ]);
+            expect(call("[]")).toEqual([]);
+            expect(call("[42]")).toEqual([42]);
+            expect(call("[3, 1, 2], reverse: yes")).toEqual([3, 2, 1]);
+            expect(call("['bb', 'a', 'ccc'], key: fn(s) #s end")).toEqual([
+                "a",
+                "bb",
+                "ccc",
+            ]);
+            // already sorted and reverse sorted inputs
+            expect(call("range(20)")).toEqual(
+                Array.from({ length: 20 }, (_, i) => i),
+            );
+            expect(call("range(20, 0, -1)")).toEqual(
+                Array.from({ length: 20 }, (_, i) => i + 1),
+            );
+            // input is not mutated
+            expect(
+                evalIn(
+                    vm,
+                    `let s = import "core:sort"\nlet a = [3, 1, 2]\nlet b = s.${name}(a)\n[a, b]`,
+                ),
+            ).toEqual([
+                [3, 1, 2],
+                [1, 2, 3],
+            ]);
+        }
+    });
+    test("mergesort and insertion_sort are stable under reverse", () => {
+        const vm = makeVMWithBuiltins();
+        const data =
+            "let s = import \"core:sort\"\nlet data = [[1, 'a'], [0, 'b'], [1, 'c'], [0, 'd']]\n";
+        for (const name of ["mergesort", "insertion_sort"]) {
+            expect(
+                evalIn(vm, data + `s.${name}(data, key: fn(p) p.0 end)`),
+            ).toEqual([
+                [0, "b"],
+                [0, "d"],
+                [1, "a"],
+                [1, "c"],
+            ]);
+            expect(
+                evalIn(
+                    vm,
+                    data + `s.${name}(data, key: fn(p) p.0 end, reverse: yes)`,
+                ),
+            ).toEqual([
+                [1, "a"],
+                [1, "c"],
+                [0, "b"],
+                [0, "d"],
+            ]);
+        }
+    });
+});
+
+describe("vars, dir, globals, locals", () => {
+    test("vars is identity for objects, dir is Reflect.ownKeys", () => {
+        const vm = makeVMWithBuiltins();
+        expect(
+            evalIn(
+                vm,
+                "let o = [x: 1, y: 2]\n[vars(o) == o, dir(o), dir([10, 20])]",
+            ),
+        ).toEqual([true, ["x", "y"], ["0", "1", "length"]]);
+    });
+    test("globals and locals are the actual Envs, mutations visible", () => {
+        const vm = makeVMWithBuiltins();
+        expect(
+            evalIn(
+                vm,
+                [
+                    "globals().injected = 5",
+                    "let f = fn() locals().y = 7; [y, locals() == globals()] end",
+                    "[injected, f(), dir().includes('injected')]",
+                ].join("\n"),
+            ),
+        ).toEqual([5, [7, false], true]);
+        // vars() with no argument is locals()
+        expect(evalIn(vm, "vars() == locals()")).toBe(true);
+    });
+});
+
 describe("core:sys", () => {
     test("audit", () => {
         const vm = makeVMWithBuiltins();
@@ -401,5 +585,76 @@ describe("LazyBuiltinModule", () => {
         const sys = vm.getModule(new URL("core:sys"))!;
         expect(evalIn(vm, 'import("core:sys")')).toBe(sys);
         expect(evalIn(vm, 'import("core:sys")')).toBe(sys);
+    });
+});
+
+describe("misc builtins", () => {
+    test("bytes", () => {
+        const vm = makeVMWithBuiltins();
+        expect(
+            evalIn(
+                vm,
+                `let b = bytes::("hi")
+[b.0, b.1, #b, repr(b), b == bytes::([104, 105]), 104 in b,
+ #bytes::(3), bytes::([65]).__str__()]`
+            )
+        ).toEqual([104, 105, 2, "bytes([0x68, 0x69])", true, true, 3, "A"]);
+    });
+
+    test("callable, hasattr, eval", () => {
+        const vm = makeVMWithBuiltins();
+        expect(
+            evalIn(
+                vm,
+                `[callable(print), callable(fn() 1 end), callable(5),
+ hasattr([a: 1], "a"), hasattr([a: 1], "b"), eval("1 + 2"),
+ eval("let q = 5; q * 2")]`
+            )
+        ).toEqual([true, true, false, true, false, 3, 10]);
+    });
+
+    test("help", () => {
+        const vm = makeVMWithBuiltins();
+        const listing = evalIn(vm, "help()");
+        expect(listing).toContain("print");
+        expect(evalIn(vm, "help(print)")).toContain("print");
+        expect(
+            evalIn(
+                vm,
+                `class P
+  "A point."
+  let m = fn() 2 end
+end
+help P`
+            )
+        ).toContain("A point.");
+    });
+
+    test("math and random modules import", () => {
+        const vm = makeVMWithBuiltins();
+        expect(
+            evalIn(
+                vm,
+                `let math = import "core:math"
+[math.floor(1.7), math.pi > 3.14, math.sqrt(16)]`
+            )
+        ).toEqual([1, true, 4]);
+        const seeded = evalIn(
+            vm,
+            `let random = import "core:random"
+random.seed 42
+[random.random(), random.random()]`
+        );
+        const again = evalIn(
+            makeVMWithBuiltins(),
+            `let random = import "core:random"
+random.seed 42
+[random.random(), random.random()]`
+        );
+        expect(seeded).toEqual(again);
+        for (const value of seeded) {
+            expect(value).toBeGreaterThanOrEqual(0);
+            expect(value).toBeLessThan(1);
+        }
     });
 });

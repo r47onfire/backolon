@@ -61,14 +61,20 @@ export let reversed = fn(iterable)
     out
 end
 
-export let sorted = fn(iterable)
+export let sorted = fn(iterable, key = (), reverse = no)
     "The items of iterable as a list, in sorted order. The input is not changed.
-.func sorted(iterable)
+The sort is stable: items that compare equal keep their original relative
+order, including when reverse is set. Items are ordered with the ''<'' operator,
+so they (or their keys) must be orderable with ''<''. This is
+[[mergesort#core:sort.mergesort]] from [[core:sort]]; see that module for
+other algorithms.
+.func sorted(iterable, key, reverse)
 ..param {iterable<T>} iterable - the items to sort
-..returns {array<T>} the items in ascending order"
-    let out = [...iterable]
-    out.sort() ## TODO - use native compare methods
-    out
+..param {function} [key=()] - applied to each item once to get the value it is ordered by; () orders by the items themselves
+..param {boolean} [reverse=no] - order descending instead of ascending
+..returns {array<T>} the items in ascending order, or descending if reverse"
+    let sort = import "core:sort" ## essentially lazy import by importing it inside the function
+    sort.mergesort iterable, key: key, reverse: reverse
 end
 
 export let map = fn(f, iterable)

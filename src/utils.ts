@@ -90,3 +90,16 @@ export const prototypeDefaults = <T extends object, D extends object>(
         Object.getOwnPropertyDescriptors(defaults),
     );
 };
+
+/**
+ * Same as `obj instanceof class_`, except it does _not_ check the
+ * `Symbol.hasInstance` override on the `class_`, so it only returns true when
+ * the `obj` is genuinely in the prototype chain of `class_`, and is not just a
+ * virtual duck-typed instance.
+ */
+export const instanceofBypassingSymbolHasInstance = <T>(
+    obj: unknown,
+    class_: abstract new (...args: any[]) => T,
+): obj is T => {
+    return Function.prototype[Symbol.hasInstance].call(class_, obj);
+};

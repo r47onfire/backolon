@@ -20,7 +20,6 @@ set since that expects the value to be evaluated first; the
 default assign does that and then passes it to set.)
 - `__del__: Builtin<Signature<[], never, [], never>, any>` — Default: dispatch directly to del.
 **Methods:**
-- `isRealRef<T>(obj: unknown, class_: (args: any[]) => T): obj is T`
 - `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is
 considered a Ref.
 - `get(ctx: Context): TaskGen<any>` — Read this location's current value.

@@ -23,7 +23,6 @@ default assign does that and then passes it to set.)
 - `hasThis: boolean` — True if this reference can supply a "this" context.
 - `this_: unknown` — The value of the reference's "this" context, if hasThis is true.
 **Methods:**
-- `isRealRef<T>(obj: unknown, class_: (args: any[]) => T): obj is T`
 - `[hasInstance](x: unknown): x is { __get__: unknown; __set__: unknown }` — Ref is normally duck typed - anything with a `__get__` and `__set__` is
 considered a Ref.
 - `assign(ctx: Context, form: CSTNode<any>): TaskGen<any>` — Default: evaluate the form, store the value, and return it (assignment is

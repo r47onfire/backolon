@@ -34,7 +34,6 @@ set since that expects the value to be evaluated first; the
 default assign does that and then passes it to set.)
 - `__del__: Builtin<Signature<[], never, [], never>, any>` — Default: dispatch directly to del.
 **Methods:**
-- `isRealRef<T>(obj: unknown, class_: (args: any[]) => T): obj is T`
 - `get(): TaskGen<any>` — Read this location's current value.
 - `set(): TaskGen<void>` — A computed write (compound assignment, destructuring) is discarded.
 - `assign(): TaskGen<any>` — Default: evaluate the form, store the value, and return it (assignment is

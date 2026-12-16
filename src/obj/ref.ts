@@ -103,13 +103,6 @@ export abstract class Ref {
             Reflect.has(x, "__set__")
         );
     }
-
-    static isRealRef<T extends Ref = Ref>(
-        obj: unknown,
-        class_: abstract new (...args: any[]) => T = Ref as any,
-    ): obj is T {
-        return Function.prototype[Symbol.hasInstance].call(class_, obj);
-    }
 }
 
 /** A reference to a variable: reads and writes go through the Env. */

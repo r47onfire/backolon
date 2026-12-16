@@ -18,6 +18,41 @@ createGrammarModule(vm: BackolonVM): LazyBuiltinModule
 - `vm: BackolonVM`
 **Returns:** `LazyBuiltinModule`
 
+### `forceToNumber`
+`value` as a double, or undefined if it is not a number at all.
+```ts
+forceToNumber(value: unknown): number | undefined
+```
+**Parameters:**
+- `value: unknown`
+**Returns:** `number | undefined`
+
+### `createMathModule`
+```ts
+createMathModule(vm: BackolonVM): LazyBuiltinModule
+```
+**Parameters:**
+- `vm: BackolonVM`
+**Returns:** `LazyBuiltinModule`
+
+### `createRandomModule`
+```ts
+createRandomModule(vm: BackolonVM): LazyBuiltinModule
+```
+**Parameters:**
+- `vm: BackolonVM`
+**Returns:** `LazyBuiltinModule`
+
+### `createSortModule`
+The `core:sort` module: mergesort, insertion_sort, heapsort, and quicksort,
+written in Backolon in sort.bk. This file is only the shim that embeds it.
+```ts
+createSortModule(vm: BackolonVM): LazyBuiltinModule
+```
+**Parameters:**
+- `vm: BackolonVM`
+**Returns:** `LazyBuiltinModule`
+
 ### `createSysModule`
 ```ts
 createSysModule(vm: BackolonVM): LazyBuiltinModule
@@ -46,3 +81,17 @@ moduleHelper<T>(vm: BackolonVM, modName: string, bindings: Record<T, any>, docs:
 - `loadBody: () => CSTNode<any>` (optional)
 - `exports: Iterable<string>` — default: `...`
 **Returns:** `LazyBuiltinModule`
+
+### `bkBody`
+The loadBody thunk for a module written in Backolon: pass the `.bk` import
+and the module's URL. Bundled, the .bk plugin already turned the file into a
+frozen CST and its lazy export is the thunk; unbundled, the import is the
+file's path, parsed here at most once per process (parsing per VM wastes a
+LOT of time, especially in tests that create a new VM per test).
+```ts
+bkBody(bkAst: unknown, url: string): () => CSTNode<any>
+```
+**Parameters:**
+- `bkAst: unknown`
+- `url: string`
+**Returns:** `() => CSTNode<any>`

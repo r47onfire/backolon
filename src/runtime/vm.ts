@@ -26,6 +26,9 @@ import { loadModuleText } from "./modules/loader";
 import { currentModule, LazyBuiltinModule, Module } from "./modules/module";
 import { createBuiltinsModule } from "./stdlib/core/builtins";
 import { createGrammarModule } from "./stdlib/core/grammar";
+import { createMathModule } from "./stdlib/core/math";
+import { createRandomModule } from "./stdlib/core/random";
+import { createSortModule } from "./stdlib/core/sort";
 import { createSysModule } from "./stdlib/core/sys";
 import { TaskEvents } from "./taskEvents";
 import { handleError, upgradeError } from "./trycatch";
@@ -50,6 +53,9 @@ export abstract class BackolonVM extends EventDispatcher<
         this.builtins = createBuiltinsModule(this);
         createSysModule(this);
         createGrammarModule(this);
+        createMathModule(this);
+        createRandomModule(this);
+        createSortModule(this);
         // Force the builtins module to be loaded.
         const task = new Task(this, "__builtins__", 0);
         task.gen = this.builtins.ensureLoaded(

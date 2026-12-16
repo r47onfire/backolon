@@ -1,10 +1,11 @@
 import { CSTNode } from "@r47onfire/nebula";
 import type { Documented } from "../doc";
-import { NotImplementedError } from "../errors/classes";
+import { BTypeError, NotImplementedError } from "../errors/classes";
 import type { Context, Env, TaskGen } from "../runtime";
 import { AnyTuple, Identifier, prototypeDefaults, Tuple } from "../utils";
 import { CallableClass } from "./callable_class";
 import type { HasRepr, WrapperClass } from "./protocol";
+import { handleError } from "../runtime/trycatch";
 
 /**
  * How a callable takes its arguments: although it isn't actually implemented
@@ -99,12 +100,29 @@ export type SignatureToParameters<T extends Signature> =
           ]
         : never;
 
+/** A signature of one required parameter with the given name. */
+export const oneArg = <N extends string>(
+    name: N,
+): Signature<[N], never, [], never> =>
+    ({
+        head: [name],
+        tail: [],
+        byName: { [name]: { kind: "normal" } },
+    }) as Signature<[N], never, [], never>;
+
+/** A signature of two required parameters with the given names. */
+export const twoArgs = <A extends string, B extends string>(
+    a: A,
+    b: B,
+): Signature<[A, B], never, [], never> =>
+    ({
+        head: [a, b],
+        tail: [],
+        byName: { [a]: { kind: "normal" }, [b]: { kind: "normal" } },
+    }) as Signature<[A, B], never, [], never>;
+
 /** The signature of a callable that takes two positional arguments. */
-export const TWO_ARGS_SIG: Signature<["a", "b"], never, [], never> = {
-    head: ["a", "b"],
-    tail: [],
-    byName: { a: { kind: "normal" }, b: { kind: "normal" } },
-};
+export const TWO_ARGS_SIG = twoArgs("a", "b");
 
 /** The signature of a callable that takes no arguments at all. */
 export const NO_ARGS_SIG: Signature<[], never, [], never> = {
@@ -117,39 +135,43 @@ export const NO_ARGS_SIG: Signature<[], never, [], never> = {
  * The signature of a binary operator: one positional parameter, `arg` (the
  * other side is passed as the `this` value).
  */
-export const ONE_ARG_SIG: Signature<["arg"], never, [], never> = {
-    head: ["arg"],
-    tail: [],
-    byName: { arg: { kind: "normal" } },
-};
+export const ONE_ARG_SIG = oneArg("arg");
 
 /** The signature of a grammar handle: one positional parameter, `node`. */
-export const ONE_NODE_SIG: Signature<["node"], never, [], never> = {
-    head: ["node"],
-    tail: [],
-    byName: { node: { kind: "normal" } },
-};
+export const ONE_NODE_SIG = oneArg("node");
+
+/** A signature of one optional parameter with the given name. */
+export const oneOptArg = <N extends string>(
+    name: N,
+): Signature<[N], never, [], never> =>
+    ({
+        head: [name],
+        tail: [],
+        byName: { [name]: { kind: "normal", opt: true } },
+    }) as Signature<[N], never, [], never>;
 
 /**
  * The signature of a function with one argument but it's optional and defaults
  * to undefined.
  */
-export const ONE_ARG_OPT_SIG: Signature<["arg"], never, [], never> = {
-    head: ["arg"],
-    tail: [],
-    byName: { arg: { kind: "normal", opt: true } },
-};
+export const ONE_ARG_OPT_SIG = oneOptArg("arg");
+
+/** A signature collecting every argument into one rest parameter. */
+export const restArgs = <N extends string>(
+    name: N,
+): Signature<[], N, [], never> =>
+    ({
+        head: [],
+        tail: [],
+        posRest: name,
+        byName: { [name]: { kind: "normal" } },
+    }) as Signature<[], N, [], never>;
 
 /**
  * The signature of a raw function, called through its `__call__`: every
  * argument is collected into the `arguments` positional rest parameter.
  */
-export const ARGUMENTS_SIG: Signature<[], "arguments", [], never> = {
-    head: [],
-    tail: [],
-    posRest: "arguments",
-    byName: { arguments: { kind: "normal" } },
-};
+export const ARGUMENTS_SIG = restArgs("arguments");
 
 /**
  * A real function, ready to be wrapped in a {@link Builtin}: it is called with

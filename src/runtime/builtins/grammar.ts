@@ -46,6 +46,7 @@ import {
     bodyExprsImpl,
     callImpl,
     cascadeImpl,
+    classImpl,
     collectionCapture,
     collectionDestructure,
     collectionValue,
@@ -259,6 +260,7 @@ A block expression or a simple expression.
             rule("trycatch"),
             rule("with"),
             rule("fn"),
+            rule("class"),
             rule("always"),
         ),
     },
@@ -554,6 +556,65 @@ If the body's first element is a pure literal string, it is the function's docst
             ),
         ),
         run: makeFormFunc(fnImpl),
+    },
+    class: {
+        doc: `Creates a class.
+''class Name(Base) ... end'' defines Name inheriting from Base; the bases and the name are both optional, and bases may be Backolon classes or plain Javascript classes. The body runs in its own scope: ''let'' bindings become class attributes, installed as descriptors on the class's prototype, and methods are ''let name = fn(...) ... end'' using ''@'' for the receiver and ''@member'' for its members. A class is a real Javascript constructor function: construct an instance with ''Name::(args)'' (plain Javascript ''new''), which calls ''__init__'' if defined, or the first Javascript base's constructor if there is no ''__init__''. Multiple inheritance searches depth-first, first parent first, live, so patching a parent class affects existing subclass instances. ''super()'' inside a method continues that search after the defining class. If the body's first element is a pure literal string, it is the class's docstring.
+.parent block_expr
+.injected super() - proxy continuing the attribute search after the defining class`,
+        def: ssep(
+            rule("blank"),
+            kw("keyword", "class"),
+            cut(2),
+            seq(
+                // the name is optional, but a body starting with a
+                // keyword form must not have that keyword taken as
+                // the name
+                opt(
+                    seq(
+                        lookahead(
+                            false,
+                            alt(
+                                kw("keyword", "let"),
+                                kw("keyword", "if"),
+                                kw("keyword", "while"),
+                                kw("keyword", "for"),
+                                kw("keyword", "try"),
+                                kw("keyword", "with"),
+                                kw("keyword", "do"),
+                                kw("keyword", "begin"),
+                                kw("keyword", "class"),
+                            ),
+                        ),
+                        rule("name"),
+                    ),
+                ),
+                opt(rule("class_bases")),
+                rule("body_exprs", kw("keyword", "end"), yes()),
+            ),
+        ),
+        run: makeFormFunc(classImpl),
+    },
+    class_bases: {
+        doc: `The parenthesized base classes of a class definition.
+.parent class`,
+        def: seq(
+            op("punctuation", "("),
+            cut(2),
+            joined(
+                ignored(
+                    seq(
+                        opt(rule("blank_sameline")),
+                        rule("comma"),
+                        opt(rule("blank_sameline")),
+                    ),
+                ),
+                rule("expr"),
+                false,
+                false,
+            ),
+            op("punctuation", ")"),
+        ),
     },
     always: {
         doc: `A reactive block.
@@ -1838,7 +1899,6 @@ See [[quote]].
             rule("quote"),
             rule("unquote"),
             rule("unquote_splicing"),
-            rule("this"),
             rule("block"),
             rule("ref"),
             rule("deref"),
@@ -1938,9 +1998,25 @@ By default, always fails, but other modules may add options.
     },
     this: {
         doc: `This-reference.
-The receiver of the enclosing method or cascade section. Errors when there is no this.
-.parent func_prefix_op`,
-        def: op("operator", "@"),
+Bare ''@'' is the receiver of the enclosing method itself; ''@name'' and ''@.(key)'' are references to its members, and ''@(key)'' is the computed-key form. Errors when there is no this. Infix ''@'' between two operands is [[matmul]], not this.
+.parent atom`,
+        def: seq(
+            op("operator", "@"),
+            opt(
+                seq(
+                    opt(rule("blank_sameline")),
+                    alt(
+                        seq(
+                            rule("option"),
+                            opt(rule("blank_sameline")),
+                            rule("member"),
+                        ),
+                        rule("par_exp"),
+                        rule("name"),
+                    ),
+                ),
+            ),
+        ),
         run: makeFormFunc(thisImpl),
     },
     block: {
@@ -2002,6 +2078,7 @@ See [''Symbol()''](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Refer
             rule("quasiquote"),
             rule("reader_macro"),
             rule("par_exp"),
+            rule("this"),
             rule("name"),
             rule("strong_block"),
         ),

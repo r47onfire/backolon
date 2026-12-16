@@ -16,4 +16,5 @@ export interface BackolonAuditEvents {
     object_set_prop: [key: PropertyKey, o: any, value: any];
     object_del_prop: [key: PropertyKey, o: any];
     loop_check: number;
+    eval: [source: any];
 }

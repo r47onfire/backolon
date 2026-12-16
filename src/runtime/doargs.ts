@@ -204,6 +204,7 @@ export function* doargs<P extends Signature>(
     // ---- evaluation pass: in source order, each argument is processed the
     // way its parameter's kind demands.
     const bound = new Map<Identifier, any>();
+    // TODO: this only records the last one in the case of a rest parameter
     const boundForms = new Map<Identifier, CSTNode<any> | undefined>();
     const pool: any[] = [];
     // Parallel to the pool: true for items that arrived as computed values

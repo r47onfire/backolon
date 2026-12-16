@@ -1,5 +1,8 @@
-import type { CSTNode } from "@r47onfire/nebula";
+import { type CSTNode, parseToCST } from "@r47onfire/nebula";
+import { condenseCST } from "@r47onfire/nebula/compile";
 import { keys } from "lib0/object";
+import { readFileSync } from "node:fs";
+import { backolonGrammar } from "../builtins/grammar";
 import type { Documented } from "../../doc";
 import { NativelyCallable } from "../../obj/builtin_function";
 import { Identifier, objectEntries, Writable } from "../../utils";
@@ -54,4 +57,33 @@ export const moduleHelper = <T extends Identifier>(
             (value as Writable<Documented>).__doc__ = doc;
     }
     return mod;
+};
+
+// Provided by build script
+declare global {
+    const BUNDLE: boolean | undefined;
+}
+
+/**
+ * The loadBody thunk for a module written in Backolon: pass the `.bk` import
+ * and the module's URL. Bundled, the .bk plugin already turned the file into a
+ * frozen CST and its lazy export is the thunk; unbundled, the import is the
+ * file's path, parsed here at most once per process (parsing per VM wastes a
+ * LOT of time, especially in tests that create a new VM per test).
+ */
+export const bkBody = (bkAst: unknown, url: string): (() => CSTNode<any>) => {
+    if (typeof BUNDLE !== "undefined" && BUNDLE)
+        return bkAst as () => CSTNode<any>;
+    let cached: CSTNode<any> | undefined;
+    return () =>
+        (cached ??= condenseCST(
+            parseToCST(
+                readFileSync(bkAst as string, "utf8"),
+                new URL(url),
+                0,
+                "exprs",
+                backolonGrammar,
+                "exprs",
+            ),
+        ));
 };

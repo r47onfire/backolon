@@ -82,6 +82,18 @@ export type BackolonErrorArgs = {
     "backolon.grammar.bad_reader_macro_name": [name: string];
     "backolon.grammar.bad_rule": [obj: any];
     "backolon.repr.not_a_string": [obj: any];
+    "backolon.class.not_callable": [name: string];
+    "backolon.class.bad_new": [name: string];
+    "backolon.class.no_init": [name: string];
+    "backolon.class.bad_base": [base: any];
+    "backolon.class.bad_super": [args: any];
+    "backolon.class.super_no_class": [obj: any];
+    "backolon.class.not_a_class": [a: any, b: any];
+    "backolon.class.no_getter": [];
+    "backolon.class.no_setter": [];
+    "backolon.class.no_deleter": [];
+    "backolon.vars.no_vars": [obj: any];
+    "backolon.eval.bad_source": [source: any];
 };
 
 export type BackolonErrorMessageKey = keyof BackolonErrorArgs;
@@ -206,4 +218,19 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
         "cannot remove the only alternative of {0}",
     "backolon.grammar.bad_rule": "bad \\rule\\{...\\}: {0}",
     "backolon.repr.not_a_string": "{0|type}.__repr__() must return a string",
+    "backolon.class.not_callable":
+        "construct class {0} with ::(), not by calling it (this isn't Python!)",
+    "backolon.class.bad_new": "__new__ of class {0} must return an object",
+    "backolon.class.no_init": "class {0} takes no constructor arguments",
+    "backolon.class.bad_base": "{0|type} can't be inherited from",
+    "backolon.class.bad_super":
+        "super() needs no arguments inside a method, or (class, object)",
+    "backolon.class.super_no_class": "{0|type} has no class for super()",
+    "backolon.class.not_a_class":
+        "issubclass/isinstance arguments must be classes",
+    "backolon.class.no_getter": "property is not readable",
+    "backolon.class.no_setter": "property is not writable",
+    "backolon.class.no_deleter": "property is not deletable",
+    "backolon.vars.no_vars": "{0|type} has no vars",
+    "backolon.eval.bad_source": "eval() needs a string or form, not {0|type}",
 });

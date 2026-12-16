@@ -372,15 +372,14 @@ describe.each(objectEntries(TESTS))("%s", (_, list) => {
 });
 
 describe("error nodes", () => {
-    // "@" is the reference operator with a missing operand: one error covering just the "@"
+    // bare "@" is this: it parses cleanly as a this form with no member
     test("@", () => {
         const text = "@";
         const cst = parse(text);
         expect(cst.span.end).toBe(text.length);
         checkSource(cst, text);
-        const errors = errorNodes(cst);
-        expect(errors).toHaveLength(1);
-        expect([errors[0]!.span.begin, errors[0]!.span.end, errors[0]!.text]).toEqual([0, 1, "@"]);
+        expect(errorNodes(cst)).toHaveLength(0);
+        expect(toAST(cst)).toEqual(["exprs", ["this"]]);
     });
     // "(+)" is invalid since + needs at least an argument after it
     test("(+)", () => {

@@ -1,0 +1,60 @@
+import { Documented } from "../doc";
+import { prototypeDefaults } from "../utils";
+import { Builtin, NO_ARGS_SIG, ONE_ARG_SIG } from "./builtin_function";
+
+/**
+ * `bytes`: an immutable-ish byte string, a Uint8Array subclass. Construct with
+ * `bytes::("text")` (UTF-8), `bytes::([104, 105])`, `bytes::(iterable)`, or
+ * `bytes::(length)` for zero bytes.
+ */
+export class Bytes extends Uint8Array implements Documented {
+    constructor(source?: string | number | Iterable<number> | ArrayBufferLike) {
+        if (typeof source === "string") super(new TextEncoder().encode(source));
+        else if (typeof source === "number") super(source);
+        else if (source === undefined) super(0);
+        else if (ArrayBuffer.isView(source))
+            super(
+                new Uint8Array(
+                    source.buffer,
+                    source.byteOffset,
+                    source.byteLength,
+                ),
+            );
+        else super(source as Iterable<number>);
+    }
+    declare __repr__: Builtin<typeof NO_ARGS_SIG, string>;
+    declare __str__: Builtin<typeof NO_ARGS_SIG, string>;
+    declare __len__: Builtin<typeof NO_ARGS_SIG, number>;
+    declare __eq__: Builtin<typeof ONE_ARG_SIG, boolean>;
+    declare __contains__: Builtin<typeof ONE_ARG_SIG, boolean>;
+    declare __doc__: string;
+    static {
+        prototypeDefaults(this, {
+            __repr__: new Builtin(function* (this: Bytes) {
+                const hex = [...this].map(
+                    (byte) => `0x${byte.toString(16).padStart(2, "0")}`,
+                );
+                return `bytes([${hex.join(", ")}])`;
+            }, NO_ARGS_SIG),
+            __str__: new Builtin(function* (this: Bytes) {
+                return new TextDecoder().decode(this);
+            }, NO_ARGS_SIG),
+            __len__: new Builtin(function* (this: Bytes) {
+                return this.length;
+            }, NO_ARGS_SIG),
+            __eq__: new Builtin(function* (this: Bytes, _ctx, other: any) {
+                return (
+                    other instanceof Uint8Array &&
+                    other.length === this.length &&
+                    this.every((byte, i) => byte === other[i])
+                );
+            }, ONE_ARG_SIG),
+            __contains__: new Builtin(function* (this: Bytes, _ctx, what: any) {
+                return typeof what === "number" && this.includes(what);
+            }, ONE_ARG_SIG),
+            __doc__: `A byte string (a Uint8Array). Construct with ''bytes::("text")'' (UTF-8), ''bytes::([104, 105])'', any iterable of byte values, or ''bytes::(length)'' for zero bytes. Index with ''.0'', length with ''#b''.
+.class
+..param {string | iterable | number} [source] - text, byte values, or a length`,
+        });
+    }
+}

@@ -331,6 +331,7 @@ events may be registered by index signature.
 - `object_set_prop: [key: PropertyKey, o: any, value: any]`
 - `object_del_prop: [key: PropertyKey, o: any]`
 - `loop_check: number`
+- `eval: [source: any]`
 
 ### `TaskEvents`
 Map of the lifecycle events that a Task can emit.
@@ -377,6 +378,5 @@ The parameters are:
 - The target expression that is being assigned or declared into
 - The (already evaluated) value being destructured
 - Whether new variables should be declared (true for a declaration, false
-  for an assignment)
 
 <!-- truncated -->
