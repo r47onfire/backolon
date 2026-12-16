@@ -1,18 +1,6 @@
 import { IconButton } from "./icons";
 
 /**
- * Bun's CSS bundler cannot parse scroll-state() yet; unsupported browsers
- * ignore both rules and the JS toggle below covers them.
- */
-document.head.append(
-    <style>
-        {
-            "html{container-type:scroll-state;container-name:page-scroller}@container page-scroller scroll-state(scrollable:top){.return-to-top{opacity:1;visibility:visible;pointer-events:auto}}"
-        }
-    </style>,
-);
-
-/**
  * Floating return-to-top button: hidden until the page is scrolled.
  *
  * Which element scrolls depends on the page: the window on both the REPL and
@@ -49,10 +37,6 @@ export const ReturnToTop = (): HTMLButtonElement => {
         return null;
     };
 
-    const cssShowsForPageScroll =
-        typeof CSS !== "undefined" &&
-        CSS.supports("container-type: scroll-state");
-
     const update = () => {
         const pageScrolled = Math.max(
             window.scrollY,
@@ -61,8 +45,7 @@ export const ReturnToTop = (): HTMLButtonElement => {
         const innerScrolled = Math.max(0, ...positions.values());
         button.classList.toggle(
             "visible",
-            innerScrolled > 400 ||
-                (!cssShowsForPageScroll && pageScrolled > 400),
+            innerScrolled > 400 || pageScrolled > 400,
         );
     };
 
@@ -82,7 +65,7 @@ export const ReturnToTop = (): HTMLButtonElement => {
     const onScroll = (event: Event) => {
         const scroller = findWholePageScroller(event.target);
         // positions tracks inner scrollers only; page scroll is read
-        // directly in update() (and shown by CSS where supported).
+        // directly in update().
         if (
             scroller &&
             scroller !== document.scrollingElement &&
