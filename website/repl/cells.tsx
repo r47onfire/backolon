@@ -389,18 +389,7 @@ export const insertCell = (
             onClick={() => entry.run()}
         />
     ) as HTMLButtonElement;
-    const toggleButton = (
-        <IconButton
-            icon="markdown"
-            title="Toggle cell type (code / markdown)"
-            onClick={() =>
-                setCellType(
-                    entry,
-                    entry.cellType === "markdown" ? "code" : "markdown",
-                )
-            }
-        />
-    ) as HTMLButtonElement;
+    const toggleButton = (<span />) as HTMLButtonElement; // Will be replaced later
 
     const entry: CellEntry = {
         element: undefined as unknown as HTMLElement,

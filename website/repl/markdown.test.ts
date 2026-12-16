@@ -45,15 +45,11 @@ describe("markdown cells", () => {
             ]),
         ).toBeUndefined();
         expect(
-            notebookTitle([
-                cell("markdown", "paragraph to start\n\n# Later"),
-            ]),
+            notebookTitle([cell("markdown", "paragraph to start\n\n# Later")]),
         ).toBeUndefined();
-        expect(
-            notebookTitle([
-                cell("markdown", "# Real *Title* `code`"),
-            ]),
-        ).toBe("Real Title code");
+        expect(notebookTitle([cell("markdown", "# Real *Title* `code`")])).toBe(
+            "Real Title code",
+        );
         expect(notebookTitle([cell("code", "1")])).toBeUndefined();
         expect(notebookTitle([cell("markdown", "no heading")])).toBeUndefined();
     });
