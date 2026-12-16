@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { notebookTitle, renderMarkdown } from "./markdown";
 import { parseNotebook, serializeNotebook } from "./nbformat";
+import { highlightMarkdownSource } from "./prism_shim";
 
 const cell = (cellType: "code" | "markdown", value: string) => ({
     cellType,
@@ -40,9 +41,17 @@ describe("markdown cells", () => {
         expect(
             notebookTitle([
                 cell("code", "# not prose"),
-                cell("markdown", "intro\n\n## sub\n"),
-                cell("markdown", "# Real *Title* `code`\n\nbody"),
                 cell("markdown", "# Later"),
+            ]),
+        ).toBeUndefined();
+        expect(
+            notebookTitle([
+                cell("markdown", "paragraph to start\n\n# Later"),
+            ]),
+        ).toBeUndefined();
+        expect(
+            notebookTitle([
+                cell("markdown", "# Real *Title* `code`"),
             ]),
         ).toBe("Real Title code");
         expect(notebookTitle([cell("code", "1")])).toBeUndefined();
@@ -76,5 +85,24 @@ describe("markdown cells", () => {
         );
         expect(html).toContain('class="token keyword"');
         expect(html).toContain("&lt;b&gt;");
+    });
+
+    test("rendering: Prism highlights known languages, unknown plain", () => {
+        const js = renderMarkdown("```js\nconst x = 1;\n```");
+        expect(js).toContain('class="language-js"');
+        expect(js).toContain('<span class="token keyword">const</span>');
+        const py = renderMarkdown("```python\ndef f():\n    pass\n```");
+        expect(py).toContain('class="language-python"');
+        expect(py).toContain('<span class="token keyword">def</span>');
+        const unknown = renderMarkdown("```nosuchlang\n<b>bold</b>\n```");
+        expect(unknown).toContain('class="language-nosuchlang"');
+        expect(unknown).toContain("&lt;b&gt;bold&lt;/b&gt;");
+        expect(unknown).not.toContain('<span class="token');
+    });
+
+    test("markdown source highlighting for the editor", () => {
+        const html = highlightMarkdownSource("# Title\n\n**bold** `code`\n");
+        expect(html).toContain('class="token title important"');
+        expect(html).toContain('class="token bold"');
     });
 });

@@ -30,31 +30,33 @@ import {
     type CellType,
     type NotebookCell,
 } from "./nbformat";
+import { highlightMarkdownSource } from "./prism_shim";
 import { saveToHash } from "./sharing";
 
-codeInput.registerTemplate(
-    "backolon",
-    new codeInput.Template(
-        (codeElement: HTMLElement) => {
-            // Why the hell does code-input-js append a newline??
-            const text = (codeElement.textContent ?? "").replace(/\n$/, "");
-            codeElement.innerHTML = highlightLinesToHTML(
-                text,
-                replModule.grammar,
-            );
-        },
-        false,
-        true,
-        false,
-        [
-            // blank out the instructions so the calculated height is 0
-            new Indent(true, 4, undefined, true, {
-                tabForIndentation: "",
-                tabForNavigation: "",
-            }),
-        ],
-    ),
-);
+const t = (name: string, highlight: (code: string) => string) =>
+    codeInput.registerTemplate(
+        name,
+        new codeInput.Template(
+            (codeElement: HTMLElement) => {
+                codeElement.innerHTML = highlight(
+                    // Why the hell does code-input-js append a newline??
+                    (codeElement.textContent ?? "").replace(/\n$/, ""),
+                );
+            },
+            false,
+            true,
+            false,
+            [
+                // blank out the instructions so the calculated height is 0
+                new Indent(true, 4, undefined, true, {
+                    tabForIndentation: "",
+                    tabForNavigation: "",
+                }),
+            ],
+        ),
+    );
+t("backolon", (text) => highlightLinesToHTML(text, replModule.grammar));
+t("markdown", highlightMarkdownSource);
 
 export const notebook = get("#notebook")!;
 
@@ -225,7 +227,7 @@ kernelHooks.inlineInput = inlineInput;
 export interface CellEntry {
     element: HTMLElement;
     cellType: CellType;
-    /** Code editor, or the markdown source textarea when markdown. */
+    /** Code editor, or the markdown source editor when markdown. */
     input: HTMLTextAreaElement;
     /** Rendered markdown view (markdown cells, when not editing). */
     rendered: HTMLElement;
@@ -352,11 +354,11 @@ export const insertCell = (
     const makeEditor = (type: CellType, value: string) => {
         const editor = (
             type === "markdown" ? (
-                <textarea
-                    class="markdown-input"
+                <code-input
+                    class="markdown-input code-input_autogrow_height code-input_wrap"
+                    template="markdown"
                     placeholder="Type markdown here; Ctrl+Enter renders it"
-                    rows="4"
-                ></textarea>
+                ></code-input>
             ) : (
                 <code-input
                     class="code-input_autogrow_height code-input_wrap"

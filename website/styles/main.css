@@ -958,24 +958,10 @@ html,
     font-size: 0.8rem;
 }
 
-/* Markdown cells: source textarea while editing, rendered prose otherwise */
-.markdown-input {
-    width: 100%;
-    box-sizing: border-box;
-    field-sizing: content;
-    font-family: monospace;
-    font-size: 0.95rem;
-    line-height: 1.5;
-    color: inherit;
-    background: none;
-    border: none;
-    padding: 0.8rem;
-    field-sizing: content;
-    min-height: 3.5rem;
-
-    &:focus {
-        outline: none;
-    }
+/* Markdown cells: highlighted source editor while editing, prose otherwise.
+   It is a code-input like code cells, but with no line-number gutter. */
+.cell code-input.markdown-input {
+    --padding-left: 0.8rem;
 }
 
 .markdown-rendered {
