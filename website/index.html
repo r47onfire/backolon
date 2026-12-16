@@ -76,12 +76,11 @@ form() ## -&gt; 3</code></pre>
                 <article>
                     <h2>Homoiconic</h2>
                     <p>
-                        Quote (<code>`</code>) turns a form into data -- a name
+                        Quote (<code>`</code>) turns a form into data. A name
                         becomes its text, a literal its value, anything else a
-                        block -- and <code>{...}</code> templates are
-                        quasiquotes that splice values in with <code>$</code>.
-                        Code is something your program can build, pass around,
-                        and evaluate.
+                        block. Quasiquote (<code>{...}</code>) templates splice
+                        values in with <code>$</code>. Code is something your
+                        program can build, pass around, and evaluate.
                     </p>
                 </article>
                 <article>
@@ -97,7 +96,7 @@ form() ## -&gt; 3</code></pre>
                 <article>
                     <h2>Protocols, Not Classes</h2>
                     <p>
-                        Behavior comes from Python-style dunder methods --
+                        Behavior comes from Python-style dunder methods &mdash;
                         <code>__call__</code>, <code>__new__</code>,
                         <code>__getattribute__</code>, <code>__add__</code>, and
                         friends. JavaScript values implement the same protocol
@@ -119,9 +118,9 @@ form() ## -&gt; 3</code></pre>
                     <p>
                         The VM emits audit events for property reads and writes,
                         JavaScript calls, and loop iterations. Hooks registered
-                        with <code>sys.add_audit_hook</code> can observe -- or
-                        police -- what a script does, such as stopping an
-                        infinite loop.
+                        with <code>sys.add_audit_hook</code> can observe (or
+                        police!) what a script does, such as automatically
+                        interrupting an infinite loop.
                     </p>
                 </article>
                 <article>
@@ -155,8 +154,7 @@ form() ## -&gt; 3</code></pre>
                     functions where traditional syntax falls short. Libraries
                     can ship new syntax alongside their functions, so a DSL
                     grows toward the problem domain instead of fighting the
-                    stock grammar -- and each module carries its own grammar, so
-                    extensions stay scoped to the code that asked for them.
+                    stock grammar.
                 </p>
             </section>
             <section class="content-block">
