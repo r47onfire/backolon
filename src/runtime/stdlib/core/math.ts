@@ -1,3 +1,4 @@
+import { isArray } from "lib0/array";
 import { StackEntryKind } from "../../../errors";
 import { BTypeError } from "../../../errors/classes";
 import {
@@ -41,7 +42,8 @@ const handleNaN = (
     argName: string,
     value: unknown,
 ) => {
-    const span = ctx.argForms?.get(argName)?.span;
+    const entry = ctx.argForms?.get(argName);
+    const span = (isArray(entry) ? entry[0] : entry)?.span;
     return handleError(
         span ? ctx.addTraceback(argName, span, StackEntryKind.PARAMETER) : ctx,
         new BTypeError("backolon.operator.unary.wrong_type", [funName, value]),

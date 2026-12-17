@@ -14,6 +14,7 @@ import {
 import { BoundRef, Ref } from "../obj/ref";
 import { RefWrapper } from "../obj/wrapper";
 import {
+    identifierRepr,
     instanceofBypassingSymbolHasInstance,
     isIdentifier,
     objectEntries,

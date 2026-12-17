@@ -4,10 +4,10 @@ import { id } from "lib0/function";
 import { BTypeError } from "../errors/classes";
 import { StackEntryKind } from "../errors/compress";
 import type { Signature, SignatureParam } from "../obj";
-import { RefWrapper } from "../obj/wrapper";
+import { Wrapper } from "../obj/wrapper";
 import { type Identifier, objectEntries } from "../utils";
 import { Block } from "./block";
-import type { Context } from "./context";
+import type { ArgForms, Context } from "./context";
 import { Env } from "./env";
 import { iterateAll } from "./iterate";
 import { handleError } from "./trycatch";
@@ -22,11 +22,10 @@ export const OPTIONS_KEY = Symbol(".options");
 
 /**
  * Bind a call's given arguments against the callee's signature and return the
- * bound values in signature order, together with the argument form each
- * parameter was bound from (by parameter name; null for a computed call, and no
- * entry for a parameter filled from a splat or a computed value), so a callee
- * can find an argument's location through {@link Context.argForms}. Given
- * arguments are processed one by one according to their parameter's kind;
+ * bound values in signature order, together with the argument forms each
+ * parameter was bound from (see {@link ArgForms}; null for a computed call), so
+ * a callee can find an argument's location through {@link Context.argForms}.
+ * Given arguments are processed one by one according to their parameter's kind;
  * defaults fill whatever is left.
  *
  * @see {@link Signature}
@@ -36,13 +35,13 @@ export function doargs<P extends Signature>(
     sig: P,
     args: readonly CSTNode<any>[],
     computed?: false,
-): TaskGen<[any[], ReadonlyMap<Identifier, CSTNode<any>> | null]>;
+): TaskGen<[any[], ArgForms | null]>;
 export function doargs<P extends Signature>(
     ctx: Context,
     sig: P,
     args: readonly any[],
     computed: true,
-): TaskGen<[any[], ReadonlyMap<Identifier, CSTNode<any>> | null]>;
+): TaskGen<[any[], ArgForms | null]>;
 export function* doargs<P extends Signature>(
     ctx: Context,
     { head, tail, byName, posRest, kwRest, closureEnv }: P,
@@ -107,8 +106,15 @@ export function* doargs<P extends Signature>(
     const isParam = (name: Identifier) =>
         name !== posRest && name !== kwRest && Reflect.has(byName, name);
 
-    const tbParam = (name: Identifier | undefined, location: Span) =>
-        ctx.addTraceback(name, location, StackEntryKind.PARAMETER);
+    const tbParam = (
+        name: Identifier | undefined,
+        location: Span | undefined,
+    ) => {
+        const span = location ?? ctx.callSite ?? undefined;
+        return span
+            ? ctx.addTraceback(name, span, StackEntryKind.PARAMETER)
+            : ctx;
+    };
 
     // ---- static pass: decide where everything goes before evaluating
     // anything, so a binding error is raised without side effects.
@@ -177,9 +183,7 @@ export function* doargs<P extends Signature>(
         const firstTooMany = given.find((g) => g.dest === null);
         if (firstTooMany) {
             return yield* handleError(
-                firstTooMany.form
-                    ? tbParam(undefined, firstTooMany.form.span)
-                    : ctx,
+                tbParam(undefined, firstTooMany.form?.span),
                 new BTypeError("backolon.call.too_many_arguments", [args]),
             );
         }
@@ -196,7 +200,7 @@ export function* doargs<P extends Signature>(
                 byName[g.dest]!.kind !== "normal"
             )
                 return yield* handleError(
-                    ctx,
+                    tbParam(g.dest, undefined),
                     new BTypeError("backolon.call.lazy_computed", g.value),
                 );
         }
@@ -204,8 +208,16 @@ export function* doargs<P extends Signature>(
     // ---- evaluation pass: in source order, each argument is processed the
     // way its parameter's kind demands.
     const bound = new Map<Identifier, any>();
-    // TODO: this only records the last one in the case of a rest parameter
-    const boundForms = new Map<Identifier, CSTNode<any> | undefined>();
+    // Explicitly-missing (hole) argument forms by parameter, so a missing
+    // required argument can blame the hole that was written for it.
+    const holeForms = new Map<Identifier, CSTNode<any>>();
+    const boundForms = new Map<
+        Identifier,
+        CSTNode<any> | readonly (CSTNode<any> | undefined)[] | undefined
+    >();
+    // Forms of the keyword-rest entries, in order (undefined for entries
+    // that arrived through a keyword splat).
+    const kwRestForms: (CSTNode<any> | undefined)[] = [];
     const pool: any[] = [];
     // Parallel to the pool: true for items that arrived as computed values
     // (a splat's items, a computed call's arguments) rather than as forms
@@ -218,6 +230,7 @@ export function* doargs<P extends Signature>(
     const kwRecord: Record<Identifier, any> = {};
 
     function* supply(
+        name: Identifier | undefined,
         param: SignatureParam,
         form: CSTNode<any>,
         inEnv: Env,
@@ -235,27 +248,31 @@ export function* doargs<P extends Signature>(
         if (param.kind === "block") return new Block([form], env);
         const value = yield* ctx.task.eval(
             form,
-            ctx.setEnv(env),
+            tbParam(name, form.span).setEnv(env),
             param.wrappers ?? [],
         );
-        // TODO: stop special-casing the RefWrapper here
-        return value instanceof RefWrapper ? value.ref : value;
+        return value instanceof Wrapper ? value.asReceived() : value;
     }
 
     for (let i = 0; i < given.length; i++) {
         const g = given[i]!;
         if (g.kind === "kw") {
             if (g.dest === REST) {
+                kwRestForms.push(computed ? undefined : g.form);
                 kwRecord[g.name!] = computed
                     ? g.value
                     : kwRest !== undefined
-                      ? yield* supply(byName[kwRest]!, g.form, ctx.env)
-                      : yield* ctx.task.eval(g.form, ctx, []);
+                      ? yield* supply(kwRest, byName[kwRest]!, g.form, ctx.env)
+                      : yield* ctx.task.eval(
+                            g.form,
+                            tbParam(g.name, g.form.span),
+                            [],
+                        );
             } else {
                 boundForms.set(g.dest!, g.form);
                 bound.set(
                     g.dest!,
-                    yield* supply(byName[g.dest!]!, g.form, ctx.env),
+                    yield* supply(g.dest!, byName[g.dest!]!, g.form, ctx.env),
                 );
             }
         } else if (g.kind === "pos") {
@@ -266,24 +283,38 @@ export function* doargs<P extends Signature>(
                         : computed
                           ? g.value
                           : posRest !== undefined
-                            ? yield* supply(byName[posRest]!, g.form, ctx.env)
-                            : yield* ctx.task.eval(g.form, ctx, []),
+                            ? yield* supply(
+                                  posRest,
+                                  byName[posRest]!,
+                                  g.form,
+                                  ctx.env,
+                              )
+                            : yield* ctx.task.eval(
+                                  g.form,
+                                  tbParam(undefined, g.form.span),
+                                  [],
+                              ),
                 );
                 poolFromValue.push(computed === true);
                 poolForms.push(computed ? undefined : g.form);
             } else if (g.hole) {
                 // the parameter is claimed, but nothing is bound for it:
                 // it falls to its default below
+                holeForms.set(g.dest, g.form);
             } else if (computed) bound.set(g.dest, g.value);
             else {
                 boundForms.set(g.dest!, g.form);
                 bound.set(
                     g.dest,
-                    yield* supply(byName[g.dest]!, g.form, ctx.env),
+                    yield* supply(g.dest, byName[g.dest]!, g.form, ctx.env),
                 );
             }
         } else if (g.kind === "splat") {
-            const value = yield* ctx.task.eval(g.form, ctx, []);
+            const value = yield* ctx.task.eval(
+                g.form,
+                tbParam(posRest, g.form.span),
+                [],
+            );
             for (const item of yield* iterateAll(
                 tbParam(undefined, g.form.span),
                 value,
@@ -296,7 +327,11 @@ export function* doargs<P extends Signature>(
         } else {
             // kwSplat: the entries claim parameters dynamically, so a lazy
             // or block parameter can only be filled this way by mistake.
-            const value = yield* ctx.task.eval(g.form, ctx, []);
+            const value = yield* ctx.task.eval(
+                g.form,
+                tbParam(kwRest, g.form.span),
+                [],
+            );
             let entries: [Identifier, any][];
             if (value instanceof Map) entries = [...value.entries()];
             else if (value !== null && typeof value === "object")
@@ -338,6 +373,7 @@ export function* doargs<P extends Signature>(
                                 [key],
                             ),
                         );
+                    kwRestForms.push(undefined);
                     kwRecord[key] = v;
                 } else
                     return yield* handleError(
@@ -362,10 +398,13 @@ export function* doargs<P extends Signature>(
         const value = fromBack ? pool.pop() : pool[poolFront++];
         const form = fromBack ? poolForms.pop() : poolForms[poolFront - 1];
         if (fromBack) poolFromValue.pop();
-        if (value === HOLE) return; // an empty slot: default
+        if (value === HOLE) {
+            if (form !== undefined) holeForms.set(name, form);
+            return; // an empty slot: default
+        }
         if (byName[name]!.kind !== "normal")
             return yield* handleError(
-                ctx,
+                tbParam(name, form?.span),
                 new BTypeError("backolon.call.lazy_computed", [name]),
             );
         if (form !== undefined) boundForms.set(name, form);
@@ -385,15 +424,22 @@ export function* doargs<P extends Signature>(
         poolFromValue.slice(poolFront).some(id)
     )
         return yield* handleError(
-            ctx,
+            tbParam(
+                posRest,
+                poolForms.slice(poolFront).find((f) => f !== undefined)?.span,
+            ),
             new BTypeError("backolon.call.lazy_computed", [posRest]),
         );
     if (restValues.length > 0 && posRest === undefined)
         return yield* handleError(
-            // TODO: point to first extra argument if given.
-            ctx,
+            tbParam(undefined, poolForms[poolFront]?.span),
             new BTypeError("backolon.call.too_many_arguments"),
         );
+
+    if (posRest !== undefined && poolFront < pool.length)
+        boundForms.set(posRest, poolForms.slice(poolFront));
+    if (kwRest !== undefined && kwRestForms.length > 0)
+        boundForms.set(kwRest, kwRestForms);
 
     // Whatever is still unfilled falls to its default, processed the same
     // way an argument would be, in a scope over the signature's closure
@@ -404,15 +450,14 @@ export function* doargs<P extends Signature>(
         const param = byName[name]!;
         if (!param.opt)
             return yield* handleError(
-                // TODO: point to the missing hole if it was given as explicitly missing
-                ctx,
+                tbParam(name, holeForms.get(name)?.span),
                 new BTypeError("backolon.call.missing_argument", [name]),
             );
         if (param.defaultForm) boundForms.set(name, param.defaultForm);
         bound.set(
             name,
             param.defaultForm
-                ? yield* supply(param, param.defaultForm, defaultsEnv)
+                ? yield* supply(name, param, param.defaultForm, defaultsEnv)
                 : null,
         );
     }

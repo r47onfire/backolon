@@ -1,17 +1,17 @@
 import { CSTNode } from "@r47onfire/nebula";
 import type { Documented } from "../doc";
-import { BTypeError, NotImplementedError } from "../errors/classes";
+import { NotImplementedError } from "../errors/classes";
 import type { Context, Env, TaskGen } from "../runtime";
 import {
     AnyTuple,
     Identifier,
+    identifierNameHelper,
     isIdentifier,
     prototypeDefaults,
     Tuple,
 } from "../utils";
 import { CallableClass } from "./callable_class";
 import type { HasRepr, WrapperClass } from "./protocol";
-import { handleError } from "../runtime/trycatch";
 
 /**
  * How a callable takes its arguments: although it isn't actually implemented
@@ -313,7 +313,7 @@ export class Builtin<P extends Signature, R = unknown>
             // On the prototype, not an instance field: a Builtin field holding a
             // Builtin would recurse forever constructing itself.
             __repr__: new Builtin(function* (this: Builtin<any, any>) {
-                return `<built-in function ${identifierRepr(this.name ?? "unnamed")}>`;
+                return `<built-in function${identifierNameHelper(this.name)}>`;
             }, NO_ARGS_SIG),
         });
     }

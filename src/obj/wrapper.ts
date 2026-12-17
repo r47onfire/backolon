@@ -50,6 +50,17 @@ export abstract class Wrapper {
         readonly ctx?: Context,
     ) {}
     protected abstract unwrap(ctx: Context): TaskGen<any>;
+    /**
+     * What a caller that whitelisted this wrapper class receives.
+     *
+     * In general, wrappers that carry other metadata beyond the wrapped object
+     * should return themselves from here (which is the default); if there is no
+     * extra metadata (such as with {@link RefWrapper}) then it should return the
+     * wrapped object from here.
+     */
+    asReceived(): any {
+        return this;
+    }
 }
 /**
  * Whether a value is a wrapper: it carries both a **tag** property and an
@@ -160,6 +171,9 @@ export class RefWrapper extends Wrapper {
     }
     protected *unwrap(ctx: Context): TaskGen<any> {
         return yield* callValue(ctx, this.ref.__get__, this.ref, []);
+    }
+    override asReceived(): Ref {
+        return this.ref;
     }
 }
 

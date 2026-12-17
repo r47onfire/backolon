@@ -74,6 +74,15 @@ symbolRepr(sym: symbol): string
 - `sym: symbol`
 **Returns:** `string`
 
+### `identifierRepr`
+An identifier as written: a name as-is, a symbol in symbol syntax.
+```ts
+identifierRepr(x: Identifier): string
+```
+**Parameters:**
+- `x: Identifier`
+**Returns:** `string`
+
 ### `identifierNameHelper`
 ```ts
 identifierNameHelper(x: Identifier | undefined, addSpace: string): string

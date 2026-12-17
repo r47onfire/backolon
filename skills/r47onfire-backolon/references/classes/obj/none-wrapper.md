@@ -31,3 +31,9 @@ created outside of a builtin (rare, but possible), with no producing
 form, omit it and unwrap under the unwrap site's traceback.
 **Methods:**
 - `unwrap(ctx: Context): TaskGen<any>`
+- `asReceived(): Ref` — What a caller that whitelisted this wrapper class receives.
+
+In general, wrappers that carry other metadata beyond the wrapped object
+should return themselves from here (which is the default); if there is no
+extra metadata (such as with RefWrapper) then it should return the
+wrapped object from here.

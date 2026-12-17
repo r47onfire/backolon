@@ -717,23 +717,9 @@ The ?.. form skips subsequent sections when the receiver is nullish.
         params: ["operand"],
         def: alt(
             seq(
-                // TODO: dedupe this
                 param("operand"),
-                seq(
-                    opt(rule("blank")),
-                    rule("cascade_op"),
-                    opt(rule("blank")),
-                    ignored(lookahead(true, rule("member"))),
-                    cut(2),
-                    bind(
-                        "assign_rhs",
-                        false,
-                        altFirst(rule("block_expr"), rule("pipe")),
-                        param("operand"),
-                    ),
-                ),
                 rep(
-                    false,
+                    true,
                     seq(
                         opt(rule("blank")),
                         rule("cascade_op"),
@@ -1710,25 +1696,8 @@ Each link reads a member of the value so far, with ''?.'' links short-circuiting
                 // is a maybe-call's argument list instead (`a?.(args)`
                 // calls a), so the chain stops there and the postfix
                 // rules get to claim it.
-                // TODO: dedupe this.
-                alt(
-                    seq(
-                        opt(rule("blank")),
-                        rule("dot"),
-                        opt(rule("blank")),
-                        cut(2),
-                        rule("member"),
-                    ),
-                    seq(
-                        opt(rule("blank")),
-                        rule("null_dot"),
-                        opt(rule("blank")),
-                        cut(2),
-                        rule("static_member"),
-                    ),
-                ),
                 rep(
-                    false,
+                    true,
                     alt(
                         seq(
                             opt(rule("blank")),

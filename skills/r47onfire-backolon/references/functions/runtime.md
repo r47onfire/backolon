@@ -100,25 +100,24 @@ resolveNativeCallable(callee: unknown, thisArg: unknown): { native: NativelyCall
 
 ### `doargs`
 Bind a call's given arguments against the callee's signature and return the
-bound values in signature order, together with the argument form each
-parameter was bound from (by parameter name; null for a computed call, and no
-entry for a parameter filled from a splat or a computed value), so a callee
-can find an argument's location through Context.argForms. Given
-arguments are processed one by one according to their parameter's kind;
+bound values in signature order, together with the argument forms each
+parameter was bound from (see ArgForms; null for a computed call), so
+a callee can find an argument's location through Context.argForms.
+Given arguments are processed one by one according to their parameter's kind;
 defaults fill whatever is left.
 ```ts
-doargs<P>(ctx: Context, sig: P, args: readonly CSTNode<any>[], computed?: false): TaskGen<[any[], ReadonlyMap<Identifier, CSTNode<any>> | null]>
+doargs<P>(ctx: Context, sig: P, args: readonly CSTNode<any>[], computed?: false): TaskGen<[any[], ArgForms | null]>
 ```
 **Parameters:**
 - `ctx: Context`
 - `sig: P`
 - `args: readonly CSTNode<any>[]`
 - `computed: false` (optional)
-**Returns:** `TaskGen<[any[], ReadonlyMap<Identifier, CSTNode<any>> | null]>`
+**Returns:** `TaskGen<[any[], ArgForms | null]>`
 **See:** Signature
 **Overloads:**
 ```ts
-doargs<P>(ctx: Context, sig: P, args: readonly any[], computed: true): TaskGen<[any[], ReadonlyMap<Identifier, CSTNode<any>> | null]>
+doargs<P>(ctx: Context, sig: P, args: readonly any[], computed: true): TaskGen<[any[], ArgForms | null]>
 ```
 
 ### `gensym`

@@ -114,12 +114,11 @@ export const symbolRepr = (sym: symbol) => {
     }`;
 };
 
+/** An identifier as written: a name as-is, a symbol in symbol syntax. */
+export const identifierRepr = (x: Identifier): string =>
+    typeof x === "string" ? x : symbolRepr(x);
+
 export const identifierNameHelper = (
     x: Identifier | undefined,
     addSpace = " ",
-) =>
-    typeof x === "string"
-        ? addSpace + x
-        : typeof x === "symbol"
-          ? addSpace + symbolRepr(x)
-          : "";
+) => (x === undefined ? "" : addSpace + identifierRepr(x));

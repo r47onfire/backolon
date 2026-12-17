@@ -77,6 +77,8 @@ const makeGrammar = (order: string[]) =>
             run: new Builtin(
                 ((_ctx: any, n: CSTNode<any>) => {
                     const text = leafText(n);
+                    if (text === "boom")
+                        throw new BTypeError("backolon.call.missing_argument");
                     order.push(text);
                     return text;
                 }) as any,
@@ -367,6 +369,32 @@ describe("errors", () => {
             "backolon.call.too_many_arguments",
         );
     });
+    test("rest parameters record every argument form", () => {
+        const { task, mod } = makeTask([]);
+        let forms: any;
+        const callee = new Builtin(
+            ((ctx: Context) => {
+                forms = ctx.argForms;
+            }) as any,
+            sig([["a", N]], { posRest: "rest", kwRest: "kw" }) as any,
+        );
+        drive(
+            callValue(
+                new Context(task, mod, null, null),
+                callee as any,
+                undefined,
+                argsOf("f(1, 2, ...[3], 4, x: 5, ...:[y: 6])"),
+                false,
+            ),
+        );
+        const texts = (entry: any) =>
+            entry.map((f: any) => (f === undefined ? undefined : leafText(f)));
+        // splat items have no form of their own: undefined placeholders
+        // keep the rest forms aligned with the rest values
+        expect(texts(forms.get("rest"))).toEqual(["2", undefined, "4"]);
+        expect(texts(forms.get("kw"))).toEqual(["5", undefined]);
+    });
+
     describe("tracebacks", () => {
         test("binding errors' tracebacks blame the parameter", () => {
             let caught: unknown;
@@ -387,6 +415,75 @@ describe("errors", () => {
             } else {
                 expect.unreachable();
             }
+        });
+
+        test("argument and default evaluation carry a parameter frame", () => {
+            for (const [s, src] of [
+                [sig([["a", N]]), "f(boom)"],
+                [
+                    sig([
+                        [
+                            "a",
+                            {
+                                kind: "normal",
+                                opt: true,
+                                defaultForm: exprOf("boom"),
+                            },
+                        ],
+                    ]),
+                    "f()",
+                ],
+            ] as const) {
+                let caught: unknown;
+                try {
+                    callForms(s, argsOf(src));
+                } catch (e) {
+                    caught = e;
+                }
+                expect(caught).toBeInstanceOf(BTypeError);
+                let found = false;
+                for (let n = (caught as BTypeError).traceback; n; n = n.next)
+                    if (
+                        n.value.leaf &&
+                        n.value.kind === StackEntryKind.PARAMETER &&
+                        n.value.name === "a"
+                    )
+                        found = true;
+                expect(found).toBeTrue();
+            }
+        });
+
+        test("missing argument blames the explicit hole", () => {
+            let caught: unknown;
+            try {
+                callForms(sig([["a", N]]), argsOf("f(,)"));
+            } catch (e) {
+                caught = e;
+            }
+            expect(caught).toBeInstanceOf(BTypeError);
+            const frame = (caught as BTypeError).traceback?.value;
+            if (frame?.leaf) {
+                expect(frame.kind).toBe(StackEntryKind.PARAMETER);
+                expect(frame.name).toBe("a");
+                expect(frame.location.begin).toBe(2);
+            } else expect.unreachable();
+        });
+
+        test("too many after a splat blames the first extra argument", () => {
+            let caught: unknown;
+            try {
+                callForms(sig([["a", N]]), argsOf("f(...[1], 2, 3)"));
+            } catch (e) {
+                caught = e;
+            }
+            expect(caught).toBeInstanceOf(BTypeError);
+            const frame = (caught as BTypeError).traceback?.value;
+            if (frame?.leaf) {
+                expect(frame.kind).toBe(StackEntryKind.PARAMETER);
+                // the "2", the first argument no parameter claimed
+                expect(frame.location.begin).toBe(10);
+                expect(frame.location.end).toBe(11);
+            } else expect.unreachable();
         });
 
         test("no argument to blame adds no frame", () => {

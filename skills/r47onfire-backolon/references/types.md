@@ -333,6 +333,15 @@ events may be registered by index signature.
 - `loop_check: number`
 - `eval: [source: any]`
 
+### `ArgForms`
+The argument forms a call's parameters were bound from, by parameter name. A
+rest parameter's entry is the forms its items came from, in order, with
+undefined for items that arrived as computed values (a splat's items); a
+parameter filled entirely from computed values has no entry.
+```ts
+ReadonlyMap<Identifier, CSTNode<any> | readonly (CSTNode<any> | undefined)[] | undefined>
+```
+
 ### `TaskEvents`
 Map of the lifecycle events that a Task can emit.
 **Properties:**
@@ -369,14 +378,5 @@ argument is the node being evaluated.
 safe to cache.
 - `literal: boolean` (optional) — Flag to note to `quote` that this form is a literal and is safe to ignore
 quoting.
-- `destructure: Callable<Signature<["node", "value", "create"], never, [], never>, any>` (optional) — Handler to handle when this node is the target of an assignment or a
-declaration and the value being distributed is composite: the form knows
-how the value's parts correspond to its subpatterns.
-
-The parameters are:
-
-- The target expression that is being assigned or declared into
-- The (already evaluated) value being destructured
-- Whether new variables should be declared (true for a declaration, false
 
 <!-- truncated -->

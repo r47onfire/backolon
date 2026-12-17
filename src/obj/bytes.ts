@@ -8,6 +8,11 @@ import { Builtin, NO_ARGS_SIG, ONE_ARG_SIG } from "./builtin_function";
  * `bytes::(length)` for zero bytes.
  */
 export class Bytes extends Uint8Array implements Documented {
+    // The class itself is the documented `bytes` member, so the docstring
+    // lives on the class (static); the prototype copy below is for instances.
+    static __doc__ = `A byte string (a Uint8Array). Construct with ''bytes::("text")'' (UTF-8), ''bytes::([104, 105])'', any iterable of byte values, or ''bytes::(length)'' for zero bytes. Index with ''.0'', length with ''#b''.
+.class
+..param {string | iterable | number} [source] - text, byte values, or a length`;
     constructor(source?: string | number | Iterable<number> | ArrayBufferLike) {
         if (typeof source === "string") super(new TextEncoder().encode(source));
         else if (typeof source === "number") super(source);
@@ -52,9 +57,7 @@ export class Bytes extends Uint8Array implements Documented {
             __contains__: new Builtin(function* (this: Bytes, _ctx, what: any) {
                 return typeof what === "number" && this.includes(what);
             }, ONE_ARG_SIG),
-            __doc__: `A byte string (a Uint8Array). Construct with ''bytes::("text")'' (UTF-8), ''bytes::([104, 105])'', any iterable of byte values, or ''bytes::(length)'' for zero bytes. Index with ''.0'', length with ''#b''.
-.class
-..param {string | iterable | number} [source] - text, byte values, or a length`,
+            __doc__: this.__doc__,
         });
     }
 }

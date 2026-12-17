@@ -7,6 +7,17 @@ import type { TryCatchHandler } from "./trycatch";
 import type { Task } from "./vm";
 
 /**
+ * The argument forms a call's parameters were bound from, by parameter name. A
+ * rest parameter's entry is the forms its items came from, in order, with
+ * undefined for items that arrived as computed values (a splat's items); a
+ * parameter filled entirely from computed values has no entry.
+ */
+export type ArgForms = ReadonlyMap<
+    Identifier,
+    CSTNode<any> | readonly (CSTNode<any> | undefined)[] | undefined
+>;
+
+/**
  * The {@link Task} being run, the {@link Env} it runs in, the traceback
  * accumulated so far, and the error handlers in force.
  *
@@ -27,15 +38,10 @@ export class Context {
         /** Where the call currently being made was written, if known. */
         readonly callSite: Span | null = null,
         /**
-         * The argument forms the current call's parameters were bound from, by
-         * parameter name, for callees that need an argument's location (see
-         * doargs). Null for a computed call, and a parameter filled from a
-         * splat or a computed value has no entry.
+         * The argument forms the current call's parameters were bound from (see
+         * doargs). Null for a computed call.
          */
-        readonly argForms: ReadonlyMap<
-            Identifier,
-            CSTNode<any> | undefined
-        > | null = null,
+        readonly argForms: ArgForms | null = null,
     ) {
         Object.freeze(this);
     }
@@ -102,9 +108,7 @@ export class Context {
         );
     }
     /** Record the argument forms the call being made was bound from */
-    withArgForms(
-        argForms: ReadonlyMap<Identifier, CSTNode<any>> | null,
-    ): Context {
+    withArgForms(argForms: ArgForms | null): Context {
         if (argForms === this.argForms) return this;
         return new Context(
             this.task,

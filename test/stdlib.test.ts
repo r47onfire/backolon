@@ -590,9 +590,19 @@ describe("misc builtins", () => {
                 vm,
                 `let b = bytes::("hi")
 [b.0, b.1, #b, repr(b), b == bytes::([104, 105]), 104 in b,
- #bytes::(3), bytes::([65]).__str__()]`,
+ #bytes::(3), bytes::([65]).__str__(), bytes.__doc__ == b.__doc__]`,
             ),
-        ).toEqual([104, 105, 2, "bytes([0x68, 0x69])", true, true, 3, "A"]);
+        ).toEqual([
+            104,
+            105,
+            2,
+            "bytes([0x68, 0x69])",
+            true,
+            true,
+            3,
+            "A",
+            true,
+        ]);
     });
 
     test("callable, hasattr, eval", () => {
