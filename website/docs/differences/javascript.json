@@ -59,9 +59,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 1,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["20\n"]
+                }
+            ],
             "source": [
                 "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it end\n",
                 "let total = squares([1, 2, 3, 4]) |+>[0] _ + it\n",
@@ -116,9 +122,20 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 2,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["hello world!\n"]
+                },
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["hello world?\n"]
+                }
+            ],
             "source": [
                 "## a comment\n",
                 "let name = \"world\"\n",
@@ -129,16 +146,28 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 3,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["42\n"]
+                }
+            ],
             "source": ["let double = fn(x) x * 2 end\n", "print double 21"]
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 4,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["[1, \"Ada\", 1, 3, 3]\n"]
+                }
+            ],
             "source": [
                 "let xs = [1, 2, 3]\n",
                 "let obj = [name: \"Ada\", age: 36]\n",
@@ -149,9 +178,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 5,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["[true, false, false, false]\n"]
+                }
+            ],
             "source": [
                 "let a = [1, 2]\n",
                 "print [a == [1, 2], 1 == \"1\", () == void, a is callable]"
@@ -178,9 +213,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 6,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["[25, 6, true]\n"]
+                }
+            ],
             "source": [
                 "let [`property:, `isinstance:] = use import \"core:oop\"\n",
                 "let Point = class\n",
@@ -194,9 +235,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 7,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["B>A\n"]
+                }
+            ],
             "source": [
                 "## core:oop already used above\n",
                 "let A = class let who = fn() \"A\" end end\n",
@@ -219,9 +266,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 8,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["42\n"]
+                }
+            ],
             "source": [
                 "let answer = try missing_name + 1 catch e = NameError do resume(41) end end\n",
                 "print answer"
@@ -229,9 +282,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 9,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["[0, 1, 2]\n"]
+                }
+            ],
             "source": [
                 "let count = gen fn(n)\n",
                 "    for i = range(n) do yield i end\n",
@@ -241,9 +300,20 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 10,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["3\n"]
+                },
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["name\n"]
+                }
+            ],
             "source": [
                 "let x = 2\n",
                 "let form = { 1 + $x }\n",
@@ -253,9 +323,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 11,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["[true, false]\n"]
+                }
+            ],
             "source": ["print [:name == :name, ::name == ::name]"]
         },
         {
@@ -275,9 +351,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 12,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["3\n"]
+                }
+            ],
             "source": [
                 "let g = use import \"core:grammar\"\n",
                 "g.grammar().shout = \\rule{ kw(\"shout\") \":\" expr }\n",
@@ -297,9 +379,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 13,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["[\"my_event\"]\n"]
+                }
+            ],
             "source": [
                 "let sys = import \"core:sys\"\n",
                 "let seen = []\n",

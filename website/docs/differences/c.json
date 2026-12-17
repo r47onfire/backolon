@@ -6,7 +6,7 @@
             "source": [
                 "# Backolon vs C\n",
                 "\n",
-                "C is a statically typed, compiled language with manual memory management and a preprocessor; Backolon is a dynamically typed scripting language with garbage collection, first-class functions and a grammar programs can extend. This page also covers the C-like family (Prism's `clike`) that shares C's surface syntax."
+                "C is a statically typed, compiled language with manual memory management and a preprocessor; Backolon is a dynamically typed scripting language with garbage collection, first-class functions and a grammar programs can extend. This page also covers the C-like family (`clike`) that shares C's surface syntax."
             ]
         },
         {
@@ -37,7 +37,7 @@
                 "- Memory is the headline difference: C makes you allocate, bound-check and free by hand, and undefined behavior is yours to avoid. Backolon values are managed objects shared with the JS host; there are no raw pointers, though reference parameters (`&r`) give a callee a checked handle to an assignable location.\n",
                 "- C's preprocessor is textual and runs before parsing; Backolon's grammar patches are structured data applied by `use` while a module loads, scoped to that module, and quote/quasiquote manipulate the AST itself rather than text.\n",
                 "- Functions are not values you can close over state with in C; in Backolon `fn` creates a closure, parameters can be macro, block or reference parameters, and calls can be implicit (`print \"hi\"`).\n",
-                "- The C-like surface -- braces, semicolons, `//` comments, `==`/`!=`, ternary `? :` -- is what Prism's `clike` grammar captures for C, C++, C#, Java, Kotlin, Swift, Go, Rust, PHP and others. Backolon keeps the ternary and `==` but drops braces and semicolon-terminated statements: bodies end with `end` and everything is an expression.\n",
+                "- The C-like surface -- braces, semicolons, `//` comments, `==`/`!=`, ternary `? :` -- is the surface `clike` captures for C, C++, C#, Java, Kotlin, Swift, Go, Rust, PHP and others. Backolon keeps the ternary and `==` but drops braces and semicolon-terminated statements: bodies end with `end` and everything is an expression.\n",
                 "- Everything is an expression: `let`, `if ... then ... else ... end`, `try`, loops and blocks all produce values, and the last expression of a body is its result -- there is no separate statement grammar and no `return` keyword (`return` is an ordinary injected function, called like any other).\n",
                 "- Pipes are built in: `|>` passes a value on as `it`, `|?>` filters, `|*>` maps (lazily, as a generator), and `|+>[seed]` folds with `_` as the accumulator and `it` as the item. The cascade operator `..` sends a run of messages to one receiver.\n",
                 "- The grammar is data and programs can extend it: a module can record grammar patches, `use` applies another module's patches to the importing module from that point on, and reader macros (`\\name`) are dispatched by the grammar itself. No language on this page lets a library ship new syntax that takes effect mid-file.\n",
@@ -57,9 +57,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 1,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["20\n"]
+                }
+            ],
             "source": [
                 "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it end\n",
                 "let total = squares([1, 2, 3, 4]) |+>[0] _ + it\n",

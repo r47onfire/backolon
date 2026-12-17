@@ -6,7 +6,7 @@
             "source": [
                 "# Backolon vs JSON, YAML, and other data and notation formats\n",
                 "\n",
-                "Not everything Prism highlights is a programming language. This page covers the data, markup and notation formats in the bundled set -- JSON, YAML, TOML, INI, markup (HTML/XML), markup templating, CSS, Markdown, LaTeX, GraphQL, regex, diff, Dockerfile and git output -- and compares each with the Backolon construct that occupies the nearest niche: usually a literal, a quasiquote, or a grammar patch a library could ship.\n",
+                "Not everything compared here is a programming language. This page covers data, markup and notation formats -- JSON, YAML, TOML, INI, markup (HTML/XML), markup templating, CSS, Markdown, LaTeX, GraphQL, regex, diff, Dockerfile and git output -- and compares each with the Backolon construct that occupies the nearest niche: usually a literal, a quasiquote, or a grammar patch a library could ship.\n",
                 "\n",
                 "The common thread: these formats are data or notation with fixed syntax owned by a spec or an engine. Backolon literals are expressions in a language whose grammar programs can extend, so the interesting question per format is what you gain (computation, identity, transformation as data) and what you give up (a neutral, tool-readable interchange form).\n",
                 "\n",
@@ -15,9 +15,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 1,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["[1, \"Ada\", 1, 3, 3]\n"]
+                }
+            ],
             "source": [
                 "let xs = [1, 2, 3]\n",
                 "let obj = [name: \"Ada\", age: 36]\n",
@@ -28,9 +34,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 2,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["[:]\n"]
+                }
+            ],
             "source": ["let empty = [:]\n", "print empty"]
         },
         {
@@ -152,7 +164,7 @@
                 "| Computation | none in the markup itself; behavior is script/style attached to it | markup-shaped data can be built by quasiquote and transformed as AST |\n",
                 "| Comments | `<!-- ... -->` | `## line` |\n",
                 "\n",
-                "Prism's `markup` grammar covers HTML, XML, SVG and friends. Backolon has no markup syntax of its own; where JSX bakes element syntax into the compiler (see [javascript](/repl/?notebook=/docs/differences/javascript.json)), a Backolon library would ship it as grammar. As data, an element tree is just nested objects and lists."
+                "`markup` covers HTML, XML, SVG and friends. Backolon has no markup syntax of its own; where JSX bakes element syntax into the compiler (see [javascript](/repl/?notebook=/docs/differences/javascript.json)), a Backolon library would ship it as grammar. As data, an element tree is just nested objects and lists."
             ]
         },
         {
@@ -176,7 +188,7 @@
                 "| Escaping | output escaping is the template engine's job and a classic bug source | no string rendering step unless the program performs one; `repr` is explicit |\n",
                 "| Syntax owner | the template engine, fixed per engine | the importing module, via grammar patches and reader macros |\n",
                 "\n",
-                "Templating languages (EJS, Handlebars, Jinja and kin, which Prism groups under `markup-templating`) interpolate code into text. Backolon's quasiquote is the dual: it interpolates values into code. A Backolon templating library would be a grammar patch plus a renderer, not a separate language with its own parser."
+                "Templating languages (EJS, Handlebars, Jinja and kin, grouped here under `markup-templating`) interpolate code into text. Backolon's quasiquote is the dual: it interpolates values into code. A Backolon templating library would be a grammar patch plus a renderer, not a separate language with its own parser."
             ]
         },
         {
@@ -362,7 +374,7 @@
                 "| Comments | `#` in commit-message templates and config | `## line` in code |\n",
                 "| Identity | content hashes name objects immutably | symbols name things; `::name` mints a unique one per evaluation |\n",
                 "\n",
-                "Prism's `git` grammar highlights commit logs and config. Git is a version-control system, not a language to compare semantics with; the honest comparison is that Backolon programs are text files Git can version like any other, and Backolon's own grammar patches are recorded operations -- a small, in-memory echo of a patch-based history.\n",
+                "The `git` entry covers commit logs and config. Git is a version-control system, not a language to compare semantics with; the honest comparison is that Backolon programs are text files Git can version like any other, and Backolon's own grammar patches are recorded operations -- a small, in-memory echo of a patch-based history.\n",
                 "\n",
                 "See also the [index of comparisons](/repl/?notebook=/docs/differences/index.json), and [javascript](/repl/?notebook=/docs/differences/javascript.json) for JSX/TSX, the markup-in-code comparison."
             ]

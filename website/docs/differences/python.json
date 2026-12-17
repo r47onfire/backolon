@@ -59,9 +59,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 1,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["20\n"]
+                }
+            ],
             "source": [
                 "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it end\n",
                 "let total = squares([1, 2, 3, 4]) |+>[0] _ + it\n",
@@ -96,9 +102,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 2,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["42\n"]
+                }
+            ],
             "source": [
                 "let counter = [n: 40]\n",
                 "counter.__add__ = fn(other) @n + other end\n",
@@ -116,9 +128,20 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 3,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["[\"a\", \"bb\"]\n"]
+                },
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["[3, 2, 1]\n"]
+                }
+            ],
             "source": [
                 "print sorted([\"bb\", \"a\"], key: fn(s) #s end)\n",
                 "print sorted([3, 1, 2], reverse: yes)"
@@ -134,9 +157,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 4,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["[1, \"a\", ()]\n"]
+                }
+            ],
             "source": ["print repr([1, \"a\", ()])"]
         },
         {
@@ -150,9 +179,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 5,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["[0, 1, 2]\n"]
+                }
+            ],
             "source": [
                 "let count = gen fn(n)\n",
                 "    for i = range(n) do yield i end\n",
@@ -174,9 +209,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 6,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["[1, true]\n"]
+                }
+            ],
             "source": [
                 "let math = import \"core:math\"\n",
                 "let random = import \"core:random\"\n",
@@ -194,9 +235,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 7,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["[\"my_event\"]\n"]
+                }
+            ],
             "source": [
                 "let sys = import \"core:sys\"\n",
                 "let seen = []\n",
@@ -225,9 +272,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 8,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["[1, \"Ada\", 1, 3, 3]\n"]
+                }
+            ],
             "source": [
                 "let xs = [1, 2, 3]\n",
                 "let obj = [name: \"Ada\", age: 36]\n",
@@ -238,9 +291,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 9,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["[:]\n"]
+                }
+            ],
             "source": ["let empty = [:]\n", "print empty"]
         },
         {
@@ -255,9 +314,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 10,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["[25, 6, true]\n"]
+                }
+            ],
             "source": [
                 "let [`property:, `isinstance:] = use import \"core:oop\"\n",
                 "let Point = class\n",
@@ -279,9 +344,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 11,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["42\n"]
+                }
+            ],
             "source": [
                 "let answer = try missing_name + 1 catch e = NameError do resume(41) end end\n",
                 "print answer"
@@ -289,9 +360,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 12,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["caught\n"]
+                }
+            ],
             "source": [
                 "try throw ValueError::(\"bad\") catch e = ValueError do print \"caught\" end end"
             ]
@@ -309,9 +386,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 13,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["3\n"]
+                }
+            ],
             "source": [
                 "let g = use import \"core:grammar\"\n",
                 "g.grammar().shout = \\rule{ kw(\"shout\") \":\" expr }\n",
@@ -330,9 +413,20 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 14,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["3\n"]
+                },
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["name\n"]
+                }
+            ],
             "source": [
                 "let x = 2\n",
                 "let form = { 1 + $x }\n",
@@ -350,9 +444,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 15,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["42\n"]
+                }
+            ],
             "source": [
                 "let inc = fn(&r) *r += 1 end\n",
                 "let o = [n: 41]\n",
@@ -370,9 +470,15 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 16,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["100000\n"]
+                }
+            ],
             "source": [
                 "let loop = fn(n, acc = 0) n == 0 ? acc : loop(n - 1, acc + 1) end\n",
                 "print loop(100000)"
@@ -389,16 +495,28 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 17,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["42\n"]
+                }
+            ],
             "source": ["export let answer = 42\n", "print answer"]
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 18,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["[1, 2, \"Ada\", 36]\n"]
+                }
+            ],
             "source": [
                 "let [a, b] = [1, 2]\n",
                 "let [`name:, `age:] = [name: \"Ada\", age: 36]\n",
@@ -407,9 +525,20 @@
         },
         {
             "cell_type": "code",
-            "execution_count": null,
+            "execution_count": 19,
             "metadata": {},
-            "outputs": [],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["6\n"]
+                },
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["yes\n"]
+                }
+            ],
             "source": [
                 "let total = 0\n",
                 "for x = [1, 2, 3] do total += x end\n",

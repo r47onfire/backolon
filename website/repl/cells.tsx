@@ -483,12 +483,16 @@ export const insertCell = (
     entry.element = cell;
     entry.toggleButton = toggleButton;
     entry.makeEditor = makeEditor;
-    refreshCellView(entry);
 
     const at = insertAt(CELLS, index, entry);
     const next = CELLS[at + 1];
     if (next) notebook.insertBefore(cell, next.element);
     else notebook.append(cell);
+    // Refresh only once connected: before that, code-input has no
+    // internal textarea and its value getter falls back to innerHTML,
+    // so the source reads back HTML-serialized (`|>` as `|&gt;`) and
+    // the markdown renderer then winds up double-escaping it.
+    refreshCellView(entry);
     renumberCells();
     if (entry.outputs.length > 0) {
         output.append(
@@ -788,9 +792,7 @@ export const restartKernelKeepingCells = async () => {
         entry.lastSource = null;
         entry.lastResult = undefined;
         // grammar extensions are gone; re-highlight with the fresh one
-        (
-            entry.input as { update?: () => void }
-        ).update?.();
+        (entry.input as { update?: () => void }).update?.();
     }
     renumberCells();
     notebookStateChange.fire();
