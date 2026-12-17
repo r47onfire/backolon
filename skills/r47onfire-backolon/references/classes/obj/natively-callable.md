@@ -15,6 +15,8 @@ constructor<P, R>(signature: P, doc?: string): NativelyCallable<P, R>
 ```
 **Properties:**
 - `__doc__: string | undefined`
+- `__set_name__: Builtin<Signature<["arg"], never, [], never>, void>` — Assignment names a callable, like a Lambda or a class: the first
+name it is assigned under sticks.
 - `[SIGNATURE]: P`
 **Methods:**
 - `run(ctx: Context, thisArg: any, realArgs: Tuple<any, SignatureToParameters<P>["length"]>): TaskGen<R>`

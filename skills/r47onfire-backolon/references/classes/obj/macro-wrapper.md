@@ -13,7 +13,7 @@ treated as code to expand (rather than as a value) returns one of these.
 constructor(form: CSTNode<any>, ctx?: Context): MacroWrapper
 ```
 **Properties:**
-- `name: string` (optional)
+- `name: Identifier` (optional)
 - `form: CSTNode<any>` — The form to evaluate in the receiving code's place.
 - `__unwrap__: Builtin<Signature<[], never, [], never>, any>` — Produce the wrapped value.
 

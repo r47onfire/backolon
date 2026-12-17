@@ -1,4 +1,5 @@
 import { AttributeError, BTypeError } from "../errors/classes";
+import { Nameable } from "../obj";
 import {
     ARGUMENTS_SIG,
     Builtin,
@@ -10,8 +11,11 @@ import {
     TWO_ARGS_SIG,
     type Signature,
 } from "../obj/builtin_function";
+import { BoundRef, Ref } from "../obj/ref";
+import { RefWrapper } from "../obj/wrapper";
 import {
     instanceofBypassingSymbolHasInstance,
+    isIdentifier,
     objectEntries,
     prototypeDefaults,
     type Identifier,
@@ -27,13 +31,16 @@ import type { BackolonVM, TaskGen } from "./vm";
  * Classes defined with the `class` expression from `core:oop`, JS-close: a
  * class is a real JS constructor function, so `Name::(args)` is plain JS `new
  * Name(args)`, host `new` works, and `instanceof` works in both directions.
- * Class attributes live as ordinary JS descriptors on the class's prototype;
- * instance own properties shadow them, prototype accessors run with the
- * instance as receiver, and there is no data/non-data descriptor distinction.
- * The one Pythonism kept is that Backolon attribute access through the class
- * itself (`Name.method`, `Name.attr = ...`) reads and patches that same
- * prototype namespace, bound to the class; host access follows JS, where
- * `Name.attr` is a static and the namespace is `Name.prototype.attr`.
+ * Class attributes live as ordinary JS data descriptors on the class's
+ * prototype; instance own properties shadow them. There is no descriptor
+ * protocol and no data/non-data distinction: a property is just a duck-typed
+ * Ref value stored there (see {@link Property} and BoundRef), bound to the
+ * receiver on instance access and auto-unwrapped in value position, exactly
+ * like any other Ref-valued attribute. The one Pythonism kept is that Backolon
+ * attribute access through the class itself (`Name.method`, `Name.attr = ...`)
+ * reads and patches that same prototype namespace, bound to the class; host
+ * access follows JS, where `Name.attr` is a static and the namespace is
+ * `Name.prototype.attr`.
  *
  * Multiple inheritance is a dumb depth-first search, first parent first, with a
  * visited set breaking cycles and repeats: for `D(B, C)` with `B(A)` and `C(A)`
@@ -67,14 +74,15 @@ import type { BackolonVM, TaskGen } from "./vm";
  * the method's own signature, so Backolon calls run in the current task with
  * argument binding, defaults, and handlers intact. Classes stored as attributes
  * are not bound, so `p.Sub::()` still constructs an instance of `Sub`.
- * `property`/`classmethod`/`staticmethod` install plain JS accessor descriptors
- * on the prototype; Backolon attribute access runs a property's
- * getter/setter/deleter in the current task, host access synchronously.
+ * `classmethod`/`staticmethod` are likewise plain values on the prototype,
+ * resolved to their bound function on access. Backolon attribute access runs a
+ * property's getter/setter/deleter in the current task; host access through the
+ * prototype Proxy runs them synchronously.
  */
 
 /** A Backolon class: a JS constructor function with Backolon metadata. */
 export type BackolonClass = (new (...args: any[]) => any) & {
-    __name__: string;
+    __name__: Identifier | undefined;
     __doc__: string | undefined;
     __bases__: any[];
     __mro__: any[];
@@ -101,8 +109,6 @@ interface ClassMeta {
 const metaByClass = new WeakMap<object, ClassMeta>();
 const metaByProto = new WeakMap<object, ClassMeta>();
 
-/** Marks an accessor's getter with its descriptor object. */
-const DESCRIPTOR = Symbol("core:oop.descriptor");
 /** Marks a bound-method wrapper. */
 const BOUND = Symbol("core:oop.boundMethod");
 
@@ -285,9 +291,9 @@ export const classAttrNames = (cls: any): string[] => {
 };
 
 /**
- * The raw value behind a class attribute (for help/dir): the data value, or the
- * property/classmethod/staticmethod object, or an accessor's getter. Undefined
- * when there is no such attribute.
+ * The raw value behind a class attribute (for help/dir): the data value itself
+ * -- a property/classmethod/staticmethod object included, unbound -- or an
+ * accessor's getter. Undefined when there is no such attribute.
  */
 export const lookupClassAttr = (
     cls: any,
@@ -297,7 +303,7 @@ export const lookupClassAttr = (
     if (!found) return undefined;
     const { desc, owner } = found;
     if ("value" in desc) return { value: desc.value, owner };
-    return { value: (desc.get as any)?.[DESCRIPTOR] ?? desc.get, owner };
+    return { value: desc.get, owner };
 };
 
 /** Own attributes of an instance, as a fresh Map. */
@@ -448,9 +454,13 @@ const isClassReceiver = (receiver: any): boolean =>
 
 /**
  * Resolve a descriptor to the value a synchronous access through `receiver`
- * produces: accessors run with the receiver, function data values come back
- * bound to it. A property accessed through the class itself produces the
- * property object, Python-style.
+ * produces (host access through the prototype Proxy, and internal lookups like
+ * `__init__`): a classmethod/staticmethod resolves to its bound function, a
+ * Ref-valued attribute (a property or any duck-typed Ref) is read through a
+ * BoundRef bound to the receiver, a function data value comes back bound to it,
+ * and a plain JS accessor runs with the receiver. Through the class itself a
+ * Ref-valued attribute is not bound or read: `Foo.x` is the property object
+ * itself.
  */
 const descriptorValue = (
     desc: PropertyDescriptor,
@@ -459,42 +469,114 @@ const descriptorValue = (
 ): any => {
     if ("value" in desc) {
         const value = desc.value;
+        if (value instanceof ClassMethod || value instanceof StaticMethod)
+            return value.bound(receiver, invoke ?? {});
+        if (value instanceof Ref && !isClassReceiver(receiver))
+            return invokeSync(
+                value.__get__,
+                instanceofBypassingSymbolHasInstance(value, Ref)
+                    ? value
+                    : receiver,
+                [],
+                value instanceof Property
+                    ? {
+                          vm: value.invoke.vm ?? invoke?.vm,
+                          env: value.invoke.env ?? invoke?.env,
+                      }
+                    : invoke,
+            );
         if (typeof value === "function" && (desc.configurable || desc.writable))
             return bindFunction(value, receiver, invoke);
         return value;
     }
-    const descriptor = (desc.get as any)?.[DESCRIPTOR];
-    if (descriptor instanceof Property && isClassReceiver(receiver))
-        return descriptor;
     if (!desc.get) return undefined;
     return Reflect.apply(desc.get, receiver, []);
 };
 
-/** The property behind a found descriptor, if it is one. */
-const propertyOf = (
-    found: FoundDescriptor | undefined,
-): Property | undefined =>
-    !found || "value" in found.desc
-        ? undefined
-        : (found.desc.get as any)?.[DESCRIPTOR] instanceof Property
-          ? (found.desc.get as any)[DESCRIPTOR]
-          : undefined;
-
 /**
- * `property(fget, fset, fdel, doc)`: installed on a class prototype as a plain
- * JS accessor descriptor. Reading calls fget with the instance as `@`; writing
- * calls fset; `del` calls fdel. An instance own property shadows it, as with
- * any prototype accessor. `prop.setter(f)` / `.getter(f)` / `.deleter(f)`
- * return a copy with that part replaced, Python-style.
+ * `property(fget, fset, fdel, doc)`: a duck-typed Ref, nothing more. It is
+ * stored on the class prototype as an ordinary data value; the generic
+ * Ref-valued-attribute mechanism (see BoundRef) does the rest: instance access
+ * binds it to the instance and auto-unwraps it in value position, assignment
+ * delegates to its `__set__` instead of shadowing it with an own property, and
+ * `del` delegates to its `__del__`. The `__get__`/`__set__`/`__del__` below are
+ * own properties closing over this property, so when they run with `@` bound to
+ * the receiver they can still reach fget/fset/fdel, which are then called with
+ * that same receiver as `@`.
+ *
+ * Access through the class does not bind or unwrap, so `Foo.x` is this object:
+ * `Foo.x.getter(f)` / `.setter(f)` / `.deleter(f)` return a copy with that part
+ * replaced, and assigning the copy back (`Foo.x = Foo.x.getter(f)`) patches the
+ * prototype live for existing instances. An instance own property of the same
+ * name (installed host-side, or by item assignment) shadows it, as with any
+ * class attribute; ordinary assignment never creates one, since it delegates to
+ * the setter -- a property with no setter is simply not writable.
  */
-export class Property {
+export class Property implements Nameable {
+    declare __get__: Builtin<typeof NO_ARGS_SIG, any>;
+    declare __set__: Builtin<typeof ONE_ARG_SIG, any>;
+    declare __del__: Builtin<typeof NO_ARGS_SIG, any>;
+    declare __repr__: Builtin<typeof NO_ARGS_SIG, string>;
+    declare __set_name__: Builtin<typeof ONE_ARG_SIG, void>;
+    declare __name__: Identifier | undefined;
+    static {
+        prototypeDefaults(this, {
+            __repr__: new Builtin(function* () {
+                return "<property>";
+            }, NO_ARGS_SIG),
+            __set_name__: new Builtin(function* (this: Property, _ctx, arg) {
+                if (isIdentifier(arg)) this.__name__ ??= arg;
+            }, ONE_ARG_SIG),
+        });
+    }
     constructor(
         readonly fget: any = null,
         readonly fset: any = null,
         readonly fdel: any = null,
         readonly __doc__: string | undefined = fget?.__doc__,
         readonly invoke: InvokeMeta = {},
-    ) {}
+    ) {
+        const prop = this;
+        Object.defineProperties(this, {
+            __get__: {
+                value: new Builtin(function* (this: any, ctx) {
+                    if (!prop.fget)
+                        return yield* handleError(
+                            ctx,
+                            new AttributeError("backolon.class.no_getter", []),
+                        );
+                    return yield* callWithThis(ctx, prop.fget, this, []);
+                }, NO_ARGS_SIG),
+                writable: true,
+                configurable: true,
+            },
+            __set__: {
+                value: new Builtin(function* (this: any, ctx, value) {
+                    if (!prop.fset)
+                        return yield* handleError(
+                            ctx,
+                            new AttributeError("backolon.class.no_setter", []),
+                        );
+                    yield* callWithThis(ctx, prop.fset, this, [value]);
+                    return value;
+                }, ONE_ARG_SIG),
+                writable: true,
+                configurable: true,
+            },
+            __del__: {
+                value: new Builtin(function* (this: any, ctx) {
+                    if (!prop.fdel)
+                        return yield* handleError(
+                            ctx,
+                            new AttributeError("backolon.class.no_deleter", []),
+                        );
+                    yield* callWithThis(ctx, prop.fdel, this, []);
+                }, NO_ARGS_SIG),
+                writable: true,
+                configurable: true,
+            },
+        });
+    }
     getter(fget: any) {
         return new Property(
             fget,
@@ -524,33 +606,11 @@ export class Property {
     }
 }
 
-/** Call one part of a property in the current task, or raise if it is absent. */
-function* callProperty(
-    ctx: Context,
-    prop: Property,
-    part: "fget" | "fset" | "fdel",
-    receiver: any,
-    args: any[],
-): TaskGen<any> {
-    const fn = prop[part];
-    if (!fn)
-        return yield* handleError(
-            ctx,
-            new AttributeError(
-                part === "fget"
-                    ? "backolon.class.no_getter"
-                    : part === "fset"
-                      ? "backolon.class.no_setter"
-                      : "backolon.class.no_deleter",
-                [],
-            ),
-        );
-    return yield* callWithThis(ctx, fn, receiver, args);
-}
-
 /**
  * `classmethod(fn)`: accessed through a class or instance, `@` is the class
- * (the subclass, when accessed through one).
+ * (the subclass, when accessed through one). Stored as a plain value on the
+ * prototype and resolved to the bound function on access, like a method; unlike
+ * a property it binds on class access too.
  */
 export class ClassMethod {
     constructor(
@@ -595,57 +655,19 @@ export class StaticMethod {
 }
 
 /**
- * Install a class attribute on a prototype target. The descriptor objects
- * (property/classmethod/staticmethod) become plain JS accessor descriptors;
- * anything else becomes a writable, enumerable, configurable data descriptor,
- * as assignment would.
+ * Install a class attribute on a prototype target: always a writable,
+ * enumerable, configurable data descriptor, as assignment would. Properties,
+ * classmethods, and staticmethods are ordinary values; binding and unwrapping
+ * happen at lookup time, not install time, so patching an attribute is just
+ * replacing the value.
  */
 const installAttr = (
     target: object,
     name: Identifier,
     value: any,
-    invoke: InvokeMeta,
+    _invoke: InvokeMeta,
     enumerable = true,
 ): void => {
-    if (value instanceof Property) {
-        const prop = value;
-        const merged = {
-            vm: prop.invoke.vm ?? invoke.vm,
-            env: prop.invoke.env ?? invoke.env,
-        };
-        const get: any = function (this: any) {
-            if (isClassReceiver(this)) return prop;
-            if (!prop.fget)
-                throw new AttributeError("backolon.class.no_getter", []);
-            return invokeSync(prop.fget, this, [], merged);
-        };
-        const set: any = function (this: any, newValue: any) {
-            if (!prop.fset)
-                throw new AttributeError("backolon.class.no_setter", []);
-            invokeSync(prop.fset, this, [newValue], merged);
-        };
-        get[DESCRIPTOR] = prop;
-        Reflect.defineProperty(target, name, {
-            get,
-            set,
-            enumerable,
-            configurable: true,
-        });
-        return;
-    }
-    if (value instanceof ClassMethod || value instanceof StaticMethod) {
-        const descriptor = value;
-        const get: any = function (this: any) {
-            return descriptor.bound(this, invoke);
-        };
-        get[DESCRIPTOR] = descriptor;
-        Reflect.defineProperty(target, name, {
-            get,
-            enumerable,
-            configurable: true,
-        });
-        return;
-    }
     Reflect.defineProperty(target, name, {
         value,
         writable: true,
@@ -655,26 +677,34 @@ const installAttr = (
 };
 
 /**
- * Read a found descriptor through `receiver` in the current task: a property's
- * getter runs in the task (so it may park, and its errors can be resumed),
- * everything else resolves synchronously.
+ * Read a found descriptor through `receiver` in the current task. A Ref-valued
+ * attribute accessed through an instance answers with a RefWrapper around a
+ * BoundRef, so evaluation unwraps it by reading (in the task, where the getter
+ * may park and its errors can be resumed) and an assignment target position
+ * writes through it; through the class it answers with the Ref object itself.
+ * Everything else resolves synchronously, as descriptorValue does.
  */
-function* readFound(
+const readFound = (
     ctx: Context,
     found: FoundDescriptor,
     receiver: any,
-): TaskGen<any> {
-    const prop = propertyOf(found);
-    if (prop && !isClassReceiver(receiver))
-        return yield* callProperty(ctx, prop, "fget", receiver, []);
+): any => {
+    if (
+        "value" in found.desc &&
+        found.desc.value instanceof Ref &&
+        !isClassReceiver(receiver)
+    )
+        return new RefWrapper(new BoundRef(found.desc.value, receiver), ctx);
     return descriptorValue(found.desc, receiver, metaOf(found.owner)?.invoke);
-}
+};
 
 /**
  * Write `value` through `receiver` against a found descriptor (or none, for a
- * fresh attribute), in the current task: a property's setter runs in the task,
- * another accessor's setter synchronously, and a data descriptor (or no
- * descriptor) becomes an own property shadowing the class attribute.
+ * fresh attribute), in the current task: a Ref-valued attribute's `__set__`
+ * runs in the task, bound to the receiver, instead of the attribute being
+ * shadowed by an own property; a plain JS accessor's setter runs synchronously;
+ * and any other data descriptor (or no descriptor) becomes an own property
+ * shadowing the class attribute.
  */
 function* writeFound(
     ctx: Context,
@@ -683,9 +713,13 @@ function* writeFound(
     name: Identifier,
     value: any,
 ): TaskGen<any> {
-    const prop = propertyOf(found);
-    if (prop) {
-        yield* callProperty(ctx, prop, "fset", receiver, [value]);
+    if (
+        found &&
+        "value" in found.desc &&
+        found.desc.value instanceof Ref &&
+        !isClassReceiver(receiver)
+    ) {
+        yield* new BoundRef(found.desc.value, receiver).set(ctx, value);
         return value;
     }
     if (found && !("value" in found.desc)) {
@@ -717,7 +751,31 @@ const writeFoundSync = (
     receiver: any,
     name: Identifier,
     value: any,
+    invoke?: InvokeMeta,
 ): boolean => {
+    if (
+        found &&
+        "value" in found.desc &&
+        found.desc.value instanceof Ref &&
+        !isClassReceiver(receiver)
+    ) {
+        const refValue = found.desc.value;
+        if (!refValue.__set__) return false;
+        invokeSync(
+            refValue.__set__,
+            instanceofBypassingSymbolHasInstance(refValue, Ref)
+                ? refValue
+                : receiver,
+            [value],
+            refValue instanceof Property
+                ? {
+                      vm: refValue.invoke.vm ?? invoke?.vm,
+                      env: refValue.invoke.env ?? invoke?.env,
+                  }
+                : invoke,
+        );
+        return true;
+    }
     if (found && !("value" in found.desc)) {
         if (!found.desc.set) return false;
         Reflect.apply(found.desc.set, receiver, [value]);
@@ -734,21 +792,27 @@ const writeFoundSync = (
 
 /**
  * The default instance attribute protocol, installed on every class prototype
- * (a user definition in any base overrides it). It follows plain JS semantics
- * -- own properties shadow the prototype, missing attributes fall to
- * `__getattr__` -- except that a property's getter/setter/deleter run in the
- * current task, where host access runs them synchronously through the JS
- * accessor.
+ * (a user definition in any base overrides it). Own properties shadow the class
+ * namespace, missing attributes fall to `__getattr__`, and a Ref-valued
+ * attribute -- own or class -- is bound to the instance and auto-unwrapped on
+ * read, delegated to on write and delete, instead of being handed back or
+ * shadowed. A property is the common case; any duck-typed Ref behaves the
+ * same.
  */
 const instanceGetAttribute = new Builtin(function* (this: any, ctx, name: any) {
     ctx.task.vm.emit("object_get_prop", [name, this]);
-    if (Reflect.getOwnPropertyDescriptor(Object(this), name)) {
+    const own = Reflect.getOwnPropertyDescriptor(Object(this), name);
+    if (own) {
+        if ("value" in own && own.value instanceof Ref)
+            return new RefWrapper(new BoundRef(own.value, this), ctx);
         const result = Reflect.get(this, name);
+        if (result instanceof Ref)
+            return new RefWrapper(new BoundRef(result, this), ctx);
         return isPlainJSFunction(result) ? result.bind(this) : result;
     }
     const cls = classOf(this) ?? this?.constructor;
     const found = cls !== undefined ? lookupDescriptor(cls, name) : undefined;
-    if (found) return yield* readFound(ctx, found, this);
+    if (found) return readFound(ctx, found, this);
     if (name !== "__getattr__" && cls !== undefined) {
         const getattr = lookupDescriptor(cls, "__getattr__");
         if (getattr && getattr.owner !== undefined) {
@@ -757,7 +821,10 @@ const instanceGetAttribute = new Builtin(function* (this: any, ctx, name: any) {
                 this,
                 metaOf(getattr.owner)?.invoke,
             );
-            return yield* callWithThis(ctx, fn, this, [name]);
+            const result = yield* callWithThis(ctx, fn, this, [name]);
+            return result instanceof Ref
+                ? new RefWrapper(new BoundRef(result, this), ctx)
+                : result;
         }
     }
     return yield* handleError(
@@ -773,7 +840,12 @@ const instanceSetAttribute = new Builtin(function* (
     value: any,
 ) {
     ctx.task.vm.emit("object_set_prop", [name, this, value]);
-    if (Reflect.getOwnPropertyDescriptor(Object(this), name)) {
+    const own = Reflect.getOwnPropertyDescriptor(Object(this), name);
+    if (own) {
+        if ("value" in own && own.value instanceof Ref) {
+            yield* new BoundRef(own.value, this).set(ctx, value);
+            return value;
+        }
         if (!Reflect.set(this, name, value))
             return yield* handleError(
                 ctx,
@@ -788,7 +860,12 @@ const instanceSetAttribute = new Builtin(function* (
 
 const instanceDelAttribute = new Builtin(function* (this: any, ctx, name: any) {
     ctx.task.vm.emit("object_del_prop", [name, this]);
-    if (Reflect.getOwnPropertyDescriptor(Object(this), name)) {
+    const own = Reflect.getOwnPropertyDescriptor(Object(this), name);
+    if (own) {
+        if ("value" in own && own.value instanceof Ref) {
+            yield* new BoundRef(own.value, this).del(ctx);
+            return;
+        }
         if (!Reflect.deleteProperty(this, name))
             return yield* handleError(
                 ctx,
@@ -797,10 +874,9 @@ const instanceDelAttribute = new Builtin(function* (this: any, ctx, name: any) {
         return;
     }
     const cls = classOf(this) ?? this?.constructor;
-    const prop =
-        cls !== undefined ? propertyOf(lookupDescriptor(cls, name)) : undefined;
-    if (prop) {
-        yield* callProperty(ctx, prop, "fdel", this, []);
+    const found = cls !== undefined ? lookupDescriptor(cls, name) : undefined;
+    if (found && "value" in found.desc && found.desc.value instanceof Ref) {
+        yield* new BoundRef(found.desc.value, this).del(ctx);
         return;
     }
     return yield* handleError(
@@ -813,7 +889,8 @@ const instanceDelAttribute = new Builtin(function* (this: any, ctx, name: any) {
 // other (Python-style), and otherwise names the class.
 const defaultReprOrStr = (other: string) =>
     new Builtin(function* (this: any, ctx) {
-        const cls = classOf(this) ?? this?.constructor;
+        const cls =
+            classOf(this) ?? (this?.constructor as BackolonClass | undefined);
         const found =
             cls !== undefined ? lookupDescriptor(cls, other) : undefined;
         if (
@@ -828,7 +905,7 @@ const defaultReprOrStr = (other: string) =>
             );
             return yield* callWithThis(ctx, fn, this, []);
         }
-        return `<${cls?.__name__ ?? cls?.name ?? "object"}>`;
+        return `<${identifierRepr(cls?.__name__ ?? cls?.name ?? "object")}>`;
     }, NO_ARGS_SIG);
 const instanceRepr = defaultReprOrStr("__str__");
 const instanceStr = defaultReprOrStr("__repr__");
@@ -1008,7 +1085,7 @@ export class SuperProxy {
                         ]),
                     );
                 }
-                return yield* readFound(ctx, found, this.obj);
+                return readFound(ctx, found, this.obj);
             }, ONE_ARG_SIG),
             __setattr__: new Builtin(function* (
                 this: SuperProxy,
@@ -1029,18 +1106,17 @@ export class SuperProxy {
                 name: any,
             ) {
                 const receiverClassValue = this.receiverClass();
-                const prop =
+                const found =
                     receiverClassValue !== undefined
-                        ? propertyOf(
-                              lookupDescriptor(
-                                  receiverClassValue,
-                                  name,
-                                  this.cls,
-                              ),
-                          )
+                        ? lookupDescriptor(receiverClassValue, name, this.cls)
                         : undefined;
-                if (prop?.fdel) {
-                    yield* callProperty(ctx, prop, "fdel", this.obj, []);
+                if (
+                    found &&
+                    "value" in found.desc &&
+                    found.desc.value instanceof Ref &&
+                    !isClassReceiver(this.obj)
+                ) {
+                    yield* new BoundRef(found.desc.value, this.obj).del(ctx);
                     return;
                 }
                 if (Reflect.getOwnPropertyDescriptor(this.obj, name)) {
@@ -1117,10 +1193,9 @@ const classGetAttribute = new Builtin(function* (this: any, ctx, name: any) {
     const meta = metaOf(this);
     if (meta) {
         const own = Reflect.getOwnPropertyDescriptor(meta.cls, name);
-        if (own)
-            return yield* readFound(ctx, { desc: own, owner: meta.cls }, this);
+        if (own) return readFound(ctx, { desc: own, owner: meta.cls }, this);
         const found = lookupDescriptor(meta.cls, name);
-        if (found) return yield* readFound(ctx, found, this);
+        if (found) return readFound(ctx, found, this);
         if (Reflect.has(meta.cls, name)) {
             const result = Reflect.get(meta.cls, name);
             return isPlainJSFunction(result) ? result.bind(this) : result;
@@ -1247,11 +1322,13 @@ export const makeBackolonClass = (
                 installAttr(protoTarget, prop, value, meta.invoke);
                 return true;
             }
+            const found = lookupDescriptor(meta.cls, prop);
             return writeFoundSync(
-                lookupDescriptor(meta.cls, prop),
+                found,
                 receiver,
                 prop,
                 value,
+                (found && metaOf(found.owner)?.invoke) ?? meta.invoke,
             );
         },
         deleteProperty(_target, prop) {

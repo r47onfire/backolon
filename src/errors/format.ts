@@ -1,4 +1,22 @@
+import { identifierNameHelper } from "../utils";
 import { StackEntryKind, StackTreeNode } from "./compress";
+
+export const nameStackEntryKind = (item: StackTreeNode & { leaf: true }) => {
+    switch (item.kind) {
+        case StackEntryKind.SYNTAX:
+            return "syntax" + identifierNameHelper(item.name, " in ");
+        case StackEntryKind.FUNCTION:
+            return identifierNameHelper(item.name ?? "<anonymous>", "");
+        case StackEntryKind.MACRO_EXPANSION_RESULT:
+            return `<macro${identifierNameHelper(item.name ?? "???")}>`;
+        case StackEntryKind.PARAMETER:
+            return "parameter" + identifierNameHelper(item.name);
+        case StackEntryKind.CONTROL_FLOW:
+            return identifierNameHelper(item.name, "");
+        default:
+            throw new Error("unknown stack entry kind " + item.kind);
+    }
+};
 
 /**
  * Formats a stack tree as a compact string representation
@@ -13,22 +31,7 @@ export const formatStackTraceCompact = (
     return nodes
         .map((item): string => {
             if (item.leaf) {
-                switch (item.kind) {
-                    case StackEntryKind.SYNTAX:
-                        return "syntax in " + String(item.name);
-                    case StackEntryKind.FUNCTION:
-                        return String(item.name) || "<anonymous>";
-                    case StackEntryKind.MACRO_EXPANSION_RESULT:
-                        return `<macro ${String(item.name || "???")}>`;
-                    case StackEntryKind.PARAMETER:
-                        return "parameter " + String(item.name);
-                    case StackEntryKind.CONTROL_FLOW:
-                        return String(item.name);
-                    default:
-                        throw new Error(
-                            "unknown stack entry kind " + item.kind,
-                        );
-                }
+                return nameStackEntryKind(item);
             }
             return `(${formatStackTraceCompact(item.children, joiner)} * ${item.count})`;
         })

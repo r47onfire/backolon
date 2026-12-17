@@ -15,6 +15,8 @@ constructor(forms: CSTNode<any>[], env: Env, doc?: string): Block
 - `env: Env`
 - `__str__: Builtin<Signature<[], never, [], never>, string>`
 - `__doc__: string | undefined`
+- `__set_name__: Builtin<Signature<["arg"], never, [], never>, void>` — Assignment names a callable, like a Lambda or a class: the first
+name it is assigned under sticks.
 - `[SIGNATURE]: Signature`
 **Methods:**
 - `run(ctx: Context, _: any, __namedParameters: [any[]]): TaskGen<any>`

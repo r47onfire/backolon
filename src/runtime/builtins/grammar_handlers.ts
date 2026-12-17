@@ -904,6 +904,23 @@ export const valueImpl: FormImpl = function* (ctx, node) {
 };
 
 /**
+ * A symbol (`:name` interned, `::name` unique): the member is taken literally
+ * -- a name or integer member is its text, a parenthesized member is evaluated
+ * and stringified -- and turned into a Javascript symbol of that description.
+ */
+const symbolImpl = (maker: (description: string) => symbol): FormImpl =>
+    function* (ctx, node) {
+        const member = node.children![0]!;
+        const description =
+            member.type === "name" || member.type === "int"
+                ? leafText(member)
+                : String(yield* ctx.task.eval(member, ctx, []));
+        return maker(description);
+    };
+export const symImpl: FormImpl = symbolImpl(Symbol.for);
+export const uniqueSymImpl: FormImpl = symbolImpl(Symbol);
+
+/**
  * An option (`.name`): selects one of the enum options of the parameter whose
  * argument is being processed -- doargs exposes the parameter's options mapping
  * under {@link OPTIONS_KEY} while it processes the argument -- and evaluates

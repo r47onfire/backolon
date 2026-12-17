@@ -103,3 +103,23 @@ export const instanceofBypassingSymbolHasInstance = <T>(
 ): obj is T => {
     return Function.prototype[Symbol.hasInstance].call(class_, obj);
 };
+
+export const isSymbolBoring = (s: symbol) => Symbol.keyFor(s) !== undefined;
+export const symbolRepr = (sym: symbol) => {
+    const description = sym.description ?? "";
+    return `:${isSymbolBoring(sym) ? "" : ":"}${
+        /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(description)
+            ? description
+            : `(${JSON.stringify(description)})`
+    }`;
+};
+
+export const identifierNameHelper = (
+    x: Identifier | undefined,
+    addSpace = " ",
+) =>
+    typeof x === "string"
+        ? addSpace + x
+        : typeof x === "symbol"
+          ? addSpace + symbolRepr(x)
+          : "";

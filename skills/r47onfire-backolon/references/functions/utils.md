@@ -57,3 +57,28 @@ instanceofBypassingSymbolHasInstance<T>(obj: unknown, class_: (args: any[]) => T
 - `obj: unknown`
 - `class_: (args: any[]) => T`
 **Returns:** `obj is T`
+
+### `isSymbolBoring`
+```ts
+isSymbolBoring(s: symbol): boolean
+```
+**Parameters:**
+- `s: symbol`
+**Returns:** `boolean`
+
+### `symbolRepr`
+```ts
+symbolRepr(sym: symbol): string
+```
+**Parameters:**
+- `sym: symbol`
+**Returns:** `string`
+
+### `identifierNameHelper`
+```ts
+identifierNameHelper(x: Identifier | undefined, addSpace: string): string
+```
+**Parameters:**
+- `x: Identifier | undefined`
+- `addSpace: string` — default: `" "`
+**Returns:** `string`

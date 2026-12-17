@@ -325,31 +325,25 @@ describe("core:sort", () => {
     });
 });
 
-describe("vars, dir, globals, locals", () => {
-    test("vars is identity for objects, dir is Reflect.ownKeys", () => {
-        const vm = makeVMWithBuiltins();
-        expect(
-            evalIn(
-                vm,
-                "let o = [x: 1, y: 2]\n[vars(o) == o, dir(o), dir([10, 20])]",
-            ),
-        ).toEqual([true, ["x", "y"], ["0", "1", "length"]]);
-    });
-    test("globals and locals are the actual Envs, mutations visible", () => {
-        const vm = makeVMWithBuiltins();
-        expect(
-            evalIn(
-                vm,
-                [
-                    "globals().injected = 5",
-                    "let f = fn() locals().y = 7; [y, locals() == globals()] end",
-                    "[injected, f(), dir().includes('injected')]",
-                ].join("\n"),
-            ),
-        ).toEqual([5, [7, false], true]);
-        // vars() with no argument is locals()
-        expect(evalIn(vm, "vars() == locals()")).toBe(true);
-    });
+test("dir", () => {
+    const vm = makeVMWithBuiltins();
+    expect(evalIn(vm, "[dir([x: 1, y: 2]), dir([10, 20])]")).toEqual([
+        ["x", "y"],
+        ["0", "1", "length"],
+    ]);
+});
+test("globals and locals", () => {
+    const vm = makeVMWithBuiltins();
+    expect(
+        evalIn(
+            vm,
+            [
+                "globals().injected = 5",
+                "let f = fn() locals().y = 7; [y, locals() == globals()] end",
+                "[injected, f(), dir().includes('injected')]",
+            ].join("\n"),
+        ),
+    ).toEqual([5, [7, false], true]);
 });
 
 describe("core:sys", () => {

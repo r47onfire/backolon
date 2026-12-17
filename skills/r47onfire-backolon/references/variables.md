@@ -360,6 +360,16 @@ A synthetic `value` form: evaluates to the value an unquote embedded.
 const valueImpl: FormImpl
 ```
 
+### `symImpl`
+```ts
+const symImpl: FormImpl
+```
+
+### `uniqueSymImpl`
+```ts
+const uniqueSymImpl: FormImpl
+```
+
 ### `optionImpl`
 An option (`.name`): selects one of the enum options of the parameter whose
 argument is being processed -- doargs exposes the parameter's options mapping
@@ -542,6 +552,5 @@ const withImpl: FormImpl
 ### `alwaysImpl`
 `always @(names...) ... end`: reactive watchers. Only variable names can be
 watched -- only `Env` can store watchers, and it stores them per name. The
-body runs once at registration, then again whenever any watched name is
 
 <!-- truncated -->

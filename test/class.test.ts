@@ -541,6 +541,133 @@ b.v = 10
         ).toEqual([11, "missing:whatever"]);
     });
 
+    test("property is a duck-typed Ref, live-patchable through the class", async () => {
+        const vm = makeVMWithBuiltins();
+        expect(
+            await evalOop(
+                vm,
+                `
+let Foo = class() let x = property(fn() "first" end) end
+let bar = Foo::()
+let seen = [bar.x]
+Foo.x = Foo.x.getter(fn() "second" end)
+seen + [bar.x, Foo.x == Foo.x, bar.("x")]
+`,
+            ),
+        ).toEqual(["first", "second", true, "second"]);
+    });
+
+    test("property setter and deleter delegate, subclass overrides", async () => {
+        const vm = makeVMWithBuiltins();
+        expect(
+            await evalOop(
+                vm,
+                `
+let Box = class
+    let __init__ = fn() @_v = 1 end
+    let v = property(fn() @_v end, fn(x) @_v = x * 2 end, fn() @_v = 0 end)
+end
+let Sub = class(Box) let v = property(fn() "sub" end) end
+let b = Box::()
+b.v = 10
+let seen = [b.v]
+b.v += 1
+seen += [b.v]
+del b.v
+seen += [b.v, Sub::().v]
+Sub.v = Sub.v.getter(fn() "patched" end)
+seen + [Sub::().v, b.v]
+`,
+            ),
+        ).toEqual([20, 42, 0, "sub", "patched", 0]);
+        // A get-only property is not writable: assignment delegates
+        // to its __set__ and fails there, instead of shadowing it.
+        await expect(
+            evalOop(
+                vm,
+                "let A = class let x = property(fn() 1 end) end\nlet a = A::()\na.x = 2",
+            ),
+        ).rejects.toThrow("backolon.class.no_setter");
+        await expect(
+            evalOop(
+                vm,
+                "let A = class let x = property(fn() 1 end) end\nlet a = A::()\ndel a.x",
+            ),
+        ).rejects.toThrow("backolon.class.no_deleter");
+    });
+
+    test("any duck-typed Ref as a class attribute auto-unwraps", async () => {
+        const vm = makeVMWithBuiltins();
+        // No property() involved: a plain object with __get__/__set__/
+        // __del__ is a Ref. It runs bound to the receiver (@bonus is
+        // the instance's), with its own state in the closure, shared
+        // by every instance the class attribute serves.
+        expect(
+            await evalOop(
+                vm,
+                `
+let makeRef = fn()
+    let stored = 0
+    [__get__: fn() stored + @bonus end,
+     __set__: fn(v) stored = v end,
+     __del__: fn() stored = -1 end]
+end
+let Foo = class
+    let __init__ = fn(bonus) @bonus = bonus end
+    let x = makeRef()
+end
+let bar = Foo::(100)
+let baz = Foo::(1)
+let seen = [bar.x, baz.x]
+bar.x = 5
+seen += [bar.x, baz.x]
+del bar.x
+seen += [bar.x]
+let r = &bar.x
+seen += [(*r)];
+(*r) = 7
+seen + [bar.x, Foo.x == Foo.x]
+`,
+            ),
+        ).toEqual([100, 1, 105, 6, 99, 99, 107, true]);
+        // The same mechanism on a plain object attribute.
+        expect(
+            await evalOop(
+                vm,
+                `
+let stored = 0
+let o = [bonus: 10,
+         x: [__get__: fn() stored + @bonus end,
+             __set__: fn(v) stored = v end,
+             __del__: fn() stored = -1 end]]
+let seen = [o.x]
+o.x = 5
+seen += [o.x]
+del o.x
+seen + [o.x, o.("x").__get__ != ()]
+`,
+            ),
+        ).toEqual([10, 15, 9, true]);
+    });
+
+    test("a property returning a function is callable in place", async () => {
+        const vm = makeVMWithBuiltins();
+        expect(
+            await evalOop(
+                vm,
+                `
+let Foo = class
+    let __init__ = fn() @bonus = 3 end
+    let f = property(fn() fn() @bonus end end)
+    let deep = property(fn() [y: @bonus] end)
+end
+let bar = Foo::()
+[bar.f(), bar.deep.y]
+`,
+            ),
+        ).toEqual([3, 3]);
+    });
+
     test("anonymous class, no-init args error, bad base", async () => {
         const vm = makeVMWithBuiltins();
         expect(await evalOop(vm, "let C = class let x = 7 end\nC::().x")).toBe(

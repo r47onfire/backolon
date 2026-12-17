@@ -98,9 +98,11 @@ import {
     richCollectionImpl,
     simpleLetImpl,
     stringValue,
+    symImpl,
     ternaryImpl,
     thisImpl,
     trycatchImpl,
+    uniqueSymImpl,
     unquoteImpl,
     unquoteSplicingImpl,
     valueImpl,
@@ -1197,16 +1199,17 @@ In ''a ||= b'', if a is falsy, evaluates b and assigns the result to a.
 .operator binary
 ..associativity right
 ..parent logical`,
+        // Allow block expressions inside ternaries.
         def: alt(
             ssep(
                 rule("blank"),
                 rule("logical"),
                 op("operator", "?"),
                 cut(2),
-                rule("assignment"),
+                altFirst(rule("block_expr"), rule("assignment")),
                 cut(2),
                 op("operator", ":"),
-                rule("ternary"),
+                altFirst(rule("block_expr"), rule("ternary")),
             ),
             rule("logical"),
         ),
@@ -1803,13 +1806,20 @@ The rest of the chain is skipped when the value is nullish.
         ),
     },
     member_prefix: {
-        doc: `Prefixed name special forms.
+        doc: `Prefixed name special forms: '':name'', ''::name'', ''.name''.
+The member must be adjacent to the prefix -- no space after the '':'', ''::'', or ''.'' -- so '': fn'' is a ternary colon followed by a [[name]] or [[fn]], not a symbol, and ''a: 1'' outside an argument or collection item position does not parse as a call with a symbol argument. (''@name'' is adjacent the same way; see [[this]].)
 .parent unary
 .operator unary
 ..associativity right
 ..parent primary`,
         def: adopt(
-            seq(donate(rule("member_prefix_op")), cut(2), rule("member")),
+            seq(
+                donate(rule("member_prefix_op")),
+                // Check for space first and skip the rule without cutting if so
+                lookahead(false, rule("blank_required")),
+                cut(2),
+                rule("member"),
+            ),
         ),
     },
     quote_prefix: {
@@ -1985,12 +1995,14 @@ Reads the value it points at.
 See [''Symbol.for''](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Symbol/for).
 .parent member_prefix_op`,
         def: op("operator", ":"),
+        run: makeFormFunc(symImpl),
     },
     unique_sym: {
         doc: `Turns the name into an non-interned symbol.
 See [''Symbol()''](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Symbol/Symbol), as opposed to [[sym]].
 .parent member_prefix_op`,
         def: op("operator", "::"),
+        run: makeFormFunc(uniqueSymImpl),
     },
     option: {
         doc: `Access a named option given by a parameter.

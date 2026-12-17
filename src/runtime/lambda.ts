@@ -11,7 +11,11 @@ import {
 } from "../obj/builtin_function";
 import { HasRepr, Nameable } from "../obj/protocol";
 import { TailCall } from "../obj/wrapper";
-import { type Identifier, prototypeDefaults } from "../utils";
+import {
+    type Identifier,
+    identifierNameHelper,
+    prototypeDefaults,
+} from "../utils";
 import type { Context } from "./context";
 import { Env, gensym } from "./env";
 import { Signal } from "./signal";
@@ -123,10 +127,14 @@ export class Lambda
         prototypeDefaults(this, {
             [IS_INTERNAL]: false,
             __set_name__: new Builtin(function* (this: Lambda, ctx, arg) {
+                // __name__ follows the latest assignment; the frame /
+                // repr name is the first name it was given, as with
+                // any other callable.
                 this.__name__ = arg as string;
+                if (typeof arg === "string") this.name ??= arg;
             }, ONE_ARG_SIG),
             __repr__: new Builtin(function* (this: Lambda) {
-                return `<fn ${this.name ?? "unnamed"}>`;
+                return `<function${identifierNameHelper(this.name)}>`;
             }, NO_ARGS_SIG),
         });
     }

@@ -5,6 +5,7 @@ import {
     BaseBackolonError,
     compressStackTree,
     english,
+    nameStackEntryKind,
     StackEntryKind,
     StackTreeNode,
 } from "../../src";
@@ -17,22 +18,6 @@ import { globalPreferences, preferenceChanged } from "./preferences";
 // tree as nested frames with source snippets, then cause and children nested
 // under it, recursively. Built with vanilla JSX: real DOM, no innerHTML, so
 // error text is escaped by construction.
-
-export const frameLabel = (node: Extract<StackTreeNode, { leaf: true }>) => {
-    const name = node.name ? String(node.name) : undefined;
-    switch (node.kind) {
-        case StackEntryKind.SYNTAX:
-            return `syntax in ${name ?? "?"}`;
-        case StackEntryKind.FUNCTION:
-            return name ?? "<anonymous fn>";
-        case StackEntryKind.MACRO_EXPANSION_RESULT:
-            return `<macro ${name ?? "???"}>`;
-        case StackEntryKind.PARAMETER:
-            return `parameter ${name ?? "?"}`;
-        case StackEntryKind.CONTROL_FLOW:
-            return name ?? "<control flow>";
-    }
-};
 
 /** A stack frame as data, so a shared error renders as richly as a live one. */
 export type RichFrame =
@@ -176,7 +161,7 @@ const richFrame = (node: StackTreeNode): RichFrame => {
         location.startLine
     ];
     return {
-        label: frameLabel(node),
+        label: nameStackEntryKind(node),
         kind: node.kind,
         url: location.file.href,
         line: location.startLine + 1,
@@ -208,7 +193,7 @@ const tracebackLines = (nodes: StackTreeNode[], indent = ""): string[] => {
         }
         const { location } = node;
         lines.push(
-            `${indent}at ${frameLabel(node)} ${location.file.href}:${location.startLine + 1}:${location.startCol + 1}\n`,
+            `${indent}at ${nameStackEntryKind(node)} ${location.file.href}:${location.startLine + 1}:${location.startCol + 1}\n`,
         );
         const line = sources.get(location.file.href)?.split("\n")[
             location.startLine

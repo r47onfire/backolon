@@ -44,7 +44,7 @@ import { moduleHelper } from "../moduleHelper";
 
 /**
  * `class(Base, ...) ... end`, as an expression: run the body in a fresh scope
- * whose bindings become the class namespace, installed as descriptors on the
+ * whose bindings become the class namespace, installed as plain values on the
  * new class's prototype (see runtime/class.ts for the JS-close semantics: real
  * constructor function, depth-first multiple inheritance over Backolon and
  * plain JS bases). There is no name in the syntax; the class starts anonymous
@@ -129,7 +129,7 @@ const classGrammarPatch: PatchOp[] = [
             doc: `Creates a class, as an expression.
 ''let Name = class(Base1, Base2) ... end'' defines a class inheriting from Base1 and Base2 and binds it to Name (the name is inferred from the assignment, like a function). 
 The bases are optional, and may be Backolon classes or plain Javascript classes.
-The body runs in its own scope: ''let'' bindings become class attributes, installed as descriptors on the class's prototype, and methods are ''let name = fn(...) ... end'' using ''@'' for the receiver and ''@member'' for its members.
+The body runs in its own scope: ''let'' bindings become class attributes, installed as plain values on the class's prototype, and methods are ''let name = fn(...) ... end'' using ''@'' for the receiver and ''@member'' for its members.
 Through some Proxy wackery, a Backolon class is also a real Javascript constructor function: construct an instance with ''Name::(args)'' (plain Javascript ''new''), which calls ''__init__'' if defined, or the first Javascript base's constructor if there is no ''__init__''.
 Multiple inheritance searches depth-first, first parent first, with no memoization, so patching a parent class affects existing subclass instances. ''super()'' inside a method continues that search after the defining class. If the body's first element is a pure literal string, it is the class's docstring.
 .parent block_expr
@@ -208,9 +208,10 @@ export const propertyBuiltin = new Builtin(
         );
     },
     ARGUMENTS_SIG,
-    `A property, installed on the class prototype as a Javascript accessor descriptor.
-Reading the attribute calls ''fget'', writing calls ''fset'', deleting calls ''fdel'' (each with the instance as ''@''). An instance's own property of the same name shadows it. Use ''prop.setter(f)'' to add a setter after the fact.
-    let x = property(fn() @_x end)
+    `A property: a duck-typed reference (''__get__''/''__set__''/''__del__'') stored as an ordinary class attribute.
+Reading the attribute through an instance auto-unwraps it, calling ''fget'' with the instance as ''@''; writing delegates to ''fset'' instead of shadowing it with an own property, and ''del'' delegates to ''fdel''. Any object with ''__get__'' and ''__set__'' stored as an attribute behaves the same way, bound to the receiver.
+Access through the class does not unwrap: ''Foo.x'' is the property object itself, so ''Foo.x = Foo.x.getter(f)'' patches it live for existing instances, and ''prop.setter(f)'' / ''.getter(f)'' / ''.deleter(f)'' return a copy with that part replaced.
+    let x = property(fn() @_x end, fn(v) @_x = v end)
 .func property(fget, fset, fdel, doc)
 ..returns {property} the property object`,
 );

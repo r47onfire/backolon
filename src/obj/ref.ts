@@ -5,7 +5,10 @@ import type { Context } from "../runtime/context";
 import type { Env } from "../runtime/env";
 import { handleError } from "../runtime/trycatch";
 import type { TaskGen } from "../runtime/vm";
-import { prototypeDefaults } from "../utils";
+import {
+    instanceofBypassingSymbolHasInstance,
+    prototypeDefaults,
+} from "../utils";
 import {
     Builtin,
     NativelyCallable,
@@ -173,13 +176,28 @@ export abstract class MemberRef extends Ref {
                     this.key,
                 ]),
             );
-        return yield* callValue(
+        let result = yield* callValue(
             ctx,
             this.container[this.getDunder],
             this.container,
             [this.key],
             true,
         );
+        // TODO: why do these need to be unwrapped? Shouldn't things be
+        // unwrapped by the consumer of this call?
+        while (
+            result !== null &&
+            (typeof result === "object" || typeof result === "function") &&
+            "__unwrap__" in result
+        )
+            result = yield* callValue(
+                ctx,
+                result.__unwrap__ as any,
+                result,
+                [],
+                true,
+            );
+        return result;
     }
     override *set(ctx: Context, value: any): TaskGen<void> {
         if (this.container === null || this.container === undefined)
@@ -251,5 +269,77 @@ export class ItemRef extends MemberRef {
             setDunder: "__setitem__",
             delDunder: "__delitem__",
         });
+    }
+}
+
+/**
+ * A Ref-valued attribute, bound to the receiver it was accessed through -- the
+ * reference counterpart of a bound method.
+ *
+ * When attribute lookup finds a duck-typed Ref as the attribute's value (a
+ * `property` on a class, or any object with `__get__`/`__set__`), it instead
+ * hands back a wrapped BoundRef, so a value position unwraps it by reading, an
+ * assignment target position writes through it, and `del` deletes through it.
+ * The duck Ref's `__get__`/`__set__`/ `__del__` run with `@` bound to the
+ * receiver, exactly as a method found on the class would; any state of its own
+ * lives in its closure (a property's fget/fset/fdel are captured that way).
+ * Access through the class itself does not bind: `Foo.x` is the property
+ * object, so it can be inspected, derived from (`Foo.x.getter(f)`), and patched
+ * live (`Foo.x = ...`), and existing instances see the patch on their next
+ * lookup.
+ *
+ * A real Ref instance stored as an attribute already denotes a location, so it
+ * is returned directly instead of being rebound.
+ */
+export class BoundRef extends Ref {
+    declare hasThis: true;
+    static {
+        prototypeDefaults(this, {
+            hasThis: true,
+        });
+    }
+    constructor(
+        /** The duck-typed (or real) Ref found as the attribute value. */
+        readonly refValue: any,
+        /** The receiver the attribute was accessed through. */
+        readonly receiver: any,
+    ) {
+        if (instanceofBypassingSymbolHasInstance(refValue, Ref))
+            return refValue as BoundRef;
+        super();
+    }
+    override get this_() {
+        return this.receiver;
+    }
+    override *get(ctx: Context): TaskGen<any> {
+        return yield* callValue(
+            ctx,
+            this.refValue.__get__,
+            this.receiver,
+            [],
+            true,
+        );
+    }
+    override *set(ctx: Context, value: any): TaskGen<void> {
+        if (!this.refValue.__set__)
+            return yield* handleError(
+                ctx,
+                new AttributeError("backolon.class.no_setter", []),
+            );
+        yield* callValue(
+            ctx,
+            this.refValue.__set__,
+            this.receiver,
+            [value],
+            true,
+        );
+    }
+    override *del(ctx: Context): TaskGen<void> {
+        if (!this.refValue.__del__)
+            return yield* handleError(
+                ctx,
+                new AttributeError("backolon.class.no_deleter", []),
+            );
+        yield* callValue(ctx, this.refValue.__del__, this.receiver, [], true);
     }
 }

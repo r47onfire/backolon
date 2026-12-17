@@ -48,6 +48,14 @@ compressStackTree(nodes: StackTreeNode[]): StackTreeNode[]
 - `nodes: StackTreeNode[]`
 **Returns:** `StackTreeNode[]`
 
+### `nameStackEntryKind`
+```ts
+nameStackEntryKind(item: StackTreeNode & { leaf: true }): string
+```
+**Parameters:**
+- `item: StackTreeNode & { leaf: true }`
+**Returns:** `string`
+
 ### `formatStackTraceCompact`
 Formats a stack tree as a compact string representation
 ```ts

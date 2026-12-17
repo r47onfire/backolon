@@ -117,8 +117,12 @@ const TESTS: Record<string, [string, ASTNode | "BAD"][]> = {
         [`f a: 1`, ["exprs", ["call", ["name", "f"], ["args", ["kw", ["name", "a"], ["int", ["dec", "1"]]]]]]],
         [`f(...args)`, ["exprs", ["call", ["name", "f"], ["args", ["splat", ["name", "args"]]]]]],
         [`f ...args`, ["exprs", ["call", ["name", "f"], ["args", ["splat", ["name", "args"]]]]]],
-        // a lone kw pair is not in an item position: it reads as an implicit call with a sym argument
-        [`a: 1`, ["exprs", ["call", ["name", "a"], ["args", ["sym", ["int", ["dec", "1"]]]]]]],
+        // a lone kw pair is not in an item position, and the sym
+        // prefix needs adjacency (no space after the colon), so this
+        // does not parse; with the space before the colon instead it
+        // is an implicit call with a sym argument
+        [`a: 1`, "BAD"],
+        [`a :1`, ["exprs", ["call", ["name", "a"], ["args", ["sym", ["int", ["dec", "1"]]]]]]],
         // i'm not sure what this actually is supposed to do
         ["print(1, 2), 3", "BAD"],
     ],
@@ -136,6 +140,10 @@ const TESTS: Record<string, [string, ASTNode | "BAD"][]> = {
         // the key-like prefixes take a member operand: :a.b is (sym a).b - technically makes no sense, but it parses
         [`:a.b`, ["exprs", ["indexing", ["sym", ["name", "a"]], ["dot"], ["name", "b"]]]],
         [`:'b'`, "BAD"],
+        // member prefixes require adjacency: no space after :, ::, .
+        [`: a`, "BAD"],
+        [`:: a`, "BAD"],
+        [`. a`, "BAD"],
     ],
 
     indexing: [
@@ -210,6 +218,9 @@ const TESTS: Record<string, [string, ASTNode | "BAD"][]> = {
 
     ternary: [
         [`a ? b : c`, ["exprs", ["ternary", ["name", "a"], ["name", "b"], ["name", "c"]]]],
+        // block expressions as branches: the colon is the ternary's,
+        // not a sym prefix on fn
+        [`a ? fn() b end : fn() c end`, ["exprs", ["ternary", ["name", "a"], ["fn", ["args"], ["body_exprs", ["name", "b"]]], ["fn", ["args"], ["body_exprs", ["name", "c"]]]]]],
         [`n % 15 == 0 ? "fizzbuzz" : n % 5 == 0 ? "buzz" : "\\(n)"`, ["exprs", ["ternary", ["comparison", ["mod", ["name", "n"], ["int", ["dec", "15"]]], ["equal"], ["int", ["dec", "0"]]], ["i_string", ["i_body", "fizzbuzz"]], ["ternary", ["comparison", ["mod", ["name", "n"], ["int", ["dec", "5"]]], ["equal"], ["int", ["dec", "0"]]], ["i_string", ["i_body", "buzz"]], ["i_string", ["i_interpolation", ["exprs", ["name", "n"]]]]]]]],
     ],
 

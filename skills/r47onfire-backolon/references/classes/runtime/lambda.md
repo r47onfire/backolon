@@ -19,7 +19,8 @@ constructor(body: CSTNode<any>, closureEnv: Env, vm: BackolonVM, signature: Sign
 - `closureEnv: Env` — The environment the lambda was defined in.
 - `vm: BackolonVM` — The VM the lambda was defined on; enables Javascript-&gt;Backolon
 calling.
-- `__set_name__: Builtin<Signature<["arg"], never, [], never>, void>`
+- `__set_name__: Builtin<Signature<["arg"], never, [], never>, void>` — Assignment names a callable, like a Lambda or a class: the first
+name it is assigned under sticks.
 - `[IS_INTERNAL]: boolean`
 - `__doc__: string | undefined`
 - `[SIGNATURE]: Signature`

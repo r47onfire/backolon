@@ -17,6 +17,8 @@ implementations format their elements by calling `repr()` back, so shared
 and cyclic structure gets datum labels.
 - `[IS_INTERNAL]: boolean`
 - `__doc__: string | undefined`
+- `__set_name__: Builtin<Signature<["arg"], never, [], never>, void>` — Assignment names a callable, like a Lambda or a class: the first
+name it is assigned under sticks.
 - `[SIGNATURE]: P`
 **Methods:**
 - `internal(): this` — Mark this builtin as plumbing rather than a real function, which hides it

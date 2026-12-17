@@ -2,7 +2,13 @@ import { CSTNode } from "@r47onfire/nebula";
 import type { Documented } from "../doc";
 import { BTypeError, NotImplementedError } from "../errors/classes";
 import type { Context, Env, TaskGen } from "../runtime";
-import { AnyTuple, Identifier, prototypeDefaults, Tuple } from "../utils";
+import {
+    AnyTuple,
+    Identifier,
+    isIdentifier,
+    prototypeDefaults,
+    Tuple,
+} from "../utils";
 import { CallableClass } from "./callable_class";
 import type { HasRepr, WrapperClass } from "./protocol";
 import { handleError } from "../runtime/trycatch";
@@ -213,17 +219,22 @@ export abstract class NativelyCallable<P extends Signature, R>
 {
     readonly [SIGNATURE]: P;
     /** The callable's name. */
-    get name(): string | undefined {
+    get name(): Identifier | undefined {
         return undefined;
     }
-    set name(value: string | undefined) {
-        Object.defineProperty(this, "name", {
+    set name(value: Identifier | undefined) {
+        Reflect.defineProperty(this, "name", {
             value,
             writable: true,
             configurable: true,
         });
     }
     declare __doc__: string | undefined;
+    /**
+     * Assignment names a callable, like a {@link Lambda} or a class: the first
+     * name it is assigned under sticks.
+     */
+    declare __set_name__: Builtin<typeof ONE_ARG_SIG, void>;
     static {
         prototypeDefaults(this, {
             __doc__: undefined,
@@ -302,11 +313,21 @@ export class Builtin<P extends Signature, R = unknown>
             // On the prototype, not an instance field: a Builtin field holding a
             // Builtin would recurse forever constructing itself.
             __repr__: new Builtin(function* (this: Builtin<any, any>) {
-                return `<built-in function ${this.name ?? "unnamed"}>`;
+                return `<built-in function ${identifierRepr(this.name ?? "unnamed")}>`;
             }, NO_ARGS_SIG),
         });
     }
 }
+
+prototypeDefaults(NativelyCallable, {
+    __set_name__: new Builtin(function* (
+        this: NativelyCallable<any, any>,
+        _ctx,
+        arg,
+    ) {
+        if (isIdentifier(arg)) this.name ??= arg;
+    }, ONE_ARG_SIG),
+});
 
 /**
  * Whether a value is a plain Javascript function: not a Backolon callable

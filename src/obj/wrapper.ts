@@ -5,7 +5,7 @@ import type { Context } from "../runtime/context";
 import type { Env } from "../runtime/env";
 import { Return } from "../runtime/lambda";
 import type { TaskGen } from "../runtime/vm";
-import { prototypeDefaults } from "../utils";
+import { Identifier, prototypeDefaults } from "../utils";
 import { Builtin, NO_ARGS_SIG } from "./builtin_function";
 import { Ref } from "./ref";
 
@@ -124,7 +124,7 @@ export class TailCall extends Wrapper {
  */
 
 export class MacroWrapper extends Wrapper {
-    declare name?: string;
+    declare name?: Identifier;
     constructor(
         /** The form to evaluate in the receiving code's place. */
         readonly form: CSTNode<any>,

@@ -12,7 +12,12 @@ import {
 import { callValue } from "../runtime/call";
 import type { Context } from "../runtime/context";
 import { handleError } from "../runtime/trycatch";
-import { prototypeDefaults } from "../utils";
+import {
+    Identifier,
+    isSymbolBoring,
+    prototypeDefaults,
+    symbolRepr,
+} from "../utils";
 import {
     ARGUMENTS_SIG,
     Builtin,
@@ -40,7 +45,9 @@ import {
     Stringable,
     Subscriptable,
 } from "./protocol";
+import { BoundRef, Ref } from "./ref";
 import { delegateToRepr, joinReprs, reprOf } from "./repr";
+import { RefWrapper } from "./wrapper";
 
 declare global {
     interface Number
@@ -605,15 +612,17 @@ const indexError = (obj: any, key: any) => {
     return undefined;
 };
 
-// The default attribute access: plain Javascript semantics. An existing
-// property (own or inherited, data or accessor) is the attribute -- own
-// properties shadow the prototype, prototype accessors run with the
-// receiver -- and anything else is up to __getattr__, which by default
-// does not exist. There is no Python-like descriptor protocol -
-// property/classmethod/staticmethod are plain JS accessor descriptors
-// on the class prototype (see runtime/class.ts), just bound. Item access,
-// both writes, and both deletions go straight through Reflect, so on a
-// plain object attributes and items coincide.
+// The default attribute access: plain Javascript semantics, with one
+// Backolon twist. An existing property (own or inherited, data or
+// accessor) is the attribute -- own properties shadow the prototype,
+// prototype accessors run with the receiver -- and anything else is up
+// to __getattr__, which by default does not exist. The twist: a
+// Ref-valued attribute (a property, or any duck-typed Ref with
+// __get__/__set__) is bound to the receiver and auto-unwrapped on
+// read, and delegated to on write and delete instead of being
+// shadowed or removed -- see BoundRef in ref.ts. Item access
+// (x.(key)) stays raw through Reflect, so it is the way to reach the
+// Ref object itself.
 objectMethod(
     "__getattribute__",
     new Builtin(function* (this: any, ctx, name: any) {
@@ -623,10 +632,21 @@ objectMethod(
         // Reflect.* throws on primitives; box them (8 .8, "x".length)
         if (Reflect.has(Object(this), name)) {
             const result = Reflect.get(Object(this), name);
+            if (result instanceof Ref)
+                return new RefWrapper(new BoundRef(result, this), ctx);
             // Only bind plain functions (not a class, not a Backolon callable)
             return isPlainJSFunction(result) ? result.bind(this) : result;
         }
-        return yield* callValue(ctx, this.__getattr__, this, [name], true);
+        const result = yield* callValue(
+            ctx,
+            this.__getattr__,
+            this,
+            [name],
+            true,
+        );
+        return result instanceof Ref
+            ? new RefWrapper(new BoundRef(result, this), ctx)
+            : result;
     }, ONE_ARG_SIG),
 );
 
@@ -644,6 +664,11 @@ objectMethod(
     "__setattr__",
     new Builtin(function* (this: any, ctx, name: any, value: any) {
         ctx.task.vm.emit("object_set_prop", [name, this, value]);
+        const own = Reflect.getOwnPropertyDescriptor(Object(this), name);
+        if (own && "value" in own && own.value instanceof Ref) {
+            yield* new BoundRef(own.value, this).set(ctx, value);
+            return;
+        }
         Reflect.set(Object(this), name, value);
     }, TWO_ARGS_SIG),
 );
@@ -670,6 +695,11 @@ objectMethod(
     "__delattr__",
     new Builtin(function* (this: any, ctx, name: any) {
         ctx.task.vm.emit("object_del_prop", [name, this]);
+        const own = Reflect.getOwnPropertyDescriptor(Object(this), name);
+        if (own && "value" in own && own.value instanceof Ref) {
+            yield* new BoundRef(own.value, this).del(ctx);
+            return;
+        }
         Reflect.deleteProperty(Object(this), name);
     }, ONE_ARG_SIG),
 );
@@ -828,12 +858,8 @@ Boolean.prototype.__repr__ = BigInt.prototype.__repr__ = new Builtin(function* (
 }, NO_ARGS_SIG);
 Boolean.prototype.__boring__ = BigInt.prototype.__boring__ = true;
 
-const isSymbolBoring = (s: symbol) => Symbol.keyFor(s) !== undefined;
 Symbol.prototype.__repr__ = new Builtin(function* (this: symbol) {
-    const description = this.description ?? "";
-    return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(description)
-        ? `:${isSymbolBoring(this) ? "" : ":"}${description}`
-        : `Symbol${isSymbolBoring(this) ? ".for" : ""}(${JSON.stringify(description)})`;
+    return symbolRepr(this);
 }, NO_ARGS_SIG);
 // Interned symbols (:name, Symbol.for) are boring -- the same symbol
 // everywhere, so no datum label is needed to tell occurrences apart.

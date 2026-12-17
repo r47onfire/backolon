@@ -28,6 +28,7 @@ import {
     NativelyCallable,
     ONE_ARG_OPT_SIG,
     ONE_ARG_SIG,
+    restArgs,
     Signature,
     TWO_ARGS_SIG,
 } from "../../../obj/builtin_function";
@@ -37,7 +38,10 @@ import { bool } from "../../../obj/protocol";
 import { AttrRef, NameRef, Ref } from "../../../obj/ref";
 import { reprOf } from "../../../obj/repr";
 import { LetWrapper, MacroWrapper, RefWrapper } from "../../../obj/wrapper";
-import { instanceofBypassingSymbolHasInstance } from "../../../utils";
+import {
+    identifierNameHelper,
+    instanceofBypassingSymbolHasInstance,
+} from "../../../utils";
 import { Block } from "../../block";
 import { backolonGrammar } from "../../builtins";
 import { callValue } from "../../call";
@@ -633,7 +637,8 @@ function* helpText(ctx: any, obj: any): TaskGen<string> {
     }
     if (isBackolonClass(obj)) {
         const lines = [
-            `class ${obj.__name__}` +
+            "class" +
+                identifierNameHelper(obj.__name__) +
                 (obj.__bases__.length
                     ? `(${obj.__bases__.map((b) => b.__name__ ?? b.name).join(", ")})`
                     : ""),
