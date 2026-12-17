@@ -155,10 +155,7 @@
                     "text": ["42\n"]
                 }
             ],
-            "source": [
-                "let double = fn(x) x * 2\n",
-                "print double 21"
-            ]
+            "source": ["let double = fn(x) x * 2\n", "print double 21"]
         },
         {
             "cell_type": "code",
