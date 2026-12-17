@@ -345,6 +345,79 @@ export const isJSClass = (value: unknown): boolean =>
     /^class[\s{]/.test(Function.prototype.toString.call(value));
 
 /**
+ * Native functions that are callable as well as constructible (or, for
+ * Symbol/BigInt, callable instead of constructible), despite looking like
+ * native constructors below. This is the spec's legacy list -- Array/Object/
+ * String/Number/Boolean/Function/RegExp/Date, the Error family, and the three
+ * Intl constructors with legacy call semantics -- plus the function
+ * constructors reachable only through prototype chains, Node's Buffer, and the
+ * browsers' legacy factory functions. Everything else native with a prototype
+ * is constructor-only in practice: Map/Set/Promise/URL and their kin, typed
+ * arrays, DOM interface objects, and so on. The tradeoff: a host that invents a
+ * new callable native with a prototype gets told to use ::() until it is added
+ * here, in exchange for not maintaining a list of every constructor-only native
+ * every host might expose.
+ */
+const CALLABLE_NATIVES: ReadonlySet<Function> = new Set(
+    [
+        Array,
+        Object,
+        String,
+        Number,
+        Boolean,
+        Function,
+        RegExp,
+        Date,
+        Error,
+        EvalError,
+        RangeError,
+        ReferenceError,
+        SyntaxError,
+        TypeError,
+        URIError,
+        Symbol,
+        BigInt,
+        Object.getPrototypeOf(function* () {}).constructor,
+        Object.getPrototypeOf(async function () {}).constructor,
+        Object.getPrototypeOf(async function* () {}).constructor,
+        typeof Intl !== "undefined" && Intl.NumberFormat,
+        typeof Intl !== "undefined" && Intl.DateTimeFormat,
+        typeof Intl !== "undefined" && Intl.Collator,
+        typeof WebAssembly !== "undefined" && WebAssembly.CompileError,
+        typeof WebAssembly !== "undefined" && WebAssembly.LinkError,
+        typeof WebAssembly !== "undefined" && WebAssembly.RuntimeError,
+        (globalThis as any).SuppressedError,
+        (globalThis as any).Buffer,
+        (globalThis as any).Option,
+        (globalThis as any).Image,
+        (globalThis as any).Audio,
+    ].filter((value) => typeof value === "function"),
+);
+
+/**
+ * Whether a value is a native constructor that cannot be called without `new`
+ * (URL, Map, Promise, ...), as opposed to a Javascript class (see
+ * {@link isJSClass}) or a callable native (see CALLABLE_NATIVES). There is no
+ * direct way to ask an engine this without calling the function, so this is a
+ * heuristic: native code plus a prototype object. Bound constructors and Proxy
+ * have no prototype and slip through; the call site converts their engine
+ * TypeErrors by message instead.
+ */
+export const isNativeConstructor = (value: unknown): boolean => {
+    if (typeof value !== "function" || CALLABLE_NATIVES.has(value))
+        return false;
+    const prototype = (value as Function).prototype;
+    if (typeof prototype !== "object" || prototype === null) return false;
+    try {
+        return Function.prototype.toString
+            .call(value)
+            .includes("[native code]");
+    } catch {
+        return false;
+    }
+};
+
+/**
  * Whether a value is a plain Javascript function: not a Backolon callable
  * (Lambda/Builtin), not a class (Javascript or Backolon -- a Backolon class
  * carries its own `__call__`), and not a callable object. Plain functions are

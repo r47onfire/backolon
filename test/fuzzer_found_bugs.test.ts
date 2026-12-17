@@ -100,6 +100,90 @@ testTest(
 
 testTest(
     test,
+    "calling a native constructor without ::() is a TypeError, not a panic",
+    (vm) => {
+        // The fuzzer crash: URL() -- a native function constructor, not
+        // class syntax, so isJSClass misses it. Same for the rest of the
+        // constructor-only natives, bound ones (no prototype to detect),
+        // and Proxy (no prototype either).
+        const host = {
+            Map,
+            Set,
+            WeakMap,
+            Promise,
+            Proxy,
+            AggregateError,
+            Uint8Array,
+            DataView,
+            TextEncoder,
+            Segmenter: Intl.Segmenter,
+            BoundURL: URL.bind(null),
+            BoundMap: Map.bind(null),
+            AbortSignal,
+        };
+        for (const name of Object.keys(host))
+            expect(() => vm.evalStr(`${name}()`, host, true)).toThrow(
+                "backolon.class.not_callable",
+            );
+        // Catchable, and ::() construction still works.
+        expect(
+            vm.evalStr("try URL() catch e = TypeError do 42 end end", {}, true),
+        ).toBe(42);
+        expect(
+            vm.evalStr('URL::("https://example.com/").hostname', {}, true),
+        ).toBe("example.com");
+        expect(vm.evalStr("Map::().size", host, true)).toBe(0);
+        expect(vm.evalStr("Uint8Array::(3).length", host, true)).toBe(3);
+        expect(
+            vm.evalStr('TextEncoder::().encode("hi").length', host, true),
+        ).toBe(2);
+        // Abstract interface objects are not constructible either.
+        expect(() => vm.evalStr("AbortSignal::()", host, true)).toThrow(
+            "backolon.call.not_constructible",
+        );
+    },
+);
+
+testTest(test, "callable natives stay callable", (vm) => {
+    const host = {
+        Symbol,
+        BigInt,
+        Array,
+        Object,
+        String,
+        Number,
+        Boolean,
+        RegExp,
+        Date,
+        Error,
+        TypeError,
+        NumberFormat: Intl.NumberFormat,
+    };
+    expect(vm.evalStr('Symbol("x") == Symbol("x")', host, true)).toBe(false);
+    expect(vm.evalStr("BigInt(1) + BigInt(2)", host, true)).toBe(3n);
+    expect(vm.evalStr("#Array(1, 2)", host, true)).toBe(2);
+    expect(vm.evalStr("#Object.keys(Object())", host, true)).toBe(0);
+    expect(vm.evalStr("String(1)", host, true)).toBe("1");
+    expect(vm.evalStr('Number("2")', host, true)).toBe(2);
+    expect(vm.evalStr("Boolean(1)", host, true)).toBe(true);
+    expect(vm.evalStr('RegExp("a").test("cat")', host, true)).toBe(true);
+    expect(typeof vm.evalStr("Date()", host, true)).toBe("string");
+    expect(vm.evalStr('Error("x").message', host, true)).toBe("x");
+    expect(vm.evalStr('TypeError("x").message', host, true)).toBe("x");
+    expect(vm.evalStr("NumberFormat().format(1234.5)", host, true)).toContain(
+        "1",
+    );
+    // ...but Symbol/BigInt are still not constructors.
+    expect(() => vm.evalStr("Symbol::()", host, true)).toThrow(
+        "backolon.call.not_constructible",
+    );
+    expect(() => vm.evalStr("BigInt::(1)", host, true)).toThrow(
+        "backolon.call.not_constructible",
+    );
+});
+
+testTest(
+    test,
     "constructing a non-constructor is a TypeError, not a panic",
     (vm) => {
         const arrow = () => 1;

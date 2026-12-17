@@ -22,6 +22,7 @@ import {
     ARGUMENTS_SIG,
     Builtin,
     isJSClass,
+    isNativeConstructor,
     isPlainJSFunction,
     NO_ARGS_SIG,
     ONE_ARG_SIG,
@@ -921,8 +922,9 @@ Function.prototype.__call__ = new Builtin(function* (
     args,
 ) {
     ctx.task.vm.emit("call_js_function", [this, args]);
-    // Early "class is not a function" error
-    if (isJSClass(this))
+    // Early "class is not a function" error, for Javascript classes and
+    // for native constructors (URL, Map, ...).
+    if (isJSClass(this) || isNativeConstructor(this))
         return yield* handleError(
             ctx,
             new BTypeError("backolon.class.not_callable", [
@@ -932,9 +934,20 @@ Function.prototype.__call__ = new Builtin(function* (
     try {
         return this(...args);
     } catch (e) {
+        // Bound classes/constructors and Proxy hide from the checks above
+        // (no source, no prototype), so convert the engine's own
+        // constructor-without-new TypeError. The phrasings are JSC's
+        // ("calling Map constructor without new is invalid", "Use `new
+        // URL(...)` instead of `URL(...)`", "Cannot call a constructor
+        // Promise without |new|"), V8's ("Constructor Map requires
+        // 'new'", "Class constructor File cannot be invoked without
+        // 'new'", "Failed to construct 'URL': Please use the 'new'
+        // operator, this DOM object constructor cannot be called as a
+        // function"), and SpiderMonkey's ("Map constructor requires
+        // 'new'").
         if (
             e instanceof TypeError &&
-            /class constructor.*without|class constructors must be invoked with/i.test(
+            /class constructors? .*without|class constructors must be invoked with|calling \S+ constructor without new|cannot call a constructor \S+ without|constructor cannot be invoked without|constructor requires 'new'|use `new \S+\(\.\.\.\)` instead of|use the 'new' operator.*cannot be called as a function/i.test(
                 e.message,
             )
         )
@@ -953,10 +966,12 @@ Function.prototype.__new__ = new Builtin(function* (this: Function, ctx, args) {
     try {
         return Reflect.construct(this as any, args);
     } catch (e) {
-        // Arrows, methods, generators, bound non-constructors, etc.
+        // Arrows, methods, generators, bound non-constructors, abstract
+        // interface objects ("Illegal constructor": AbortSignal,
+        // HTMLElement, ...), etc.
         if (
             e instanceof TypeError &&
-            /is not a constructor|requires the first argument be a constructor/i.test(
+            /is not a constructor|requires the first argument be a constructor|illegal constructor/i.test(
                 e.message,
             )
         )

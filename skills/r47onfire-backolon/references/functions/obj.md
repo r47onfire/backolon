@@ -48,6 +48,21 @@ isJSClass(value: unknown): boolean
 - `value: unknown`
 **Returns:** `boolean`
 
+### `isNativeConstructor`
+Whether a value is a native constructor that cannot be called without `new`
+(URL, Map, Promise, ...), as opposed to a Javascript class (see
+isJSClass) or a callable native (see CALLABLE_NATIVES). There is no
+direct way to ask an engine this without calling the function, so this is a
+heuristic: native code plus a prototype object. Bound constructors and Proxy
+have no prototype and slip through; the call site converts their engine
+TypeErrors by message instead.
+```ts
+isNativeConstructor(value: unknown): boolean
+```
+**Parameters:**
+- `value: unknown`
+**Returns:** `boolean`
+
 ### `isPlainJSFunction`
 Whether a value is a plain Javascript function: not a Backolon callable
 (Lambda/Builtin), not a class (Javascript or Backolon -- a Backolon class
