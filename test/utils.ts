@@ -17,7 +17,7 @@ import {
     parseBackolon,
     RuntimeError,
     Task,
-    type TaskGen
+    type TaskGen,
 } from "../src";
 import { reprOf } from "../src/obj/repr";
 

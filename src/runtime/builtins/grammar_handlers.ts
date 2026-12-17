@@ -1421,7 +1421,20 @@ export const whileImpl: FormImpl = function* (ctx, node) {
  */
 export const forImpl: FormImpl = function* (ctx, node) {
     const { 0: header, 1: body } = node.children!;
-    const { 0: pattern, 1: iterableNode } = header!.children!;
+    // The grammar actually doesn't require an assignment expression
+    // (it only enters at the assignment precedence level), so check if it's
+    // a real assignment first
+    if (
+        header === undefined ||
+        typeof header.type !== "string" ||
+        !header.type.endsWith("_assign") ||
+        (header.children?.length ?? 0) < 2
+    )
+        return yield* handleError(
+            ctx,
+            new BSyntaxError("backolon.syntax.unparsed", [node]),
+        );
+    const { 0: pattern, 1: iterableNode } = header.children!;
     const iterable = yield* ctx.task.eval(iterableNode!, ctx, []);
     const iterator = yield* getIterator(ctx, iterable);
     const { extent, breakTag, continueTag } = loopTags();

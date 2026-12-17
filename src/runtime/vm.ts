@@ -558,6 +558,15 @@ export class Task extends EventDispatcher<TaskEvents> {
         ctx: Context,
         wrappers: readonly WrapperClass[],
     ): TaskGen<any> {
+        // A handler that destructures a degenerate form (error recovery
+        // can leave children missing) must not hand eval an undefined
+        // form to panic on: that is a type error at the eval site, and
+        // a handler may resume with a real form.
+        while (!(form instanceof CSTNode))
+            form = yield* handleError(
+                ctx,
+                new BTypeError("backolon.eval.not_a_cst_node", [form]),
+            );
         if (this.cooperative && ++this.#evalsSinceYield >= 5000) {
             this.#evalsSinceYield = 0;
             yield Promise.resolve();
@@ -620,6 +629,10 @@ export class Task extends EventDispatcher<TaskEvents> {
                                   [currentForm],
                               ),
                     );
+                    // A handler may resume with a replacement form to
+                    // evaluate, or with a plain value, which is then
+                    // this form's value.
+                    if (!(currentForm instanceof CSTNode)) return currentForm;
                     continue;
                 }
                 x = yield* callValue(
@@ -658,6 +671,14 @@ export class Task extends EventDispatcher<TaskEvents> {
             for (;;) {
                 try {
                     if (x instanceof TailCall) {
+                        // A forwarding form that destructured a
+                        // degenerate node can tail-call undefined by mistake;
+                        // throw an error now.
+                        if (!(x.form instanceof CSTNode))
+                            throw new BTypeError(
+                                "backolon.eval.not_a_cst_node",
+                                [x.form],
+                            );
                         if (x.returnToken !== undefined) {
                             x.returnToken.extent = extent;
                             returnTokens.add(x.returnToken);

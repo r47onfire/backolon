@@ -242,3 +242,31 @@ testTest(test, "catastrophic backtracking protection", (vm) => {
     // the fuzzer entry point swallows it as a program fault
     expect(() => runSync(repro(50), true, FUZZ_PARSE_OPTIONS)).not.toThrow();
 });
+
+testTest(
+    test,
+    "for header without an assignment is a syntax error, not a panic",
+    (vm) => {
+        const crash =
+            "let total = 0\n" +
+            'for x " [1, 2, 3]\n' +
+            "    total += x\n" +
+            "end\n" +
+            "print total\n" +
+            'print 1 < 2 ? "yes" : =no"\n';
+        expect(() => vm.evalStr(crash, {}, true)).toThrow(
+            "backolon.syntax.unparsed",
+        );
+        expect(() => runSync(crash, true, FUZZ_PARSE_OPTIONS)).not.toThrow();
+        for (const src of [
+            "for x end",
+            "for x do 1 end",
+            "for x.y do 1 end",
+            "for f(x) do 1 end",
+            "for x + y do 1 end",
+        ])
+            expect(() => vm.evalStr(src, {}, true)).toThrow(
+                "backolon.syntax.unparsed",
+            );
+    },
+);

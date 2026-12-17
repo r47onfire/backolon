@@ -28,7 +28,11 @@ declare global {
  * this.
  */
 export const recordFuzzCoverage = (form: CSTNode<any>): void => {
-    const { file, begin, end } = form.span;
+    // Try very hard to not crash the program, since a crash here masks
+    // the real bug.
+    const span = form?.span;
+    if (!span?.file) return;
+    const { file, begin, end } = span;
     // frozen:// is the .bk plugin's URL for bundled stdlib files,
     // core: is bkBody's for unbundled ones. Anything else ending in
     // .bk (the fuzz input itself is test:///main.bk) is not stdlib.
