@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { OverflowError } from "../src";
+import { isSymbolBoring, OverflowError, symbolRepr } from "../src";
 import { testTest } from "./utils";
 
 testTest(test, "member access on a primitive does not panic", (vm) => {
@@ -45,3 +45,21 @@ testTest(test, "mul repetition result is capped, not an OOM", (vm) => {
         new OverflowError("backolon.operator.result_too_big"),
     );
 });
+test("symbol repr helpers accept a boxed symbol (sloppy-mode this)", () => {
+    // In the CommonJS fuzzer bundle, Symbol.prototype.__repr__/__boring__
+    // run sloppy-mode, so `this` arrives boxed and Symbol.keyFor throws.
+    const boxed = Object(Symbol.for("ready")) as symbol;
+    expect(isSymbolBoring(boxed)).toBe(true);
+    expect(symbolRepr(boxed)).toBe(":ready");
+    expect(symbolRepr(Object(Symbol("ready")) as symbol)).toBe("::ready");
+});
+
+testTest(
+    test,
+    "unterminated let value is a syntax error, not a panic",
+    (vm) => {
+        expect(() => vm.evalStr("let a = (5", {}, true)).toThrow(
+            "backolon.syntax.unparsed",
+        );
+    },
+);

@@ -104,9 +104,16 @@ export const instanceofBypassingSymbolHasInstance = <T>(
     return Function.prototype[Symbol.hasInstance].call(class_, obj);
 };
 
-export const isSymbolBoring = (s: symbol) => Symbol.keyFor(s) !== undefined;
+/**
+ * In sloppy (non-ESM) mode, the symbol methods wind up with their `this` being
+ * a `Symbol` and not a `symbol`. It being boxed causes an error!
+ */
+const unboxSymbol = (s: symbol): symbol =>
+    typeof s === "symbol" ? s : (s as unknown as Symbol).valueOf();
+export const isSymbolBoring = (s: symbol) =>
+    Symbol.keyFor(unboxSymbol(s)) !== undefined;
 export const symbolRepr = (sym: symbol) => {
-    const description = sym.description ?? "";
+    const description = unboxSymbol(sym).description ?? "";
     return `:${isSymbolBoring(sym) ? "" : ":"}${
         /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(description)
             ? description

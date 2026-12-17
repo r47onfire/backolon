@@ -947,11 +947,23 @@ export const valueImpl: FormImpl = function* (ctx, node) {
  */
 const symbolImpl = (maker: (description: string) => symbol): FormImpl =>
     function* (ctx, node) {
-        const member = node.children![0]!;
+        const member = node.children?.[0];
+        // Error recovery / a synthetic form can leave no usable member:
+        // that is a syntax error, not a Javascript throw from the maker.
+        if (member === undefined || member.type === "BAD")
+            return yield* handleError(
+                ctx,
+                new BSyntaxError("backolon.syntax.unparsed", [node]),
+            );
         const description =
             member.type === "name" || member.type === "int"
                 ? leafText(member)
                 : String(yield* ctx.task.eval(member, ctx, []));
+        if (description === null || description === undefined)
+            return yield* handleError(
+                ctx,
+                new BSyntaxError("backolon.syntax.unparsed", [node]),
+            );
         return maker(description);
     };
 export const symImpl: FormImpl = symbolImpl(Symbol.for);
@@ -2130,6 +2142,10 @@ function* declareBindings(
     let result: any = null;
     const refs: Ref[] = [];
     for (const binding of bindings.children!) {
+        // Error recovery can leave a BAD node where a binding should be
+        // (an unterminated value, say): evaluating it raises the syntax
+        // error it marks instead of assuming a pattern child exists.
+        if (binding.type === "BAD") yield* ctx.task.eval(binding, ctx, []);
         if (binding.type === "name") {
             const name = leafText(binding);
             yield* ctx.env.addG(name, null, ctx);
@@ -2205,6 +2221,7 @@ export const letLoopImpl: FormImpl = function* (ctx, node) {
     const prelude: CSTNode<any>[] = [];
     for (let i = 0; i < header!.children!.length; i++) {
         const binding = header!.children[i]!;
+        if (binding.type === "BAD") yield* ctx.task.eval(binding, ctx, []);
         if (binding.type === "name") {
             const name = leafText(binding);
             head.push(name);
