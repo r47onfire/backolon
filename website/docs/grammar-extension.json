@@ -1,0 +1,342 @@
+{
+    "nbformat": 4,
+    "nbformat_minor": 5,
+    "metadata": {
+        "language_info": {
+            "name": "backolon"
+        }
+    },
+    "cells": [
+        {
+            "cell_type": "markdown",
+            "source": [
+                "# Extending the grammar\n",
+                "\n",
+                "Backolon's grammar is data, and programs can patch it. A module declares\n",
+                "grammar patches; importing the module only records them, and a module\n",
+                "that wants the new syntax applies them explicitly with `use`. Patches are\n",
+                "scoped to the module that applies them: they change how the rest of that\n",
+                "file parses (module files and `evalText` parse one statement at a time,\n",
+                "so a `use` near the top takes effect from the next statement on), and\n",
+                "they do not affect any other module's parse state. A frozen\n",
+                "(precompiled `.bk.json`) module cannot `use` -- that is a `RuntimeError`.\n"
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "```backolon\n",
+                "let lib = use import \"test:///shout-lib.bk\"\n",
+                "let answer = shout: 1\n",
+                "```\n",
+                "\n",
+                "(The `test:///` library above is illustrative -- in a real project it is your own module file.)\n"
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "`use` returns the module, so `use import \"...\"` chains, and the\n",
+                "destructuring idiom `let [`grammar:, `seq:] = use import \"core:grammar\"`\n",
+                "both applies a module's patches and binds its members. Passing anything\n",
+                "but a module to `use` is a `TypeError`.\n",
+                "\n",
+                "There are three levels of tooling, all recording the same patch\n",
+                "operations on the module:\n",
+                "\n",
+                "1. `core:grammar`'s `grammar()` handle and combinator factories, from\n",
+                "   script code.\n",
+                "2. The `\\rule{...}` metagrammar, which `use`ing `core:grammar` installs,\n",
+                "   for writing combinators as syntax instead of function calls.\n",
+                "3. Reader macros (`\\name ...`), registered with `register_reader_macro`.\n",
+                "\n",
+                "The host can also record patches from JavaScript; see\n",
+                "[Embedding Backolon](embedding.md#grammar-patches-from-the-host).\n",
+                "\n",
+                "## core:grammar\n",
+                "\n",
+                "Nothing is in scope until imported: `let g = import \"core:grammar\"`.\n",
+                "`g.grammar()` returns a patch handle for the calling module\n",
+                "(`g.grammar(module)` targets another module explicitly). Its members are\n",
+                "rule handles, and assignment-shaped operations on them record patches.\n",
+                "Each operation also applies to the target module's grammar immediately,\n",
+                "so later statements in the same file parse with the new syntax, and is\n",
+                "recorded for importers, who apply it with `use`.\n",
+                "\n",
+                "| Operation | Patch |\n",
+                "| --- | --- |\n",
+                "| `grammar().foo = entry` | add rule `foo` (strict: an error if it exists) |\n",
+                "| `grammar().foo += alt` | add an alternative at the end |\n",
+                "| `grammar().foo += before(selector, alt)` / `after(...)` | add an alternative anchored to a selected one |\n",
+                "| `grammar().foo -= selector` | remove the selected alternative |\n",
+                "| `grammar().foo.replace(selector, alt)` | replace the selected alternative |\n",
+                "| `grammar().foo.override(entry)` | replace the whole entry |\n",
+                "| `grammar().foo.insert_above(name, entry)` | define `name` above `foo` in the reference chain |\n",
+                "| `grammar().foo.attrs = {...}` | replace the entry's metadata (doc, parent, ...) |\n",
+                "| `del grammar().foo` | remove the rule |\n",
+                "| `grammar().foo.entry` / `.attrs` / `.name` | read the current entry, its metadata, the rule name |\n",
+                "\n",
+                "An entry is either a combinator (wrapped as `[def: combinator]`) or a\n",
+                "record `[def: ..., doc: ..., run: ...]`. The `run` handler is a function\n",
+                "of the form's CST node; with no `run`, the default evaluates the last\n",
+                "named child, which is often exactly right for a wrapper form. Inside a\n",
+                "run handler, `macro(child)` evaluates a child form in the caller's\n",
+                "environment. Selectors pick an alternative: `rule_selector(name)` (its\n",
+                "head references that rule), `kind_selector(kind)` (its combinator\n",
+                "operation, such as `\"keyword\"`), and `payload_selector(text)` (its head\n",
+                "matches that literal, keyword, or operator text).\n",
+                "\n",
+                "The module also exposes every Nebula combinator factory as a member --\n",
+                "`lit`, `regex`, `kw`, `op`, `ignored`, `donate`, `adopt`, `rule`,\n",
+                "`param`, `ambient`, `bind`, `seq`, `ssep`, `alt`, `no`, `altFirst`,\n",
+                "`opt`, `rep`, `joined`, `if_`, `tag`, `cut`, `lookahead`, `nonempty`,\n",
+                "`sameline`, `nothing`, `yes`, `try_`, `die` -- each documented in the\n",
+                "[Nebula documentation](https://r47onfire.github.io/nebula/). For\n",
+                "example, a `shout:` form that ignores its expression and evaluates to\n",
+                "42, hooked into `block_expr` before the `strong_block` alternative:\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 1,
+            "source": [
+                "let g = import \"core:grammar\"\n",
+                "let e = [def: g.seq(g.kw(\"keyword\", \"shout\"), g.rule(\"blank\"), g.lit(\":\"), g.rule(\"blank\"), g.rule(\"expr\")), run: fn(node) 42 end]\n",
+                "g.grammar().shout = e\n",
+                "g.grammar().block_expr += g.before(g.rule_selector(\"strong_block\"), g.rule(\"shout\"))\n",
+                "let answer = shout: 1 + 2"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 1,
+                    "data": {
+                        "text/plain": ["42"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "`answer` is 42. Note the explicit `g.rule(\"blank\")` between tokens:\n",
+                "whitespace handling is the grammar's business, and hand-written rules\n",
+                "say where blanks may go.\n",
+                "\n",
+                "A run handler that evaluates its child -- here the last named child,\n",
+                "since condensation leaves only named children (the keyword and blanks\n",
+                "are gone):\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 2,
+            "source": [
+                "let g = import \"core:grammar\"\n",
+                "g.grammar().double_expr = [def: g.seq(g.kw(\"keyword\", \"double\"), g.rule(\"blank\"), g.rule(\"expr\")), run: fn(node) let kids = node.children |?> it.type != (); macro(kids.(#kids - 1)) * 2 end]\n",
+                "g.grammar().block_expr += g.before(g.rule_selector(\"strong_block\"), g.rule(\"double_expr\"))\n",
+                "let answer = double 20 + 1"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 2,
+                    "data": {
+                        "text/plain": ["42"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "`answer` is 42.\n",
+                "\n",
+                "The smaller operations, in one go:\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 3,
+            "source": [
+                "let g = import \"core:grammar\"\n",
+                "g.grammar().temp = g.kw(\"keyword\", \"temp\")\n",
+                "g.grammar().temp.attrs = [doc: \"a temp rule\"]\n",
+                "let doc = g.grammar().temp.attrs.doc\n",
+                "g.grammar().temp.replace(g.kind_selector(\"keyword\"), g.kw(\"keyword\", \"tmp\"))\n",
+                "g.grammar().temp.override(g.kw(\"keyword\", \"t\"))\n",
+                "del g.grammar().temp\n",
+                "doc"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 3,
+                    "data": {
+                        "text/plain": ["\"a temp rule\""]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "This evaluates to `\"a temp rule\"`. Patch failures are ordinary,\n",
+                "catchable errors with message keys such as\n",
+                "`backolon.grammar.rule_exists` (adding a rule that exists -- `addRule`\n",
+                "is strict; use `override` to replace), `backolon.grammar.no_such_rule`,\n",
+                "`backolon.grammar.no_alternative`,\n",
+                "`backolon.grammar.ambiguous_alternative`, and\n",
+                "`backolon.grammar.last_alternative`.\n",
+                "\n",
+                "## The \\rule{...} metagrammar\n",
+                "\n",
+                "`use`ing `core:grammar` also installs a reader macro, `\\rule{...}`,\n",
+                "that parses combinator syntax and returns a combinator directly, so it\n",
+                "composes with every patch operation. Inside the braces: alternatives\n",
+                "separated by `|`, sequences of postfix items (blanks are inserted\n",
+                "between them, as hand-written rules do), postfix `?`/`*`/`+`, and\n",
+                "primaries -- a string literal (`lit`), a name (a rule reference),\n",
+                "`kw(\"x\")`/`op(\"x\")`/`lit(\"x\")`/`rule(name)` calls, or a grouped\n",
+                "`( alt )`. There are no run/doc hooks in the metagrammar; an entry\n",
+                "needing those is written as a record with `\\rule{...}` as its `def`.\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 4,
+            "source": [
+                "let g = use import \"core:grammar\"\n",
+                "g.grammar().shout2 = \\rule{ kw(\"shout2\") \":\" expr }\n",
+                "g.grammar().block_expr += g.before(g.rule_selector(\"strong_block\"), \\rule{ shout2 })\n",
+                "let answer = shout2: 1 + 2"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 4,
+                    "data": {
+                        "text/plain": ["3"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "With no run handler, the default evaluates the last named child, so\n",
+                "`answer` is 3 here (contrast the explicit `run: fn(node) 42 end` above).\n",
+                "Alternation, grouping, and postfix work as expected:\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 5,
+            "source": [
+                "let g = import \"core:grammar\"\n",
+                "g.grammar().whisper = \\rule{ kw(\"whisper\") \":\" (expr | \"nothing\")? }\n",
+                "g.grammar().block_expr += g.before(g.rule_selector(\"strong_block\"), \\rule{ whisper })\n",
+                "let answer = whisper: 4 + 5"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 5,
+                    "data": {
+                        "text/plain": ["9"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "`answer` is 9. Importing `core:grammar` alone does not install\n",
+                "`\\rule{...}` -- the metagrammar is itself grammar patches recorded on\n",
+                "the `core:grammar` module, so it arrives with `use`, like any other\n",
+                "syntax module.\n",
+                "\n",
+                "## Reader macros\n",
+                "\n",
+                "`register_reader_macro(name, entry)` registers a TeX-style\n",
+                "`\\name ...` form in the current module. The entry is a grammar entry, a\n",
+                "combinator, or the name of an existing rule; its rule decides what\n",
+                "syntax follows `\\name`, and its run handler produces the value, like any\n",
+                "other form. It returns the name of the rule the macro dispatches to\n",
+                "(`reader_macro_<name>` for an entry, the given name for a rule).\n",
+                "Auxiliary rules the entry references are installed first with\n",
+                "`grammar()` patches, then the macro is registered. Registration is\n",
+                "recorded as grammar patches, so other modules get the macro by `use`ing\n",
+                "this one. The name must be an identifier without the backslash;\n",
+                "registering the same name twice is a `backolon.grammar.rule_exists`\n",
+                "error, and using an unregistered `\\name` is a syntax error\n",
+                "(`backolon.syntax.fatal`, \"unknown reader macro\") highlighted at the\n",
+                "backslash.\n",
+                "\n",
+                "A library module defining `\\twice`:\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 6,
+            "source": [
+                "let g = import \"core:grammar\"\n",
+                "g.register_reader_macro(\"twice\", [def: g.seq(g.rule(\"blank\"), g.rule(\"expr\")), run: fn(node) 42 end])"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 6,
+                    "data": {
+                        "text/plain": ["\"reader_macro_twice\""]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": ["and a module using it:\n"]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "```backolon\n",
+                "use import \"test:///twice-lib.bk\"\n",
+                "let answer = \\twice 1 + 2\n",
+                "```\n",
+                "\n",
+                "(The `test:///` library above is illustrative -- in a real project it is your own module file.)\n"
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "`answer` is 42. Reader macros need no braces and no particular\n",
+                "following syntax -- the macro's own rule decides. They also work in\n",
+                "quasiquote/template position, since they are ordinary grammar.\n",
+                "\n",
+                "## How use() composes\n",
+                "\n",
+                "- Patches apply in declaration order, and `use`ing several syntax\n",
+                "  modules stacks their patches in `use` order.\n",
+                "- `core:oop` is the standard library's own example: importing it gives\n",
+                "  `property`, `isinstance`, and friends, but the `class` syntax only\n",
+                "  exists after `use import \"core:oop\"`, because the class form is\n",
+                "  grammar patches recorded on that module. `core:grammar`'s\n",
+                "  `\\rule{...}` works the same way.\n",
+                "- Because patches are recorded on the module that declares them, a\n",
+                "  syntax module needs no special packaging: any `.bk` file that calls\n",
+                "  `grammar()` or `register_reader_macro` at load time is one, and its\n",
+                "  importers opt in with `use`.\n"
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "---\n",
+                "\n",
+                "[Introduction](/repl/?notebook=/docs/introduction.json) | [Differences](/repl/?notebook=/docs/differences/index.json) | [Language reference](/docs/) | [JS API](/js/)\n"
+            ]
+        }
+    ]
+}

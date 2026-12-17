@@ -59,6 +59,14 @@ await build({
     ],
 });
 
+// Documentation notebooks are plain nbformat JSON under website/docs/;
+// copy them beside the docs page so /repl/?notebook=/docs/<name>.json loads
+// them (fetchNotebook parses JSON regardless of extension).
+for await (const path of new Bun.Glob("website/docs/**/*.json").scan()) {
+    const dest = "docs/" + path.slice("website/".length);
+    await Bun.write(dest, Bun.file(path));
+}
+
 console.log("Web Build OK");
 
 function backolonHighlighting(el: HTMLElement) {

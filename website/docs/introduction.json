@@ -1,0 +1,746 @@
+{
+    "nbformat": 4,
+    "nbformat_minor": 5,
+    "metadata": {
+        "language_info": {
+            "name": "backolon"
+        }
+    },
+    "cells": [
+        {
+            "cell_type": "markdown",
+            "source": [
+                "# Introduction to Backolon\n",
+                "\n",
+                "Backolon is a homoiconic scripting language: programs are data, the grammar itself can be extended by modules, and almost everything is an expression. This notebook is a tour. Run the cells in order -- later cells use names (and, near the end, new syntax) that earlier cells set up. Each code cell shows the value of its last expression, plus anything it prints.\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 1,
+            "source": [
+                "## Comments start with ##. print is a function; parentheses are\n",
+                "## optional when the arguments are unambiguous.\n",
+                "print \"Hello, Backolon!\"\n",
+                "1 + 2 * 3"
+            ],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["Hello, Backolon!\n"]
+                },
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 1,
+                    "data": {
+                        "text/plain": ["7"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## Everything is an expression\n",
+                "\n",
+                "There are no statements, only expressions separated by newlines or semicolons. A sequence's value is its last expression's value. `let`, assignment, `if`, `try`, and loops all produce values too, so they can appear anywhere a value can.\n",
+                "\n",
+                "The null value is written `()`. Symbols are written `:name`; two symbols with the same name are identical, which makes them handy as tags. Negation is `!`, and `and` / `or` work as you would expect.\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 2,
+            "source": [
+                "let count = 0\n",
+                "let assigned = (count = 5)   ## assignment is an expression\n",
+                "let label = count % 2 == 0 ? \"even\" : \"odd\"   ## ternary\n",
+                "let status = :ready\n",
+                "[assigned, label, status == :ready, repr(status), (), !false, true and false]"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 2,
+                    "data": {
+                        "text/plain": [
+                            "[5, \"odd\", true, \":ready\", (), true, false]"
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## Declaring names with let\n",
+                "\n",
+                "`let` declares a name in the current scope; plain `=` reassigns an existing name (assigning to an undeclared name is an error). Several bindings can be declared at once, and the left side can be a pattern that destructures a list or a map. A `let ... in ... end` form scopes its bindings to its body.\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 3,
+            "source": [
+                "let width = 3, height = 4\n",
+                "let [first, second] = [10, 20]\n",
+                "let [`name:, `age:] = [name: \"Ada\", age: 36]\n",
+                "let scoped = let tmp = 3 in tmp * tmp end\n",
+                "[width * height, first + second, name, age, scoped]"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 3,
+                    "data": {
+                        "text/plain": ["[12, 30, \"Ada\", 36, 9]"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## Strings\n",
+                "\n",
+                "Double-quoted strings process escapes and interpolate any expression with `\\(...)`. Single-quoted strings are plain literals. `#x` is the length of `x`, and `x.0` indexes into a string (or a list) -- indexing is just member access with a number.\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 4,
+            "source": [
+                "let who = \"Ada\"\n",
+                "let message = \"Hello, \\(who)! \\(1 + 2) cheers.\"\n",
+                "print message\n",
+                "print \"one\\ntwo\"\n",
+                "[message, #who, who.0, 'single-quoted']"
+            ],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["Hello, Ada! 3 cheers.\n"]
+                },
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["one\n", "two\n"]
+                },
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 4,
+                    "data": {
+                        "text/plain": [
+                            "[\"Hello, Ada! 3 cheers.\", 3, \"A\", \"single-quoted\"]"
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## Collections\n",
+                "\n",
+                "One bracket syntax builds several kinds of collection, and a `%` prefix switches to the \"rich\" variants:\n",
+                "\n",
+                "| Literal | Value |\n",
+                "| --- | --- |\n",
+                "| `[1, 2, 3]` | list |\n",
+                "| `[name: \"Ada\"]` | object (string keys, dot access) |\n",
+                "| `[:]` | empty object |\n",
+                "| `%[1, 2, 2]` | set (duplicates collapse) |\n",
+                "| `%[ada: 10]` | map (any keys) |\n",
+                "| `%[]` / `%[:]` | empty set / empty map |\n",
+                "\n",
+                "Mixing list items and `key: value` pairs in one literal is an error. `#x` gives the size of a list, string, set, or map.\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 5,
+            "source": [
+                "[repr([1, 2, 3]), repr([name: \"Ada\"]), repr([:]),\n",
+                " repr(%[1, 2, 2]), repr(%[ada: 10]), repr(%[]), repr(%[:])]"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 5,
+                    "data": {
+                        "text/plain": [
+                            "[\"[1, 2, 3]\", \"[name: \\\"Ada\\\"]\", \"[:]\", \"%[1, 2]\", \"%[\\\"ada\\\": 10]\", \"%[]\", \"%[:]\"]"
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 6,
+            "source": [
+                "let xs = [10, 20, 30]\n",
+                "xs.push 40\n",
+                "let person = [name: \"Ada\", age: 36]\n",
+                "let scores = %[ada: 10, grace: 9]\n",
+                "[xs.0, xs.(1), #xs, person.name, scores.(\"ada\"),\n",
+                " \"ada\" in scores, xs has 20]"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 6,
+                    "data": {
+                        "text/plain": ["[10, 20, 4, \"Ada\", 10, true, true]"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "Objects answer to dot access (`person.name`); maps are indexed with a computed key (`scores.(\"ada\")`). Containment reads either way round: `needle in haystack` or `haystack has needle`. And `a is f` applies a predicate: it is `bool(f(a))`, so `5 is not isEven` negates it.\n",
+                "\n",
+                "The cascade operator `..` performs member operations but always returns the left-hand side, which makes chaining mutations read left to right.\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 7,
+            "source": [
+                "let isEven = fn(n) n % 2 == 0 end\n",
+                "let counter = [n: 0, inc: fn() @n += 1 end]   ## @ is the receiver\n",
+                "counter..inc()..inc()\n",
+                "[4 is isEven, 5 is not isEven, counter.n,\n",
+                " (counter..n = 10) == counter, counter.n]"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 7,
+                    "data": {
+                        "text/plain": ["[true, true, 2, true, 10]"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## Functions\n",
+                "\n",
+                "`fn(params) body end` is a function value. Parameters can have defaults, a `...rest` parameter collects extra positional arguments into a list, and `...:kw` collects extra keyword arguments into an object. Callers can pass arguments by keyword (`greeting: \"Hi\"`) and splat a list into a call with `...[...]`. A string as the first expression of a body is its docstring -- `help` shows it later. `return value` exits early; otherwise the body's last expression is the result.\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 8,
+            "source": [
+                "let greet = fn(name, greeting = \"Hello\")\n",
+                "    \"Greet someone by name.\"\n",
+                "    \"\\(greeting), \\(name)!\"\n",
+                "end\n",
+                "print help greet\n",
+                "[greet(\"Ada\"), greet(\"Ada\", greeting: \"Hi\")]"
+            ],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["Greet someone by name.\n"]
+                },
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 8,
+                    "data": {
+                        "text/plain": ["[\"Hello, Ada!\", \"Hi, Ada!\"]"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 9,
+            "source": [
+                "let describe = fn(first, ...rest, ...:kw) [first, rest, kw] end\n",
+                "let add = fn(a, b) a + b end\n",
+                "[describe(1, 2, 3, x: 4), add(...[3, 4]), add(a: 1, b: 2)]"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 9,
+                    "data": {
+                        "text/plain": ["[[1, [2, 3], [x: 4]], 7, 3]"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "Functions close over their defining scope and can call themselves by name, so both stateful closures and plain recursion work the way you would hope.\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 10,
+            "source": [
+                "let makeCounter = fn()\n",
+                "    let n = 0\n",
+                "    fn() n += 1 end\n",
+                "end\n",
+                "let count = makeCounter()\n",
+                "let fact = fn(n) n <= 1 ? 1 : n * fact(n - 1) end\n",
+                "[count(), count(), count(), fact(5)]"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 10,
+                    "data": {
+                        "text/plain": ["[1, 2, 3, 120]"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## Control flow\n",
+                "\n",
+                "`if cond then a else b end` is an expression (the `else` is optional, yielding `()`); chain with `else if` -- there is no `elif`. `while cond do ... end` and `for x = iterable do ... end` loop, and `break()` / `continue()` are ordinary functions you call: `break(value)` makes the loop itself evaluate to `value`.\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 11,
+            "source": [
+                "let classify = fn(n)\n",
+                "    if n < 0 then \"negative\"\n",
+                "    else if n == 0 then \"zero\"\n",
+                "    else \"positive\"\n",
+                "end\n",
+                "[classify(-1), classify(0), classify(2)]"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 11,
+                    "data": {
+                        "text/plain": ["[\"negative\", \"zero\", \"positive\"]"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 12,
+            "source": [
+                "let seen = []\n",
+                "for n = [1, 2, 3, 4]\n",
+                "    if n == 2 then continue()\n",
+                "    if n == 4 then break()\n",
+                "    seen += [n]\n",
+                "end\n",
+                "let i = 0\n",
+                "while i < 3 do i += 1\n",
+                "[seen, i]"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 12,
+                    "data": {
+                        "text/plain": ["[[1, 3], 3]"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## Pipes\n",
+                "\n",
+                "Pipes thread a value through a form, with `it` bound to the value:\n",
+                "\n",
+                "- `x |> f it` -- apply the form once\n",
+                "- `xs |?> pred` -- keep items where the form (with `it` as the item) is true\n",
+                "- `xs |*> form` -- map each item through the form\n",
+                "- `xs |+>[seed] form` -- fold: `_` is the accumulator, `it` is the item, and the seed is the starting accumulator (also the result for an empty input)\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 13,
+            "source": [
+                "let double = fn(x) x * 2\n",
+                "let piped = 3 |> double it |> double it\n",
+                "let big = [1, 2, 3, 4] |?> it % 2 == 0 |*> it * 10\n",
+                "let total = [1, 2, 3] |+>[0] _ + it\n",
+                "[piped, big, total]"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 13,
+                    "data": {
+                        "text/plain": ["[12, [20, 40], 6]"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## Code as data: quote and quasiquote\n",
+                "\n",
+                "Backolon is homoiconic: a backtick quotes a form instead of evaluating it, producing a block value you can call later. Quasiquote `{ ... }` builds a template form where `$name` splices in a value and `$.name` splices a list into the surrounding form (here, into a call's arguments). This is the same machinery macros and grammar extensions are built on.\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 14,
+            "source": [
+                "let form = `(1 + 2)\n",
+                "let base = 10\n",
+                "let tpl = { $base + 1 }\n",
+                "let parts = [1, 2]\n",
+                "let callTpl = {print $.parts}\n",
+                "callTpl()\n",
+                "[repr(form), form(), repr(tpl), tpl(), repr(callTpl)]"
+            ],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["1 2\n"]
+                },
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 14,
+                    "data": {
+                        "text/plain": [
+                            "[\"((1 + 2))\", 3, \"(10 + 1)\", 11, \"(print(1, 2))\"]"
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## Modules: import, use, export\n",
+                "\n",
+                "`import \"some URL\"` loads a module and returns it as a value; its exported members are accessed like object fields, and destructuring can pull members straight into scope. Built-in modules live under `core:` names (`core:math`, `core:random`, `core:sort`, `core:sys`, and the two syntax modules below).\n",
+                "\n",
+                "`use` is `import` plus one extra step: it applies the module's grammar patches to your module, which is how a library can give you new syntax. Plain `import` never changes how your code parses.\n",
+                "\n",
+                "Inside a module, `export name` and `export let name = ...` decide what importers can see; unexported names stay private to the module. The next cell exports from this notebook's own module.\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 15,
+            "source": [
+                "let math = import \"core:math\"\n",
+                "let [`floor:, `sqrt:] = math\n",
+                "[math.ceil(1.7), floor(1.7), sqrt(16), repr(math)]"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 15,
+                    "data": {
+                        "text/plain": ["[2, 1, 4, \"<module core:math>\"]"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 16,
+            "source": [
+                "export let answer = 42\n",
+                "export greet\n",
+                "[answer, greet(\"Ada\")]"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 16,
+                    "data": {
+                        "text/plain": ["[42, \"Hello, Ada!\"]"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## Errors: try, catch, throw\n",
+                "\n",
+                "`throw SomeError::(\"message\")` raises an error (constructing it with `::`, like any class). A `try` expression catches by error type: `catch e = KeyError do ... end` binds the error, and the handler's value is the `try`'s value. `else` runs when nothing was thrown, and `finally` always runs.\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 17,
+            "source": [
+                "let log = []\n",
+                "let missing = try\n",
+                "    scores.(\"missing\")\n",
+                "catch e = KeyError\n",
+                "    \"no such key\"\n",
+                "finally\n",
+                "    log += [\"cleanup\"]\n",
+                "end\n",
+                "let thrown = try\n",
+                "    throw ValueError::(\"bad input\")\n",
+                "catch e = ValueError\n",
+                "    e.message\n",
+                "end\n",
+                "[missing, thrown, log]"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 17,
+                    "data": {
+                        "text/plain": [
+                            "[\"no such key\", \"bad input\", [\"cleanup\"]]"
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "Handlers can do more than abandon the failing computation: `resume(value)` restarts execution at the exact point of the `throw`, with `value` as the throw expression's result. Here the handler supplies 41, so the `+ 1` after the throw still runs.\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 18,
+            "source": [
+                "try\n",
+                "    throw(ValueError::(\"need a number\")) + 1\n",
+                "catch e = ValueError\n",
+                "    resume 41\n",
+                "end"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 18,
+                    "data": {
+                        "text/plain": ["42"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## Classes (from core:oop)\n",
+                "\n",
+                "Class syntax is not built into the grammar -- it comes from the `core:oop` module, installed with `use`. That is why the `use` gets its own cell: run it first, and the cells after it can use `class`. Destructuring the module also brings `property`, `isinstance`, and `issubclass` into scope.\n",
+                "\n",
+                "A class body is a sequence of `let` bindings: methods are just `fn` values, `@name` accesses the receiver, and a parameter written `@x` in `__init__` both binds and stores the argument. Construct instances with `Point::(3, 4)`. `property(fn() ... end)` makes a computed attribute, read like a field.\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 19,
+            "source": [
+                "let [`property:, `isinstance:, `issubclass:] = use import \"core:oop\"\n",
+                "\"class syntax installed\""
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 19,
+                    "data": {
+                        "text/plain": ["\"class syntax installed\""]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 20,
+            "source": [
+                "let Point = class\n",
+                "    \"A point in the plane.\"\n",
+                "    let __init__ = fn(@x, @y) end\n",
+                "    let norm2 = fn() @x * @x + @y * @y\n",
+                "    let dist2 = property fn() @norm2()\n",
+                "end\n",
+                "let p = Point::(3, 4)\n",
+                "[p.x, p.y, p.norm2(), p.dist2]"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 20,
+                    "data": {
+                        "text/plain": ["[3, 4, 25, 25]"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "Inheritance is `class(Point)`. Inside a method, `^name` is shorthand for `super().name` -- the next implementation of `name` after the defining class -- for both calls and property access.\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 21,
+            "source": [
+                "let Point3 = class(Point)\n",
+                "    let __init__ = fn(x, y, @z) ^__init__(x, y)\n",
+                "    let norm2 = fn() ^norm2() + @z * @z\n",
+                "end\n",
+                "let p3 = Point3::(3, 4, 12)\n",
+                "[p3.norm2(), isinstance(p3, Point), issubclass(Point3, Point)]"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 21,
+                    "data": {
+                        "text/plain": ["[169, true, true]"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## Extending the grammar (a teaser)\n",
+                "\n",
+                "Because `use` applies a module's grammar patches, a module can teach the parser entirely new syntax -- `class` above is exactly that. The `core:grammar` module exposes the machinery: `\\rule{ ... }` is a reader macro that builds a grammar rule from a small pattern language (`kw(\"shout\")` matches a keyword, `\":\"` a literal, `expr` any expression).\n",
+                "\n",
+                "The next cells define a `shout: expr` form and splice it into `block_expr` (the rule for things that can appear as a block-level expression) just before the existing `strong_block` alternative. Run them in order, once: adding a rule that already exists is an error, so restart the kernel before re-running this section from the top. A rule defined as a plain pattern evaluates its sub-expression; defining it as `[def: \\rule{...}, run: fn(node) ... end]` instead lets you compute with the matched syntax tree however you like.\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 22,
+            "source": [
+                "let g = use import \"core:grammar\"\n",
+                "\"grammar tools ready\""
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 22,
+                    "data": {
+                        "text/plain": ["\"grammar tools ready\""]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 23,
+            "source": [
+                "g.grammar().shout = \\rule{ kw(\"shout\") \":\" expr }\n",
+                "g.grammar().block_expr += g.before(g.rule_selector(\"strong_block\"), \\rule{ shout })\n",
+                "\"shout rule installed\""
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 23,
+                    "data": {
+                        "text/plain": ["\"shout rule installed\""]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 24,
+            "source": ["let shoutAnswer = shout: 1 + 2\n", "shoutAnswer"],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 24,
+                    "data": {
+                        "text/plain": ["3"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## repr and help\n",
+                "\n",
+                "`repr(value)` is the unambiguous form of a value: strings are quoted, containers show their elements, and shared or cyclic structure gets datum labels (`#0=` defines a value, `#0#` refers back to it) instead of recursing forever. `help(thing)` returns documentation -- docstrings included -- and `help()` with no argument lists everything in scope. Try both in a fresh cell below.\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 25,
+            "source": [
+                "let cyclic = []\n",
+                "cyclic.push cyclic\n",
+                "print help Point\n",
+                "[repr(cyclic), repr(\"hi\"), repr(()), help(greet)]"
+            ],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": [
+                        "class Point\n",
+                        "A point in the plane.\n",
+                        "  \"__init__\"\n",
+                        "  \"dist2\"\n",
+                        "  \"norm2\"\n"
+                    ]
+                },
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 25,
+                    "data": {
+                        "text/plain": [
+                            "[\"#0=[#0#]\", \"\\\"hi\\\"\", \"()\", \"Greet someone by name.\"]"
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## Where to go next\n",
+                "\n",
+                "- Add a cell and try `help()`, `help(print)`, or `help` on anything from this notebook.\n",
+                "- Import `core:random` or `core:sort` and see what `help` says about them.\n",
+                "- Revisit the grammar teaser: give `shout` a `run:` function that transforms its argument instead of just evaluating it (restart the kernel first, so the rule name is free again).\n",
+                "\n",
+                "Everything above ran in one shared module, in order -- which is also the mental model for a Backolon program: expressions, functions, and modules that can reshape the language itself.\n"
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## Where next\n",
+                "\n",
+                "- [Differences from other languages](/repl/?notebook=/docs/differences/index.json)\n",
+                "- [Grammar extension guide](/repl/?notebook=/docs/grammar-extension.json)\n",
+                "- [Standard library tour](/repl/?notebook=/docs/stdlib.json)\n",
+                "- [Embedding Backolon in JavaScript](/js/documents/embedding.html) (JS API guide)\n",
+                "- [Language reference](/docs/)\n"
+            ]
+        }
+    ]
+}

@@ -1,0 +1,94 @@
+{
+    "cells": [
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
+                "# Backolon vs Lua\n",
+                "\n",
+                "Lua is a small, dynamically typed embeddable scripting language -- the closest cousin on this list in purpose. Backolon is also embeddable, but in a JS host, with a larger surface: pipes, classes as a library, symbols, quote/quasiquote and a grammar programs can extend.\n",
+                "\n",
+                "## Syntax at a glance\n",
+                "\n",
+                "| Topic | Backolon | Lua |\n",
+                "| --- | --- | --- |\n",
+                "| Comments | `## line`, `##[[ block ##]]` | `-- line`, `--[[ block ]]` |\n",
+                "| Null / absence | `()` is null; `void` is undefined | `nil`; assigning `nil` deletes a table key |\n",
+                "| Strings | `\"hi \\\\(name)\"` interpolation, `'single'` too | `\"hi\"`, `'hi'`, long strings `[[...]]`, `..` concatenation |\n",
+                "| Functions | `let f = fn(x, y = 1) x + y end`; implicit call `f 1` | `function f(x) return x end`, anonymous `function(x) return x end` |\n",
+                "| Classes | opt-in: `use import \"core:oop\"`, then `class(Base) ... end`, construct `C::()` | none built in; tables plus metatables (`__index`, `__add`, ...) |\n",
+                "| Collections | `[1, 2]` list, `[k: v]` object, `%[k: v]` map, `%[1, 2]` set, `[:]` empty map; `#xs` length; `xs.0`, `xs.(key)` | one table type for arrays and maps `{1, 2}`, `{k = v}`; `#xs`, `xs[1]` (1-based) |\n",
+                "| Equality | `==` value equality (via `__eq__`); `x is pred` is `pred(x)` | `==` value for scalars, identity for tables; `~=` not-equal |\n",
+                "| Errors | `try ... catch e = SomeError do ... end end`; handlers can `resume(v)` | `error()` and `pcall`/`xpcall`; no try syntax, no resume |\n",
+                "| Modules | `import \"core:math\"`, `use` also applies grammar patches, `export let` | `require` returning a table; metatables for objects |\n",
+                "\n",
+                "## Key differences\n",
+                "\n",
+                "- Both are embeddable scripting languages with metaprotocol-style customization -- Lua metatables (`__index`, `__add`) and Backolon dunder methods (`__getattribute__`, `__add__`) -- but Backolon's protocols also cover host JS values, so script and host objects interoperate through the same operators.\n",
+                "- Lua has one table type and 1-based bracket indexing; Backolon separates list `[1, 2]`, object `[k: v]`, map `%[k: v]` and set `%[1, 2]`, indexes 0-based with `xs.0` / `xs.(key)`, and uses `#xs` for length as Lua does.\n",
+                "- Lua coroutines (`coroutine.yield`/`resume`) suspend a whole call stack; Backolon generators (`gen fn`, `yield`) are lazier and narrower, while its error handlers get the `resume(value)` trick -- supplying a value to the failing expression -- which Lua's `pcall` cannot do.\n",
+                "- The decisive difference is syntax: Lua's grammar is fixed and small by design, and DSLs are built from tables and function-call sugar. Backolon's grammar is data; libraries ship grammar patches and reader macros that `use` applies mid-file, and quasiquote makes code itself a value.\n",
+                "- Everything is an expression: `let`, `if ... then ... else ... end`, `try`, loops and blocks all produce values, and the last expression of a body is its result -- there is no separate statement grammar and no `return` keyword (`return` is an ordinary injected function, called like any other).\n",
+                "- Pipes are built in: `|>` passes a value on as `it`, `|?>` filters, `|*>` maps (lazily, as a generator), and `|+>[seed]` folds with `_` as the accumulator and `it` as the item. The cascade operator `..` sends a run of messages to one receiver.\n",
+                "- The grammar is data and programs can extend it: a module can record grammar patches, `use` applies another module's patches to the importing module from that point on, and reader macros (`\\name`) are dispatched by the grammar itself. No language on this page lets a library ship new syntax that takes effect mid-file.\n",
+                "- Backolon is homoiconic: quote (`` `name ``) and quasiquote (`{ 1 + $x }`, with `$` splicing a value in) hand you the AST as data, and a quoted block can be called to evaluate it. Macro parameters (`` `form ``), block parameters (`^body`) and reference parameters (`&r`) are part of the ordinary parameter list.\n",
+                "\n",
+                "## The same program\n",
+                "\n",
+                "Sum of the squares of the even numbers in `[1, 2, 3, 4]`, which is 20.\n",
+                "\n",
+                "Backolon:\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": null,
+            "metadata": {},
+            "outputs": [],
+            "source": [
+                "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it end\n",
+                "let total = squares([1, 2, 3, 4]) |+>[0] _ + it\n",
+                "print total ## 20\n"
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
+                "Lua:\n",
+                "\n",
+                "```lua\n",
+                "local xs = {1, 2, 3, 4}\n",
+                "local total = 0\n",
+                "for _, x in ipairs(xs) do\n",
+                "  if x % 2 == 0 then total = total + x * x end\n",
+                "end\n",
+                "print(total) -- 20\n",
+                "```\n",
+                "\n",
+                "See also the [index of comparisons](/repl/?notebook=/docs/differences/index.json).\n"
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
+                "---\n",
+                "\n",
+                "[All differences](/repl/?notebook=/docs/differences/index.json) | [Introduction](/repl/?notebook=/docs/introduction.json) | [Language reference](/docs/) | [JS API](/js/)\n"
+            ]
+        }
+    ],
+    "metadata": {
+        "kernelspec": {
+            "display_name": "Backolon",
+            "language": "backolon",
+            "name": "backolon"
+        },
+        "language_info": {
+            "name": "backolon"
+        }
+    },
+    "nbformat": 4,
+    "nbformat_minor": 5
+}

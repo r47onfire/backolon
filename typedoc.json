@@ -15,6 +15,7 @@
             "BunPlugin": "https://bun.com/docs/bundler/plugins"
         },
         "@r47onfire/nebula": {
+            "PatchOp": "https://r47onfire.github.io/nebula/types/nebula.PatchOp.html",
             "CSTNode": "https://r47onfire.github.io/nebula/classes/nebula.CSTNode.html",
             "applyGrammarPatches": "https://r47onfire.github.io/nebula/functions/nebula.applyGrammarPatches.html",
             "GrammarPatchError": "https://r47onfire.github.io/nebula/functions/nebula.GrammarPatchError.html",

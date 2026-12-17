@@ -1,0 +1,330 @@
+{
+    "nbformat": 4,
+    "nbformat_minor": 5,
+    "metadata": {
+        "language_info": {
+            "name": "backolon"
+        }
+    },
+    "cells": [
+        {
+            "cell_type": "markdown",
+            "source": [
+                "# Error handling\n",
+                "\n",
+                "Backolon errors are resumable, in the style of Common Lisp conditions:\n",
+                "when an operation raises an error, the handler runs *at the error site*,\n",
+                "with the operation still on the stack. The handler either finishes\n",
+                "normally -- the error is handled, the operation is abandoned, and the\n",
+                "`try` completes with the handler block's value -- or calls\n",
+                "`resume(value)`, and the operation continues as if it had produced\n",
+                "`value`. Only when no handler matches does the error unwind as an\n",
+                "exception.\n"
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": ["## try / catch / else / finally"]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 1,
+            "source": [
+                "try\n",
+                "    throw ValueError::()\n",
+                "catch ValueError\n",
+                "    42\n",
+                "end\n"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 1,
+                    "data": {
+                        "text/plain": ["42"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "This evaluates to 42. The catch clause selects by error class; naming\n",
+                "the error (`catch e = NameError`) also binds it in the handler block,\n",
+                "where `e.message` is the message key and `e.offense` is the array of\n",
+                "values that caused the error:\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 2,
+            "source": [
+                "try\n",
+                "    missing_name\n",
+                "catch e = NameError\n",
+                "    e.offense.0\n",
+                "end"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 2,
+                    "data": {
+                        "text/plain": ["\"missing_name\""]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "This evaluates to `\"missing_name\"`. Handlers are tried in source order,\n",
+                "and a handler for a base class catches subclass errors, so\n",
+                "`catch e = BackolonError` is the ordinary catch-all:\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 3,
+            "source": [
+                "[try throw(KeyError::()) catch e = BackolonError do \"lookup\" end end,\n",
+                " try 1 catch e = NameError do 2 end else 3 end]\n"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 3,
+                    "data": {
+                        "text/plain": ["[\"lookup\", 3]"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "This evaluates to `[\"lookup\", 3]`. The `else` block runs only when the\n",
+                "try body succeeds, and its value is the try's value; `finally` runs\n",
+                "either way, including when an error is handled:\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 4,
+            "source": [
+                "try\n",
+                "    missing_name\n",
+                "catch e = NameError\n",
+                "    2\n",
+                "else\n",
+                "    3\n",
+                "finally\n",
+                "    print 9\n",
+                "end"
+            ],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": ["9\n"]
+                },
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 4,
+                    "data": {
+                        "text/plain": ["2"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "This evaluates to 2 and prints 9. A catch guard that is not an error\n",
+                "class is itself an error (`backolon.trycatch.invalid_guard`). There is\n",
+                "no `elif`-style chaining to learn: multiple `catch` clauses, one\n",
+                "optional `else`, one optional `finally`, one `end` for the whole form.\n",
+                "\n",
+                "One ordering consequence of handlers running at the error site: the\n",
+                "handler block runs before any `finally` blocks between the error site\n",
+                "and the `try` unwind. The `finally` blocks still run, on the way out,\n",
+                "once the handler has decided the error is handled (or not at all, if\n",
+                "the handler resumes).\n"
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## resume\n",
+                "\n",
+                "Inside a handler block, `resume` is in scope (including in nested\n",
+                "scopes and closures created there). Calling it supplies the value the\n",
+                "failed operation produces, and execution continues from the error site:"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 5,
+            "source": [
+                "try\n",
+                "    missing_name + 1\n",
+                "catch e = NameError \n",
+                "    resume 10\n",
+                "end"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 5,
+                    "data": {
+                        "text/plain": ["11"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "This evaluates to 11: the missing name reads as 10, and the addition\n",
+                "proceeds. `resume()` with no argument resumes with `null`. Resuming\n",
+                "works across function boundaries -- the handler can supply the value\n",
+                "for a failure deep inside a call -- and for `throw` itself, where the\n",
+                "resume value is the value of the `throw` call:\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 6,
+            "source": [
+                "try\n",
+                "    throw(ValueError::()) + 1\n",
+                "catch e = ValueError\n",
+                "    resume 41\n",
+                "end"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 6,
+                    "data": {
+                        "text/plain": ["42"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "This evaluates to 42.\n",
+                "\n",
+                "Not every error has a site to resume. Errors raised through the handler\n",
+                "machinery (which is how builtins and operations raise) are resumable;\n",
+                "an error that reaches the `try` already unwound -- for example a host\n",
+                "function that throws a Backolon error as a JavaScript exception -- is\n",
+                "still catchable, but calling `resume` in its handler raises a\n",
+                "`TypeError` (`backolon.trycatch.resume_without_site`) instead. Foreign\n",
+                "JavaScript errors escaping host code are upgraded to a `RuntimeError`\n",
+                "(`backolon.eval.panic`, with the original as `cause`) so they are\n",
+                "catchable the same way; stack exhaustion becomes a `RecursionError`."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## throw\n",
+                "\n",
+                "`throw(error)` raises an error instance through the usual handler\n",
+                "machinery. Construct errors with the error classes and `::()`,\n",
+                "optionally with a message key and offense:\n",
+                "`throw KeyError::(\"backolon.eval.no_key\", [map, key])`. Throwing\n",
+                "something that is not a `BaseBackolonError` is a `TypeError`.\n",
+                "\n",
+                "## The error hierarchy\n",
+                "\n",
+                "All error classes are builtins, in scope everywhere:\n",
+                "\n",
+                "```text\n",
+                "BaseBackolonError\n",
+                "|-- RuntimeError\n",
+                "|   `-- RecursionError\n",
+                "|-- KeyboardInterrupt\n",
+                "`-- BackolonError\n",
+                "    |-- TypeError\n",
+                "    |-- ValueError\n",
+                "    |   `-- MathError\n",
+                "    |       |-- OverflowError\n",
+                "    |       `-- DivideByZeroError\n",
+                "    |-- NameError\n",
+                "    |-- KeyError\n",
+                "    |-- IndexError\n",
+                "    |-- AttributeError\n",
+                "    |-- EOFError\n",
+                "    |-- SyntaxError\n",
+                "    |-- NotImplementedError\n",
+                "    `-- ImportError\n",
+                "        |-- ModuleNotFoundError\n",
+                "        `-- CircularImportError\n",
+                "```\n",
+                "\n",
+                "The split at the top is deliberate. `BackolonError` is the base for\n",
+                "ordinary errors, so catching it catches everything normal -- but not\n",
+                "`RuntimeError` (something very unexpected, usually an implementation\n",
+                "bug or a foreign JavaScript error) and not `KeyboardInterrupt` (the\n",
+                "host interrupting a task, e.g. the REPL stop button), which derive\n",
+                "directly from `BaseBackolonError`. Ordinary error handling can\n",
+                "therefore use `BackolonError` as a catch-all without swallowing\n",
+                "interrupts. Catch `BaseBackolonError` only if you really mean\n",
+                "everything.\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 7,
+            "source": [
+                "try\n",
+                "    throw ValueError::()\n",
+                "catch e = BackolonError\n",
+                "    \"ordinary\"\n",
+                "end"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 7,
+                    "data": {
+                        "text/plain": ["\"ordinary\""]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "This evaluates to `\"ordinary\"`. (`KeyError`, `IndexError`, and\n",
+                "`AttributeError` share a `LookupError` base in the implementation, but\n",
+                "that class is not a builtin; catch the subclasses, or `BackolonError`.)\n",
+                "\n",
+                "Error messages are keys, not prose: `e.message` is something like\n",
+                "`\"backolon.eval.no_attribute\"`, and `e.offense` holds the values the\n",
+                "message template is filled in from. That keeps messages localizable\n",
+                "and lets handlers inspect the failure programmatically -- the missing\n",
+                "name, the map and key, the module URL -- instead of parsing text. A\n",
+                "syntax error is raised when execution reaches the offending form, not\n",
+                "when the file loads, so a syntax error in dead code does not fire.\n",
+                "\n",
+                "From the host, unhandled errors escape as `BaseBackolonError` instances\n",
+                "with `message`, `offense`, `traceback`, and possibly `children` (for\n",
+                "composite errors) and `cause`; see\n",
+                "[Embedding Backolon](embedding.md#running-code).\n"
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "---\n",
+                "\n",
+                "[Introduction](/repl/?notebook=/docs/introduction.json) | [Differences](/repl/?notebook=/docs/differences/index.json) | [Language reference](/docs/) | [JS API](/js/)\n"
+            ]
+        }
+    ]
+}

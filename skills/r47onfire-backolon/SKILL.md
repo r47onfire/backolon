@@ -17,6 +17,16 @@ homoiconic scripting language
 
 307 exports (81 functions, 62 classes, 53 types, 1 enums, 110 constants) — see references/ for full API.
 
+## Documentation
+
+- **embedding** — # Embedding Backolon
+
+Backolon runs as a library: the host creates a VM, tells it where module files
+come from and where `print`/`input` go, and then evaluates source text, parsed
+forms, or script functions.
+
+See `references/docs/` for full guides (1 total).
+
 ## References
 
 Load these on demand — do NOT read all at once:
@@ -25,6 +35,7 @@ Load these on demand — do NOT read all at once:
 - When using a class → browse `references/classes/` for grouped indexes, properties, methods, and inheritance
 - When defining typed variables or function parameters → read `references/types.md`
 - When using exported constants → read `references/variables.md`
+- When learning concepts or workflows → browse `references/docs/` by category
 
 ## Links
 
