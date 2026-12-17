@@ -146,6 +146,13 @@ whitelisting: a wrapper of one of these classes reaches the callee
 instead of being unwrapped on the way in. Only meaningful for a normal
 parameter -- a macro or block parameter never evaluates its argument at
 all.
+- `pattern: CSTNode<any>` (optional) — A destructuring pattern the argument is distributed into in the callee's
+scope instead of binding the parameter's name: a collection pattern
+(`fn([a, b])`, `` fn([`x:]) ``) or a this form (`fn(@x)`, which assigns
+the argument to `@x`). Only meaningful for a normal parameter of a
+Backolon lambda, which performs the destructuring on entry; the
+parameter's name is then only its keyword name (for `@x`) or an internal
+placeholder (for a collection pattern).
 
 ### `SignatureToParameters`
 ```ts
@@ -372,11 +379,5 @@ parseDoc parses: summary paragraphs, then `.parent` / `.operator`
 tags organizing the rule for the docs. Surface forms are derived from the
 definition itself, not restated here. This is what `help`, completion
 popups, and the website's syntax reference read.
-- `run: Callable<Signature<["node"], Identifier, Identifier[], Identifier>, any>` (optional) — Handler to handle when this grammar node is evaluated. The single
-argument is the node being evaluated.
-- `pure: boolean` (optional) — Flag to note to a parent node that the result of evaluating this node is
-safe to cache.
-- `literal: boolean` (optional) — Flag to note to `quote` that this form is a literal and is safe to ignore
-quoting.
 
 <!-- truncated -->

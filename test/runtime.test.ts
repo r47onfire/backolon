@@ -1519,6 +1519,21 @@ describe("destructuring", () => {
         expectEval(vm, "let [arr.(1), y] = [7, 8]\ny", 8, [], { arr });
         expect(arr).toEqual([0, 7]);
     });
+    testTest(test, "member shorthand pattern and value", (vm) => {
+        const foo = { bar: 0 };
+        expectEval(vm, "let [`foo.bar:] = [bar: 9]\nfoo.bar", 9, [], {
+            foo,
+        });
+        expectEval(vm, "[`foo.bar:]", { bar: 9 }, [], { foo });
+        // old-assignment captures the shorthand target too
+        expectEval(
+            vm,
+            "let old = [`foo.bar:] <- [bar: 1]\n[old, foo.bar]",
+            [{ bar: 9 }, 1],
+            [],
+            { foo },
+        );
+    });
     describe("errors", () => {
         testTest(test, "destructure non-list into list pattern", (vm) => {
             expectEvalError(

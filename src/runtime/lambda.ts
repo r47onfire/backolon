@@ -69,6 +69,16 @@ export class Lambda
         readonly vm: BackolonVM,
         signature: Signature,
         doc?: string,
+        /**
+         * Distributes an argument into a parameter's destructuring pattern (see
+         * {@link SignatureParam.pattern}) in the invocation scope. Injected by
+         * the `fn` form to prevent circular import problems.
+         */
+        readonly destructurePattern?: (
+            ctx: Context,
+            pattern: CSTNode<any>,
+            value: any,
+        ) => TaskGen<any>,
     ) {
         super(signature, doc);
     }
@@ -108,6 +118,18 @@ export class Lambda
                     : StackEntryKind.FUNCTION,
             )
             .setEnv(new Env([this.closureEnv], bindings));
+        // Destructuring parameters distribute their argument into the
+        // pattern in the invocation scope -- declaring the pattern's
+        // names, assigning its @member/^member/member targets -- and do
+        // not also bind the parameter's own name, so fn(@x) assigns @x
+        // without shadowing an outer x.
+        for (const name of [...head, ...tail]) {
+            const pattern = this[SIGNATURE].byName[name]?.pattern;
+            if (pattern === undefined) continue;
+            const value = bindings.get(name);
+            bindings.delete(name);
+            yield* this.destructurePattern!(bodyCtx, pattern, value);
+        }
 
         // Tail-call optimization, yayyy!!
         return new TailCall(

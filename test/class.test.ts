@@ -842,3 +842,125 @@ let g = fn(...^bs) bs.(0)() + bs.(1)() end
         );
     });
 });
+
+describe("destructuring into this/super and parameter patterns", () => {
+    test("let [@x, @y] and let [`@x:, `@y:] inside a method", async () => {
+        const vm = makeVMWithBuiltins();
+        expect(
+            await evalOop(
+                vm,
+                `
+let P = class
+    let fromList = fn() let [@x, @y] = [3, 4]; [@x, @y] end
+    let fromMap = fn() let [\`@x:, \`@y:] = [x: 5, y: 6]; [@x, @y] end
+end
+let p = P::()
+[p.fromList(), p.fromMap()]
+`,
+            ),
+        ).toEqual([
+            [3, 4],
+            [5, 6],
+        ]);
+    });
+
+    test("^x target in a pattern assigns through super", async () => {
+        const vm = makeVMWithBuiltins();
+        expect(
+            await evalOop(
+                vm,
+                `
+let A = class let v = 1 end
+let B = class(A)
+    let m = fn() let [^v, @w] = [9, 10]; [@v, @w] end
+end
+B::().m()
+`,
+            ),
+        ).toEqual([9, 10]);
+    });
+
+    test("constructor parameter properties fn(@x, @y)", async () => {
+        const vm = makeVMWithBuiltins();
+        expect(
+            await evalOop(
+                vm,
+                `
+let x = 99
+let Point = class
+    let __init__ = fn(@x, @y = 10) end
+    let outerX = fn() x end
+end
+let p = Point::(3, 4)
+let q = Point::(3)
+[p.x, p.y, q.x, q.y, p.outerX()]
+`,
+            ),
+        ).toEqual([3, 4, 3, 10, 99]);
+    });
+
+    test("@x parameter with options and keyword name", async () => {
+        const vm = makeVMWithBuiltins();
+        expect(
+            await evalOop(
+                vm,
+                `
+let P = class
+    let m = fn(@x: [\`small: 1, \`big: 100] = 0) @x end
+end
+let p = P::()
+[p.m(.small), p.m(.big), p.m(), p.m(x: 7)]
+`,
+            ),
+        ).toEqual([1, 100, 0, 7]);
+    });
+
+    test("pattern parameters, nested, with defaults and options", async () => {
+        const vm = makeVMWithBuiltins();
+        expect(
+            await evalOop(
+                vm,
+                `
+let f = fn([[a], [k: b], [\`c:]]) a + b + c end
+let g = fn([a, b] = [1, 2]) a + b end
+let h = fn([a, b]: [\`pair: [1, 2], \`other: [3, 4]] = [0, 0]) a + b end
+[f([[1], [k: 2], [c: 3]]), g(), g([5, 6]), h(.pair), h(.other), h(), h(.pair |*> it + 1)]
+`,
+            ),
+        ).toEqual([6, 3, 11, 3, 7, 0, 5]);
+    });
+
+    test("member and shorthand targets inside a parameter pattern", async () => {
+        const vm = makeVMWithBuiltins();
+        expect(
+            await evalOop(
+                vm,
+                `
+let foo = [bar: 0, baz: 0]
+let P = class
+    let m = fn([[foo.bar], [\`foo.baz:], [\`@x:]]) [@x, foo.bar, foo.baz] end
+end
+P::().m([[7], [baz: 8], [x: 9]])
+`,
+            ),
+        ).toEqual([9, 7, 8]);
+    });
+
+    test("flags on a destructuring parameter are a clear error", async () => {
+        for (const src of [
+            "let f = fn(`[a, b]) a end",
+            "let f = fn(&[a, b]) a end",
+            "let f = fn(^[a, b]) a end",
+            "let f = fn(...[a, b]) a end",
+            "let f = fn(...:[a]) a end",
+            "let f = fn([`a, b]) a end",
+            "let f = fn([...a, b]) b end",
+            "let f = fn(@) 1 end",
+        ]) {
+            const vm = makeVMWithBuiltins();
+            await expect(evalOop(vm, src)).rejects.toThrow(
+                "backolon.call.bad_parameter",
+            );
+        }
+    });
+});

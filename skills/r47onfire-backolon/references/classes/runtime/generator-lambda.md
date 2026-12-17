@@ -12,7 +12,7 @@ keeping its body, closure, signature, and docstring.
 when the generator takes no parameters.
 *extends `Lambda`*
 ```ts
-constructor(body: CSTNode<any>, closureEnv: Env, vm: BackolonVM, signature: Signature, doc?: string): GeneratorLambda
+constructor(body: CSTNode<any>, closureEnv: Env, vm: BackolonVM, signature: Signature, doc?: string, destructurePattern?: (ctx: Context, pattern: CSTNode<any>, value: any) => TaskGen<any>): GeneratorLambda
 ```
 **Properties:**
 - `__name__: string | undefined`
@@ -20,6 +20,9 @@ constructor(body: CSTNode<any>, closureEnv: Env, vm: BackolonVM, signature: Sign
 - `closureEnv: Env` — The environment the lambda was defined in.
 - `vm: BackolonVM` — The VM the lambda was defined on; enables Javascript-&gt;Backolon
 calling.
+- `destructurePattern: (ctx: Context, pattern: CSTNode<any>, value: any) => TaskGen<any>` (optional) — Distributes an argument into a parameter's destructuring pattern (see
+SignatureParam.pattern) in the invocation scope. Injected by
+the `fn` form to prevent circular import problems.
 - `__set_name__: Builtin<Signature<["arg"], never, [], never>, void>` — Assignment names a callable, like a Lambda or a class: the first
 name it is assigned under sticks.
 - `[IS_INTERNAL]: boolean`

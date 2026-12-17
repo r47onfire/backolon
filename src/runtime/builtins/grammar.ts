@@ -542,6 +542,7 @@ The value given as the manager has ''__enter__()'' called before the body and ''
     fn: {
         doc: `Creates a function.
 Parameters may have defaults (''name = value''), be rest (''...name'') or keyword-rest (''...:name''), be macro (''\`name'', receiving the unevaluated form) or block (''^name'') parameters, or declare enum options (''name: [options]'').
+A parameter may instead be a destructuring pattern (''[a, b]'', ''[\`x:]'') or a this form (''@x'', assigning the argument to ''@x'' -- the constructor shorthand); such parameters may have defaults and options, but cannot be macro, block, ref, or rest parameters.
 If the body's first element is a pure literal string, it is the function's docstring.
 .parent block_expr
 .injected return(value) - returns from the call immediately with the given value.`,
@@ -550,7 +551,7 @@ If the body's first element is a pure literal string, it is the function's docst
             kw("keyword", "fn"),
             op("punctuation", "("),
             cut(2),
-            rule("explicit_args"),
+            rule("param_args"),
             seq(
                 op("punctuation", ")"),
                 rule("body_exprs", kw("keyword", "end"), yes()),
@@ -1675,6 +1676,48 @@ Constructs an instance of the callee.
             ),
         ),
     },
+    param_args: {
+        doc: `Parenthesized parameter list of a [[fn]].
+Like [[explicit_args]], plus [[pattern_options]] so a destructuring or ''@member'' parameter can declare enum options.
+.renamedto args
+.parent fn`,
+        def: rule(
+            "args",
+            alt(
+                bind(
+                    "guard",
+                    false,
+                    nothing(),
+                    joined(
+                        ignored(rule("ws_comma")),
+                        altFirst(
+                            rule("kw_arg"),
+                            rule("pattern_options"),
+                            rule("splat_arg"),
+                            rule("expr"),
+                            rule("empty_arg"),
+                        ),
+                        false,
+                        true,
+                    ),
+                ),
+                seq(), // empty args
+            ),
+        ),
+    },
+    pattern_options: {
+        doc: `Enum options for a destructuring or ''@member'' parameter: ''[a, b]: [options]'' or ''@x: [options]'', optionally with a default (''= value'').
+Only valid in a [[fn]] parameter list; see [[fn]].
+.parent param_args`,
+        def: adopt(
+            ssep(
+                rule("blank"),
+                alt(rule("collection"), rule("this")),
+                donate(rule("kw_arg_op")),
+                rule("expr"),
+            ),
+        ),
+    },
 
     // chain-associative: a whole run of indexing is one flat node,
     // [indexing, base, op, member, op, member, ...], so an evaluator can
@@ -2346,22 +2389,33 @@ see [[rich_collection]]
         doc: `One item of a collection literal.
 .parent collection`,
         def: altFirst(
-            rule("kw_arg"),
             rule("collection_shorthand"),
+            rule("kw_arg"),
             rule("splat_arg"),
             rule("expr"),
         ),
     },
     collection_shorthand: {
         doc: `Shorthanded map entry.
-The quoted name is the key, and the variable of that name is the value.
+The quoted target's last member name is the key, and the target is the value: ''[\`name:]'' is ''[name: name]'', ''[\`foo.bar:]'' is ''[bar: foo.bar]'', and ''[\`@x:]'' is ''[x: @x]''.
+In a destructuring pattern the same form binds the other way: ''let [\`@x:] = mapping'' assigns ''mapping.x'' to ''@x''.
 This is the namesake of Backolon.
 .parent collection`,
         def: ssep(
             rule("blank"),
             ignored(rule("quote")),
-            alt(rule("atom"), rule("par_exp")),
+            alt(rule("indexing"), rule("par_exp")),
             op("operator", ":"),
+            // Make sure this isn't a normal kw entry (where something is after the colon).
+            ignored(
+                lookahead(
+                    true,
+                    seq(
+                        opt(rule("blank")),
+                        alt(rule("comma"), op("punctuation", "]")),
+                    ),
+                ),
+            ),
         ),
     },
     quasiquote: {

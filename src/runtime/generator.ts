@@ -109,6 +109,7 @@ export class GeneratorLambda extends Lambda {
             lambda.vm,
             lambda[SIGNATURE],
             lambda.__doc__,
+            lambda.destructurePattern,
         );
         gen.__name__ = lambda.__name__;
         if (lambda.name !== undefined) gen.name = lambda.name;

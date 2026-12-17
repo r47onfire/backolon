@@ -110,6 +110,30 @@ export const leafText = (node: CSTNode<any>): string => {
     return n.text!;
 };
 
+/**
+ * The member name a this/super form denotes (`@x`, `@.x`, `^x`), or undefined
+ * for the bare and computed-key forms, which name no member statically.
+ */
+const memberNameOf = (node: CSTNode<any>): string | undefined => {
+    const children = node.children ?? [];
+    if (children[0]?.type === "name") return leafText(children[0]);
+    if (children[0]?.type === "option" && children[1]?.type === "name")
+        return leafText(children[1]);
+    return undefined;
+};
+
+/**
+ * The key a collection shorthand item stands for: the last member name of its
+ * target, so `` [`foo.bar:] `` keys by `bar` and `` [`@x:] `` by `x`, exactly
+ * as `` [`name:] `` keys by `name`.
+ */
+const shorthandKey = (node: CSTNode<any>): string => {
+    if (node.type === "this" || node.type === "super_or_block")
+        return memberNameOf(node) ?? leafText(node);
+    if (node.type === "indexing") return leafText(last(node.children!));
+    return leafText(node);
+};
+
 const pureValueCache = new WeakMap<CSTNode<any>, any>();
 
 /** Whether every part (recursively) of `node` is marked pure in the grammar. */
@@ -572,7 +596,11 @@ export const collectionValue: FormImpl = function* (ctx, node) {
                 );
             } else if (item.type === "collection_shorthand") {
                 const keyNode = item.children![0]!;
-                obj[leafText(keyNode)] = yield* ctx.task.eval(keyNode, ctx, []);
+                obj[shorthandKey(keyNode)] = yield* ctx.task.eval(
+                    keyNode,
+                    ctx,
+                    [],
+                );
             } else {
                 const value = yield* ctx.task.eval(item.children![0]!, ctx, []);
                 if (value instanceof Map)
@@ -647,13 +675,19 @@ export const collectionDestructure: DestructureImpl = function* (
         for (const item of children) {
             if (item.type !== "kw" && item.type !== "collection_shorthand")
                 return yield* mismatch();
-            // A shorthand item [`name:] binds the member of that name to the
-            // variable of that name; a kw item [key: pattern] binds by key.
+            // A shorthand item [`target:] binds the member named by the
+            // target's last member to the target itself ([`@x:] assigns
+            // @x); a kw item [key: pattern] binds by key.
             const { 0: keyNode, 1: subpattern } =
                 item.type === "kw"
                     ? item.children!
                     : [item.children![0]!, item.children![0]!];
-            const ref = new AttrRef(value, leafText(keyNode!));
+            const ref = new AttrRef(
+                value,
+                item.type === "kw"
+                    ? leafText(keyNode!)
+                    : shorthandKey(keyNode!),
+            );
             yield* destructure(
                 ctx,
                 subpattern!,
@@ -691,7 +725,9 @@ export const collectionCapture: CaptureImpl = function* (ctx, node) {
                 item.type === "kw"
                     ? item.children!
                     : [item.children![0]!, item.children![0]!];
-            obj[leafText(keyNode!)] = yield* captureTarget(ctx, subpattern!);
+            obj[
+                item.type === "kw" ? leafText(keyNode!) : shorthandKey(keyNode!)
+            ] = yield* captureTarget(ctx, subpattern!);
         }
         return obj;
     }
@@ -1653,6 +1689,68 @@ const paramPrefix = (
     return { name: leafText(n), kind, wrappers };
 };
 
+/**
+ * The offending leaf of a destructuring pattern, or null when every leaf is an
+ * assignable target: a name, an `@member`/`^member` form, a member chain, or a
+ * nested collection pattern of those. Prefix flags (macro backtick, ref `&`,
+ * splats) have no meaning on a pattern leaf, so they are rejected here rather
+ * than failing obscurely when the pattern is distributed.
+ */
+const badPatternLeaf = (node: CSTNode<any>): CSTNode<any> | null => {
+    switch (node.type) {
+        case "name":
+        case "indexing":
+        case "par_exp":
+            return null;
+        case "this":
+        case "super_or_block":
+            return memberNameOf(node) === undefined ? node : null;
+        case "collection": {
+            for (const item of node.children!) {
+                const bad =
+                    item.type === "kw"
+                        ? badPatternLeaf(item.children![1]!)
+                        : item.type === "collection_shorthand"
+                          ? badPatternLeaf(item.children![0]!)
+                          : badPatternLeaf(item);
+                if (bad) return bad;
+            }
+            return null;
+        }
+        default:
+            return node;
+    }
+};
+
+/**
+ * A parameter's target: an ordinary (possibly flagged) name, a this form
+ * (`fn(@x)` assigns the argument to `@x`, keyword name `x`), or a collection
+ * destructuring pattern (`fn([a, b])`, ``fn([`x:])``), which has no keyword
+ * name and gets an internal placeholder. Flags cannot wrap a pattern:
+ * ``fn(`[a])``, `fn(&[a])`, and `fn(^[a])` are not parameters (and `^x` alone
+ * stays a block parameter, so there is no super parameter form; `^x` targets
+ * live inside patterns, `fn([^x])`).
+ */
+const paramTarget = (
+    node: CSTNode<any>,
+): {
+    name: Identifier;
+    kind: ParamKind;
+    wrappers?: WrapperClass[];
+    pattern?: CSTNode<any>;
+} | null => {
+    if (node.type === "collection") {
+        if (badPatternLeaf(node)) return null;
+        return { name: gensym("$pattern"), kind: "normal", pattern: node };
+    }
+    if (node.type === "this") {
+        const name = memberNameOf(node);
+        if (name === undefined) return null;
+        return { name, kind: "normal", pattern: node };
+    }
+    return paramPrefix(node);
+};
+
 function* signatureFromParams(
     ctx: Context,
     argsNode: CSTNode<any>,
@@ -1668,14 +1766,16 @@ function* signatureFromParams(
         byName[name] = param;
         (seenSplat ? tail : head).push(name);
     };
-    function* prefix(
+    function* target(
         node: CSTNode<any>,
-    ): TaskGen<NonNullable<ReturnType<typeof paramPrefix>>> {
-        const parsed = paramPrefix(node);
-        if (parsed) return parsed;
+        allowPattern = true,
+    ): TaskGen<NonNullable<ReturnType<typeof paramTarget>>> {
+        const parsed = paramTarget(node);
+        if (parsed && (allowPattern || parsed.pattern === undefined))
+            return parsed;
         return yield* handleError(
             ctx.addTraceback(undefined, node.span, StackEntryKind.PARAMETER),
-            new BSyntaxError("backolon.eval.cst_type_not_runnable", [node]),
+            new BSyntaxError("backolon.call.bad_parameter", [node]),
         );
     }
     for (const paramNode of argsNode.children!) {
@@ -1684,23 +1784,27 @@ function* signatureFromParams(
             case "name":
             case "quote":
             case "super_or_block":
-            case "ref": {
-                const { name, kind, wrappers } = yield* prefix(paramNode);
-                positional(name, { kind, wrappers });
+            case "ref":
+            case "this":
+            case "collection": {
+                const { name, kind, wrappers, pattern } =
+                    yield* target(paramNode);
+                positional(name, { kind, wrappers, pattern });
                 break;
             }
             case "normal_assign": {
-                const { name, kind, wrappers } = yield* prefix(first!);
+                const { name, kind, wrappers, pattern } = yield* target(first!);
                 positional(name, {
                     kind,
                     wrappers,
+                    pattern,
                     opt: true,
                     defaultForm: second!,
                 });
                 break;
             }
             case "splat": {
-                const { name, kind, wrappers } = yield* prefix(first!);
+                const { name, kind, wrappers } = yield* target(first!, false);
                 if (posRest)
                     return yield* handleError(
                         ctx.addTraceback(
@@ -1721,7 +1825,7 @@ function* signatureFromParams(
                 break;
             }
             case "splat_kw": {
-                const { name, kind, wrappers } = yield* prefix(first!);
+                const { name, kind, wrappers } = yield* target(first!, false);
                 if (kwRest)
                     return yield* handleError(
                         ctx.addTraceback(
@@ -1737,9 +1841,11 @@ function* signatureFromParams(
                 byName[kwRest] = { kind, wrappers };
                 break;
             }
-            case "kw": {
-                // `name: [options]` or `name: [options] = default`
-                const { name, kind, wrappers } = yield* prefix(first!);
+            case "kw":
+            case "pattern_options": {
+                // `name: [options]` or `name: [options] = default`; the
+                // target may also be a pattern or this form.
+                const { name, kind, wrappers, pattern } = yield* target(first!);
                 let mapping = second!;
                 let defaultForm: CSTNode<any> | undefined;
                 if (mapping.type === "normal_assign") {
@@ -1777,6 +1883,7 @@ function* signatureFromParams(
                 positional(name, {
                     kind,
                     wrappers,
+                    pattern,
                     opt: defaultForm !== undefined,
                     defaultForm,
                     options,
@@ -1790,7 +1897,7 @@ function* signatureFromParams(
                         paramNode.span,
                         StackEntryKind.PARAMETER,
                     ),
-                    new BSyntaxError("backolon.eval.cst_type_not_runnable", [
+                    new BSyntaxError("backolon.call.bad_parameter", [
                         paramNode,
                     ]),
                 );
@@ -1832,7 +1939,15 @@ export const fnImpl: FormImpl = function* (ctx, node) {
     const { 0: argsNode, 1: body } = node.children!;
     const signature = yield* signatureFromParams(ctx, argsNode!, ctx.env);
     const doc = yield* lambdaDocstring(ctx, body!);
-    return new Lambda(body!, ctx.env, ctx.task.vm, signature, doc);
+    return new Lambda(
+        body!,
+        ctx.env,
+        ctx.task.vm,
+        signature,
+        doc,
+        (patternCtx, pattern, value) =>
+            destructure(patternCtx, pattern, value, true),
+    );
 };
 
 /**

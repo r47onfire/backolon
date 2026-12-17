@@ -94,6 +94,16 @@ export interface SignatureParam {
      * all.
      */
     wrappers?: readonly WrapperClass[];
+    /**
+     * A destructuring pattern the argument is distributed into in the callee's
+     * scope instead of binding the parameter's name: a collection pattern
+     * (`fn([a, b])`, `` fn([`x:]) ``) or a this form (`fn(@x)`, which assigns
+     * the argument to `@x`). Only meaningful for a normal parameter of a
+     * Backolon lambda, which performs the destructuring on entry; the
+     * parameter's name is then only its keyword name (for `@x`) or an internal
+     * placeholder (for a collection pattern).
+     */
+    pattern?: CSTNode<any>;
 }
 
 export type SignatureToParameters<T extends Signature> =

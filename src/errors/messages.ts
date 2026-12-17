@@ -30,6 +30,7 @@ export type BackolonErrorArgs = {
     "backolon.call.no_such_option": [name: Identifier, options: Identifier[]];
     "backolon.call.kw_splat.not_a_mapping": [obj: any];
     "backolon.call.kw_splat.lazy_computed": [obj: any];
+    "backolon.call.bad_parameter": [node: CSTNode<any>];
     "backolon.block.not_a_mapping": [obj: any];
     "backolon.trycatch.invalid_guard": [guard: any];
     "backolon.trycatch.resume_without_site": [error: any];
@@ -144,6 +145,8 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
         "{0|type} cannot be unpacked because it does not represent a mapping",
     "backolon.call.kw_splat.lazy_computed":
         "cannot unpack mapping into lazy keyword argument {0}",
+    "backolon.call.bad_parameter":
+        "invalid parameter: a destructuring pattern parameter cannot be a macro, block, ref, or rest parameter, and its leaves must be assignable targets",
     "backolon.block.not_a_mapping": "block requires a mapping argument",
     "backolon.trycatch.invalid_guard":
         "catch guard {0|type} is not an error class",
