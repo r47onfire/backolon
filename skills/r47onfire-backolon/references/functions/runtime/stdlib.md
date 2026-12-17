@@ -35,6 +35,14 @@ createMathModule(vm: BackolonVM): LazyBuiltinModule
 - `vm: BackolonVM`
 **Returns:** `LazyBuiltinModule`
 
+### `createOopModule`
+```ts
+createOopModule(vm: BackolonVM): LazyBuiltinModule
+```
+**Parameters:**
+- `vm: BackolonVM`
+**Returns:** `LazyBuiltinModule`
+
 ### `createRandomModule`
 ```ts
 createRandomModule(vm: BackolonVM): LazyBuiltinModule

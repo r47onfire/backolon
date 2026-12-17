@@ -84,6 +84,20 @@ toNativeCallable<P>(ctx: Context, callee: Callable<P, any>, thisArg: any): TaskG
 - `thisArg: any`
 **Returns:** `TaskGen<[NativelyCallable<P, unknown>, unknown, P]>`
 
+### `resolveNativeCallable`
+Resolve a callable synchronously to the native implementation at the bottom
+of its `__call__` chain, with the `this` that implementation runs with (the
+layer above it, or `thisArg` when the callee is already native). Returns the
+error a call would raise instead when the chain cycles or bottoms out at
+something not callable.
+```ts
+resolveNativeCallable(callee: unknown, thisArg: unknown): { native: NativelyCallable<any, unknown>; parent: unknown } | { error: BTypeError }
+```
+**Parameters:**
+- `callee: unknown`
+- `thisArg: unknown`
+**Returns:** `{ native: NativelyCallable<any, unknown>; parent: unknown } | { error: BTypeError }`
+
 ### `doargs`
 Bind a call's given arguments against the callee's signature and return the
 bound values in signature order, together with the argument form each

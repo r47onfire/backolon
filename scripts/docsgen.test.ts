@@ -49,7 +49,26 @@ test("module grammar patches show up in docs", async () => {
     const alt = builtins.rules.find((r) => r.name === "some_reader_macro")!;
     expect(alt.patches.join(" ")).toContain("core:grammar");
     expect(alt.patches.join(" ")).toContain("reader_macro_rule");
+    // class syntax is core:oop's grammar patch, not builtin grammar
+    const oopModule = docs.modules.find((m) => m.name === "core:oop")!;
+    expect(builtins.rules.map((r) => r.name)).not.toContain("class");
+    expect(oopModule.rules.map((r) => r.name)).toContain("class");
+    expect(oopModule.rules.map((r) => r.name)).toContain("class_bases");
+    expect(oopModule.patches.map((p) => p.op)).toContain("addRule");
+    expect(oopModule.patches.map((p) => p.op)).toContain("addAlt");
+    const blockExpr = builtins.rules.find((r) => r.name === "block_expr")!;
+    expect(blockExpr.patches.join(" ")).toContain("core:oop");
+    for (const name of [
+        "super",
+        "property",
+        "classmethod",
+        "staticmethod",
+        "isinstance",
+        "issubclass",
+    ])
+        expect(oopModule.members.map((m) => m.name)).toContain(name);
     const { html, sidebar } = docsToHTML(docs);
+    expect(html).toContain('id="core:oop.__grammar__.class"');
     expect(html).toContain("Grammar patches");
     expect(html).toContain('id="core:grammar.__grammar__.reader_macro_rule"');
     // sidebar: metagrammar rules nested under core:grammar, after builtins

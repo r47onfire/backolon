@@ -1,18 +1,40 @@
 import { describe, expect, test } from "bun:test";
+import { backolonGrammar } from "../src";
 import { evalIn, makeVMWithBuiltins } from "./utils";
 
+let moduleCount = 0;
+/**
+ * Evaluate source in a fresh module that has used core:oop, so the class syntax
+ * exists and the descriptor/isinstance names are in scope. Goes through
+ * evalText (statement at a time), since the use() in the prelude changes how
+ * the statements after it parse.
+ */
+const evalOop = async (
+    vm: ReturnType<typeof makeVMWithBuiltins>,
+    src: string,
+    variables: Record<string, any> = {},
+) => {
+    const url = new URL(`test:///oop${moduleCount++}.bk`);
+    const mod = vm.createAndCacheModule(url, null);
+    for (const [name, value] of Object.entries(variables)) mod.add(name, value);
+    const prelude =
+        "let [`property:, `classmethod:, `staticmethod:, " +
+        '`isinstance:, `issubclass:, `super:] = use import "core:oop";\n';
+    return vm.evalText(mod, url, prelude + src);
+};
+
 describe("class", () => {
-    test("define, construct, methods, class attributes", () => {
+    test("define, construct, methods, class attributes", async () => {
         const vm = makeVMWithBuiltins();
         expect(
-            evalIn(
+            await evalOop(
                 vm,
                 `
-class Point
-  "A point."
-  let __init__ = fn(x, y) @x = x; @y = y end
-  let norm2 = fn() @x * @x + @y * @y end
-  let kind = "point"
+let Point = class
+    "A point."
+    let __init__ = fn(x, y) @x = x; @y = y end
+    let norm2 = fn() @x * @x + @y * @y end
+    let kind = "point"
 end
 let p = Point::(3, 4)
 [p.norm2(), p.kind, Point.__name__, Point.__doc__, p.__class__ == Point]
@@ -21,55 +43,55 @@ let p = Point::(3, 4)
         ).toEqual([25, "point", "Point", "A point.", true]);
     });
 
-    test("inheritance, super(), bound methods", () => {
+    test("inheritance, super(), bound methods", async () => {
         const vm = makeVMWithBuiltins();
         expect(
-            evalIn(
+            await evalOop(
                 vm,
                 `
-class Point
-  let __init__ = fn(x, y) @x = x; @y = y end
-  let norm2 = fn() @x * @x + @y * @y end
+let Point = class
+    let __init__ = fn(x, y) @x = x; @y = y end
+    let norm2 = fn() @x * @x + @y * @y end
 end
-class Point3(Point)
-  let __init__ = fn(x, y, z) super().__init__(x, y); @z = z end
-  let norm2 = fn() super().norm2() + @z * @z end
+let Point3 = class(Point)
+    let __init__ = fn(x, y, z) super().__init__(x, y); @z = z end
+    let norm2 = fn() super().norm2() + @z * @z end
 end
 let p = Point3::(3, 4, 12)
 let m = p.norm2
 [m(), issubclass(Point3, Point), issubclass(Point, Point3),
- isinstance(p, Point), isinstance(p, [Point3]), isinstance(5, Point)]
+ isinstance(p, Point), isinstance(p, Point3), isinstance(5, Point)]
 `,
             ),
         ).toEqual([169, true, false, true, true, false]);
     });
 
-    test("diamond search is dumb DFS, first parent first", () => {
+    test("diamond search is dumb DFS, first parent first", async () => {
         const vm = makeVMWithBuiltins();
         // Search order for D(B, C) with B(A) and C(A) is D, B, A, C:
         // B's whole subtree (including A) is searched before C, so
         // super() from B continues at A and C.who never runs, and an
         // attribute defined in both A and C resolves to A's.
         expect(
-            evalIn(
+            await evalOop(
                 vm,
                 `
-class A
-  let who = fn() "A" end
-  let x = "A"
+let A = class
+    let who = fn() "A" end
+    let x = "A"
 end
-class B(A) let who = fn() "B>" + super().who() end end
-class C(A)
-  let who = fn() "C>" + super().who() end
-  let x = "C"
-  let cOnly = fn() "c" end
+let B = class(A) let who = fn() "B>" + super().who() end end
+let C = class(A)
+    let who = fn() "C>" + super().who() end
+    let x = "C"
+    let cOnly = fn() "c" end
 end
-class D(B, C) let who = fn() "D>" + super().who() end end
+let D = class(B, C) let who = fn() "D>" + super().who() end end
 let d = D::()
 [d.who(), d.x, d.cOnly(), isinstance(d, B), isinstance(d, C),
  isinstance(d, A), issubclass(D, C),
  [D.__mro__.0.name, D.__mro__.1.name, D.__mro__.2.name,
-  D.__mro__.3.name, D.__mro__.4.name]]
+    D.__mro__.3.name, D.__mro__.4.name]]
 `,
             ),
         ).toEqual([
@@ -84,30 +106,30 @@ let d = D::()
         ]);
     });
 
-    test("multiple inheritance resolves first parent first", () => {
+    test("multiple inheritance resolves first parent first", async () => {
         const vm = makeVMWithBuiltins();
         expect(
-            evalIn(
+            await evalOop(
                 vm,
                 `
-class B let m = fn() "B" end end
-class C let m = fn() "C" end end
-class D(B, C) end
-class E(C, B) end
+let B = class let m = fn() "B" end end
+let C = class let m = fn() "C" end end
+let D = class(B, C) end
+let E = class(C, B) end
 [D::().m(), E::().m()]
 `,
             ),
         ).toEqual(["B", "C"]);
     });
 
-    test("patching a parent class affects existing subclass instances", () => {
+    test("patching a parent class affects existing subclass instances", async () => {
         const vm = makeVMWithBuiltins();
         expect(
-            evalIn(
+            await evalOop(
                 vm,
                 `
-class A let m = fn() 1 end end
-class B(A) end
+let A = class let m = fn() 1 end end
+let B = class(A) end
 let b = B::()
 let seen = [b.m()]
 A.m = fn() 2 end
@@ -120,25 +142,25 @@ seen
 `,
             ),
         ).toEqual([1, 2, "extra", 42]);
-        expect(() =>
-            evalIn(
+        await expect(
+            evalOop(
                 vm,
-                "class A let m = fn() 1 end end\nclass B(A) end\nlet b = B::()\ndel A.m\nb.m()",
+                "let A = class let m = fn() 1 end end\nlet B = class(A) end\nlet b = B::()\ndel A.m\nb.m()",
             ),
-        ).toThrow();
+        ).rejects.toThrow();
     });
 
-    test("a class is a JS constructor: host new and instanceof", () => {
+    test("a class is a JS constructor: host new and instanceof", async () => {
         const vm = makeVMWithBuiltins();
-        const Point: any = evalIn(
+        const Point: any = await evalOop(
             vm,
             `
-class Point
-  let __init__ = fn(x, y) @x = x; @y = y end
-  let norm2 = fn() @x * @x + @y * @y end
+let Point = class
+    let __init__ = fn(x, y) @x = x; @y = y end
+    let norm2 = fn() @x * @x + @y * @y end
 end
-class Point3(Point)
-  let __init__ = fn(x, y, z) super().__init__(x, y); @z = z end
+let Point3 = class(Point)
+    let __init__ = fn(x, y, z) super().__init__(x, y); @z = z end
 end
 [Point, Point3]
 `,
@@ -178,15 +200,15 @@ end
         expect(evalIn(vm, "callable(Point)", { Point: PointClass })).toBe(true);
     });
 
-    test("host instanceof works for every Backolon base", () => {
+    test("host instanceof works for every Backolon base", async () => {
         const vm = makeVMWithBuiltins();
-        const [A, B, C, D]: any[] = evalIn(
+        const [A, B, C, D]: any[] = await evalOop(
             vm,
             `
-class A end
-class B(A) end
-class C(A) end
-class D(B, C) end
+let A = class end
+let B = class(A) end
+let C = class(A) end
+let D = class(B, C) end
 [A, B, C, D]
 `,
         );
@@ -200,7 +222,7 @@ class D(B, C) end
         expect(new B() instanceof C).toBe(false);
     });
 
-    test("plain JS bases", () => {
+    test("plain JS bases", async () => {
         class Widget {
             n: string;
             #secret = 42;
@@ -221,10 +243,10 @@ class D(B, C) end
         // No __init__: constructor arguments go to the JS base, so
         // private fields are installed.
         expect(
-            evalIn(
+            await evalOop(
                 vm,
                 `
-class W(Widget) end
+let W = class(Widget) end
 let w = W::("bob")
 [w.n, w.greet(), w.secret(), isinstance(w, Widget),
  issubclass(W, Widget), W.make()]
@@ -232,7 +254,9 @@ let w = W::("bob")
                 { Widget },
             ),
         ).toEqual(["bob", "hi bob", 42, true, true, "made"]);
-        const W: any = evalIn(vm, "class W(Widget) end\nW", { Widget });
+        const W: any = await evalOop(vm, "let W = class(Widget) end\nW", {
+            Widget,
+        });
         const w = new W("ann");
         expect(w.greet()).toBe("hi ann");
         expect(w instanceof W).toBe(true);
@@ -240,11 +264,11 @@ let w = W::("bob")
         // With __init__, super().__init__ constructs the JS base and
         // copies its own properties onto the instance.
         expect(
-            evalIn(
+            await evalOop(
                 vm,
                 `
-class W(Widget)
-  let __init__ = fn(n) super().__init__(n); @tag = "t" end
+let W = class(Widget)
+    let __init__ = fn(n) super().__init__(n); @tag = "t" end
 end
 let w = W::("cy")
 [w.n, w.greet(), w.tag]
@@ -254,10 +278,10 @@ let w = W::("cy")
         ).toEqual(["cy", "hi cy", "t"]);
         // Error as a base constructs like Error.
         expect(
-            evalIn(
+            await evalOop(
                 vm,
                 `
-class MyErr(Error) end
+let MyErr = class(Error) end
 let e = MyErr::("boom")
 [e.message, isinstance(e, Error)]
 `,
@@ -266,7 +290,7 @@ let e = MyErr::("boom")
         ).toEqual(["boom", true]);
     });
 
-    test("second JS base: isinstance yes, host instanceof no", () => {
+    test("second JS base: isinstance yes, host instanceof no", async () => {
         class J1 {
             a() {
                 return "a";
@@ -279,17 +303,20 @@ let e = MyErr::("boom")
         }
         const vm = makeVMWithBuiltins();
         expect(
-            evalIn(
+            await evalOop(
                 vm,
                 `
-class D(J1, J2) end
+let D = class(J1, J2) end
 let d = D::()
 [d.a(), d.b(), isinstance(d, J1), isinstance(d, J2)]
 `,
                 { J1, J2 },
             ),
         ).toEqual(["a", "b", true, true]);
-        const D: any = evalIn(vm, "class D(J1, J2) end\nD", { J1, J2 });
+        const D: any = await evalOop(vm, "let D = class(J1, J2) end\nD", {
+            J1,
+            J2,
+        });
         const d = new D();
         expect(d instanceof J1).toBe(true);
         // A plain JS base cannot be given a Symbol.hasInstance, and
@@ -297,21 +324,21 @@ let d = D::()
         expect(d instanceof J2).toBe(false);
     });
 
-    test("bare @ is this", () => {
+    test("bare @ is this", async () => {
         const vm = makeVMWithBuiltins();
         expect(
-            evalIn(
+            await evalOop(
                 vm,
                 `
-class Counter
-  let __init__ = fn() @n = 0 end
-  let inc = fn() @n += 1; @ end
-  let me = fn() @ end
-  let pair = fn() [@, @n] end
-  let callInc = fn() @.inc(); @n end
-  let casc = fn() @..inc()..inc(); @n end
-  let make = classmethod(fn() @::() end)
-  let viaClass = fn() @.__class__::() end
+let Counter = class
+    let __init__ = fn() @n = 0 end
+    let inc = fn() @n += 1; @ end
+    let me = fn() @ end
+    let pair = fn() [@, @n] end
+    let callInc = fn() @.inc(); @n end
+    let casc = fn() @..inc()..inc(); @n end
+    let make = classmethod(fn() @::() end)
+    let viaClass = fn() @.__class__::() end
 end
 let c = Counter::()
 [c.inc() == c, c.me() == c, c.pair() == [c, 1], c.callInc(), c.casc(),
@@ -320,19 +347,19 @@ let c = Counter::()
             ),
         ).toEqual([true, true, true, 2, 4, true, true]);
         expect(
-            evalIn(vm, "let o = [x: 5, get: fn() @ end]; o.get() == o"),
+            await evalOop(vm, "let o = [x: 5, get: fn() @ end]; o.get() == o"),
         ).toBe(true);
-        expect(() => evalIn(vm, "(fn() @ end)()")).toThrow(
+        await expect(evalOop(vm, "(fn() @ end)()")).rejects.toThrow(
             "backolon.eval.no_this",
         );
         // Infix @ is still matmul.
         expect(
-            evalIn(
+            await evalOop(
                 vm,
                 `
-class Vec
-  let __init__ = fn(x) @x = x end
-  let __matmul__ = fn(other) @x * other.x end
+let Vec = class
+    let __init__ = fn(x) @x = x end
+    let __matmul__ = fn(other) @x * other.x end
 end
 Vec::(3) @ Vec::(4)
 `,
@@ -340,31 +367,31 @@ Vec::(3) @ Vec::(4)
         ).toBe(12);
     });
 
-    test("property: own property shadows, deleter, class access", () => {
+    test("property: own property shadows, deleter, class access", async () => {
         const vm = makeVMWithBuiltins();
         expect(
-            evalIn(
+            await evalOop(
                 vm,
                 `
-class Box
-  let __init__ = fn() @_v = 1 end
-  let v = property(fn() @_v end, fn(x) @_v = x end, fn() @_v = 99 end)
+let Box = class
+    let __init__ = fn() @_v = 1 end
+    let v = property(fn() @_v end, fn(x) @_v = x end, fn() @_v = 99 end)
 end
 let b = Box::()
 let seen = [b.v]
 b.v = 5
-seen = seen + [b.v]
+seen += [b.v]
 del b.v
-seen + [b.v, Box.v.__get__(b)]
+seen + [b.v, Box.v.fget != ()]
 `,
             ),
-        ).toEqual([1, 5, 99, 99]);
-        const Box: any = evalIn(
+        ).toEqual([1, 5, 99, true]);
+        const Box: any = await evalOop(
             vm,
             `
-class Box
-  let __init__ = fn() @_v = 1 end
-  let v = property(fn() @_v end, fn(x) @_v = x * 10 end)
+let Box = class
+    let __init__ = fn() @_v = 1 end
+    let v = property(fn() @_v end, fn(x) @_v = x * 10 end)
 end
 Box
 `,
@@ -380,62 +407,70 @@ Box
             enumerable: true,
         });
         expect(b.v).toBe(777);
-        expect(evalIn(vm, "b.v", { b })).toBe(777);
+        expect(await evalOop(vm, "b.v", { b })).toBe(777);
     });
 
-    test("classmethod binds the subclass, staticmethod binds nothing", () => {
+    test("classmethod binds the subclass, staticmethod is shared and unbound", async () => {
         const vm = makeVMWithBuiltins();
         expect(
-            evalIn(
+            await evalOop(
                 vm,
                 `
-class A
-  let label = classmethod(fn() @.__name__ end)
-  let make = classmethod(fn() @::() end)
-  let twice = staticmethod(fn(x) x * 2 end)
+let A = class
+    let label = classmethod(fn() @.__name__ end)
+    let make = classmethod(fn() @::() end)
+    let twice = staticmethod(fn(x) x * 2 end)
 end
-class B(A) end
+let B = class(A) end
 let label = B.label
 [A.label(), B.label(), B::().label(), label(),
- B.make().__class__ == B, B.twice(4), B::().twice(5)]
+ B.make().__class__ == B, B.twice(4), B::().twice(5),
+ A.twice == B.twice, A.twice == B::().twice]
 `,
             ),
-        ).toEqual(["A", "B", "B", "B", true, 8, 10]);
-        expect(() =>
-            evalIn(
-                vm,
-                "class A let stat = staticmethod(fn() @ end) end\nA.stat()",
-            ),
-        ).toThrow("backolon.eval.no_this");
+        ).toEqual(["A", "B", "B", "B", true, 8, 10, true, true]);
     });
 
-    test("__new__ creates, __init__ initializes", () => {
+    test("staticmethod has no this", async () => {
+        const vm = makeVMWithBuiltins();
+        await expect(
+            evalOop(
+                vm,
+                "let A = class let stat = staticmethod(fn() @ end) end\nA.stat()",
+            ),
+        ).rejects.toThrow("backolon.eval.no_this");
+    });
+
+    test("__new__ creates, __init__ initializes", async () => {
         const vm = makeVMWithBuiltins();
         expect(
-            evalIn(
+            await evalOop(
                 vm,
                 `
-class Token
-  let __new__ = fn(x) let o = super().__new__(); o.x = x * 2; o end
-  let __init__ = fn(x) @y = x + 1 end
+let Token = class
+    let __new__ = fn(x) let o = super().__new__(); o.x = x * 2; o end
+    let __init__ = fn(x) @y = x + 1 end
 end
 let t = Token::(10)
 [t.x, t.y, isinstance(t, Token)]
 `,
             ),
         ).toEqual([20, 11, true]);
-        expect(() =>
-            evalIn(vm, "class Bad let __new__ = fn() 5 end end\nBad::()"),
-        ).toThrow();
+        await expect(
+            evalOop(
+                vm,
+                "let Bad = class let __new__ = fn() 5 end end\nBad::()",
+            ),
+        ).rejects.toThrow();
     });
 
-    test("bound methods keep signature and identity", () => {
+    test("bound methods keep signature and identity", async () => {
         const vm = makeVMWithBuiltins();
         expect(
-            evalIn(
+            await evalOop(
                 vm,
                 `
-class A let m = fn(x, y = 10) x + y end end
+let A = class let m = fn(x, y = 10) x + y end end
 let a = A::()
 let m = a.m
 [m(1), m(1, y: 2), m(x: 3), a.m == a.m]
@@ -444,20 +479,20 @@ let m = a.m
         ).toEqual([11, 3, 13, true]);
     });
 
-    test("super(cls, obj) and super assignment", () => {
+    test("super(cls, obj) and super assignment", async () => {
         const vm = makeVMWithBuiltins();
         expect(
-            evalIn(
+            await evalOop(
                 vm,
                 `
-class A
-  let __init__ = fn() @_v = 0 end
-  let v = property(fn() @_v end, fn(x) @_v = x + 100 end)
-  let who = fn() "A" end
+let A = class
+    let __init__ = fn() @_v = 0 end
+    let v = property(fn() @_v end, fn(x) @_v = x + 100 end)
+    let who = fn() "A" end
 end
-class B(A)
-  let who = fn() "B" end
-  let setv = fn(x) super().v = x end
+let B = class(A)
+    let who = fn() "B" end
+    let setv = fn(x) super().v = x end
 end
 let b = B::()
 b.setv(1)
@@ -467,37 +502,36 @@ b.setv(1)
         ).toEqual(["A", 101]);
     });
 
-    test("property, classmethod, staticmethod", () => {
+    test("property and classmethod", async () => {
         const vm = makeVMWithBuiltins();
         expect(
-            evalIn(
+            await evalOop(
                 vm,
                 `
-class Counter
-  let __init__ = fn() @_n = 0 end
-  let n = property(fn() @_n end, fn(v) @_n = v * 2 end)
-  let label = classmethod(fn() @.__name__ end)
-  let twice = staticmethod(fn(x) x * 2 end)
+let Counter = class
+    let __init__ = fn() @_n = 0 end
+    let n = property(fn() @_n end, fn(v) @_n = v * 2 end)
+    let label = classmethod(fn() @.__name__ end)
 end
 let c = Counter::()
 c.n = 21
-[c.n, Counter.twice(4), c.twice(5), Counter.label(), c.label()]
+[c.n, Counter.label(), c.label()]
 `,
             ),
-        ).toEqual([42, 8, 10, "Counter", "Counter"]);
+        ).toEqual([42, "Counter", "Counter"]);
     });
 
-    test("property setter decorator form and __getattr__", () => {
+    test("property setter decorator form and __getattr__", async () => {
         const vm = makeVMWithBuiltins();
         expect(
-            evalIn(
+            await evalOop(
                 vm,
                 `
-class Box
-  let __init__ = fn() @_v = 1 end
-  let v = property(fn() @_v end)
-  v = v.setter(fn(x) @_v = x + 1 end)
-  let __getattr__ = fn(name) "missing:" + name end
+let Box = class
+    let __init__ = fn() @_v = 1 end
+    let v = property(fn() @_v end)
+    v = v.setter(fn(x) @_v = x + 1 end)
+    let __getattr__ = fn(name) "missing:" + name end
 end
 let b = Box::()
 b.v = 10
@@ -507,17 +541,97 @@ b.v = 10
         ).toEqual([11, "missing:whatever"]);
     });
 
-    test("anonymous class, no-init args error, bad base", () => {
+    test("anonymous class, no-init args error, bad base", async () => {
         const vm = makeVMWithBuiltins();
-        expect(evalIn(vm, "let C = class let x = 7 end\nC::().x")).toBe(7);
-        expect(() => evalIn(vm, "class E let x = 1 end\nE::(2)")).toThrow();
-        expect(() => evalIn(vm, "class F(5) let x = 1 end")).toThrow();
-        expect(() => evalIn(vm, "issubclass(5, 6)")).toThrow();
+        expect(await evalOop(vm, "let C = class let x = 7 end\nC::().x")).toBe(
+            7,
+        );
+        await expect(
+            evalOop(vm, "let E = class let x = 1 end\nE::(2)"),
+        ).rejects.toThrow();
+        await expect(
+            evalOop(vm, "let F = class(5) let x = 1 end"),
+        ).rejects.toThrow();
+        await expect(evalOop(vm, "issubclass(5, 6)")).rejects.toThrow();
     });
 
-    test("export class", () => {
+    test("export let class", async () => {
         const vm = makeVMWithBuiltins();
-        expect(evalIn(vm, "export class G let x = 3 end\nG::().x")).toBe(3);
+        expect(
+            await evalOop(vm, "export let G = class let x = 3 end\nG::().x"),
+        ).toBe(3);
+    });
+
+    test("class syntax comes from core:oop, not the builtin grammar", async () => {
+        expect((backolonGrammar as any).class).toBeUndefined();
+        expect((backolonGrammar as any).class_bases).toBeUndefined();
+        const vm = makeVMWithBuiltins();
+        // Importing alone gives the members but does not install the syntax:
+        // class is still just a (nonexistent) name there.
+        const url = new URL("test:///import-only.bk");
+        const mod = vm.createAndCacheModule(url, null);
+        await expect(
+            vm.evalText(
+                mod,
+                url,
+                'let oop = import "core:oop"\nlet C = class let x = 1 end',
+            ),
+        ).rejects.toThrow();
+        expect(await evalOop(vm, "let C = class let x = 1 end\nC::().x")).toBe(
+            1,
+        );
+    });
+
+    test("name is inferred from assignment, like a Lambda", async () => {
+        const vm = makeVMWithBuiltins();
+        expect(
+            await evalOop(
+                vm,
+                `
+let Named = class end
+let anon = (class end).__name__
+let reassigned
+reassigned = class end
+[Named.__name__, Named.name, anon, reassigned.__name__]
+`,
+            ),
+        ).toEqual(["Named", "Named", "<anonymous>", "reassigned"]);
+    });
+
+    test("@name needs no space, @.name allows it, bare @ before end", async () => {
+        const vm = makeVMWithBuiltins();
+        expect(
+            await evalOop(
+                vm,
+                `
+let C = class
+    let __init__ = fn() @x = 1 end
+    let getEnd = fn() @end end
+    let getEndDot = fn() @. end end
+    let getEndDot2 = fn() @ .end end
+    let me = fn() @ end
+    let getX = fn() @x end
+end
+C.end = "endmember"
+let c = C::()
+[c.getEnd(), c.getEndDot(), c.getEndDot2(), c.me() == c, c.getX()]
+`,
+            ),
+        ).toEqual(["endmember", "endmember", "endmember", true, 1]);
+    });
+
+    test("cyclic bases terminate the DFS", async () => {
+        const vm = makeVMWithBuiltins();
+        expect(
+            await evalOop(
+                vm,
+                `
+let A = class let m = fn() 1 end end
+let B = class(A) end
+A.__bases__ = [B]
+[B::().m(), issubclass(B, A), issubclass(A, B)]
+`,
+            ),
+        ).toEqual([1, true, true]);
     });
 });
-

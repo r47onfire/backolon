@@ -39,6 +39,19 @@ restArgs<N>(name: N): Signature<[], N, [], never>
 - `name: N`
 **Returns:** `Signature<[], N, [], never>`
 
+### `isPlainJSFunction`
+Whether a value is a plain Javascript function: not a Backolon callable
+(Lambda/Builtin), not a class (Javascript or Backolon -- a Backolon class
+carries its own `__call__`), and not a callable object. Plain functions are
+the ones attribute access binds to their receiver, monkey-style, and calls
+apply directly instead of going through the `__call__` chain.
+```ts
+isPlainJSFunction(value: unknown): value is Function
+```
+**Parameters:**
+- `value: unknown`
+**Returns:** `value is Function`
+
 ### `bool`
 ```ts
 bool(ctx: Context, value: any): TaskGen<boolean>

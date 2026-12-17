@@ -24,7 +24,6 @@ import {
     ValueError,
 } from "../../../errors/classes";
 import {
-    ARGUMENTS_SIG,
     Builtin,
     NativelyCallable,
     ONE_ARG_OPT_SIG,
@@ -44,16 +43,10 @@ import { backolonGrammar } from "../../builtins";
 import { callValue } from "../../call";
 import {
     classAttrNames,
-    ClassMethod,
     classOf,
     instanceVars,
     isBackolonClass,
-    isClassValue,
-    isInstanceOf,
-    isSubclassOf,
     lookupClassAttr,
-    Property,
-    SuperProxy,
 } from "../../class";
 import { Env } from "../../env";
 import { GeneratorLambda, YieldAllFrom, Yielded } from "../../generator";
@@ -492,7 +485,9 @@ const attributeNames = (ctx: any, obj: any): (string | symbol)[] => {
         names.add("__class__");
     }
     let proto: any = obj;
-    while (proto !== null && proto !== undefined) {
+    const visited = new Set<any>();
+    while (proto !== null && proto !== undefined && !visited.has(proto)) {
+        visited.add(proto);
         for (const key of Reflect.ownKeys(Object(proto))) names.add(key);
         proto = Reflect.getPrototypeOf(Object(proto));
         if (proto === Object.prototype) break;
@@ -667,99 +662,12 @@ function* helpText(ctx: any, obj: any): TaskGen<string> {
 }
 
 export const helpBuiltin = new Builtin(
-    function* (ctx, obj) {
-        return helpText(ctx, obj);
-    },
+    helpText,
     ONE_ARG_OPT_SIG,
     `Documentation for a value, as a string: its docstring, or for a module or class a listing of its members. With no argument, lists the builtins.
 .func help(obj)
 ..param {any} [obj=undefined] - the value to describe
 ..returns {string} the documentation text`,
-);
-
-export const issubclassBuiltin = new Builtin(
-    function* (ctx, a, b) {
-        const targets = isArray(b) ? b : [b];
-        if (!isClassValue(a) || !targets.every(isClassValue))
-            return yield* handleError(
-                ctx,
-                new BTypeError("backolon.class.not_a_class", [a, b]),
-            );
-        return targets.some((target) => isSubclassOf(a, target));
-    },
-    TWO_ARGS_SIG,
-    `Whether a class is a subclass of another (or of any in a list).
-A class counts as a subclass of itself.
-Works for Backolon and Javascript classes.
-.func issubclass(a, b)
-..param {class} a - the class to test
-..param {class | list} b - the possible base class, or a list of classes
-..returns {boolean} whether a derives from b`,
-);
-
-export const isinstanceBuiltin = new Builtin(
-    function* (ctx, obj, cls) {
-        const targets = isArray(cls) ? cls : [cls];
-        if (!targets.every((v) => isClassValue(v)))
-            return yield* handleError(
-                ctx,
-                new BTypeError("backolon.class.not_a_class", [obj, cls]),
-            );
-        return targets.some((target) => isInstanceOf(obj, target));
-    },
-    TWO_ARGS_SIG,
-    `Whether a value is an instance of a class (or any class in a list).
-Works for Backolon and Javascript classes.
-.func isinstance(obj, cls)
-..param {any} obj - the value to test
-..param {class | list} cls - the class, or list of classes
-..returns {boolean} whether obj is an instance`,
-);
-
-export const propertyBuiltin = new Builtin(
-    function* (ctx, args: any[]) {
-        return new Property(
-            args[0] ?? null,
-            args[1] ?? null,
-            args[2] ?? null,
-            args[3],
-            { vm: ctx.task.vm, env: ctx.env },
-        );
-    },
-    ARGUMENTS_SIG,
-    `A property, installed on the class prototype as a Javascript accessor descriptor.
-Reading the attribute calls fget, writing calls fset, deleting calls fdel (each with the instance as ''@''). An instance's own property of the same name shadows it. Use ''prop.setter(f)'' to add a setter after the fact.
-    let x = property(fn() @_x end)
-.func property(fget, fset, fdel, doc)
-..returns {property} the property object`,
-);
-
-export const classmethodBuiltin = new Builtin(
-    function* (ctx, fn) {
-        return new ClassMethod(fn, { vm: ctx.task.vm, env: ctx.env });
-    },
-    ONE_ARG_SIG,
-    `A class method.
-When accessed through the class or an instance, ''@'' is always the class (the subclass, when accessed through one).
-.func classmethod(fn)
-..param {function} fn - the method
-..returns {classmethod} the classmethod object`,
-);
-
-export const superBuiltin = new Builtin(
-    function* (ctx, args: any[]) {
-        if (args.length === 2 && isClassValue(args[0]))
-            return new SuperProxy(args[0], args[1]);
-        return yield* handleError(
-            ctx,
-            new BTypeError("backolon.class.bad_super", [args]),
-        );
-    },
-    ARGUMENTS_SIG,
-    `Continue the attribute search after a class: ''super(cls, obj).method()''.
-Inside a method, the zero-argument ''super()'' form is injected by the class body and needs no arguments.
-.func super(cls, obj)
-..returns {super} a proxy for the next class in the search order`,
 );
 
 const builtinsCST = bkBody(builtinsAst, "core:builtins/builtins.bk");
@@ -789,11 +697,6 @@ export const createBuiltinsModule = (vm: BackolonVM) => {
             hasattr: hasattrBuiltin,
             eval: evalBuiltin,
             help: helpBuiltin,
-            issubclass: issubclassBuiltin,
-            isinstance: isinstanceBuiltin,
-            property: propertyBuiltin,
-            classmethod: classmethodBuiltin,
-            super: superBuiltin,
             NotImplemented,
             Ellipsis,
             void: undefined,

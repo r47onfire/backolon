@@ -212,7 +212,7 @@ export abstract class NativelyCallable<P extends Signature, R>
     implements Documented
 {
     readonly [SIGNATURE]: P;
-    /** The callable's name, once named; unnamed callables carry no slot. */
+    /** The callable's name. */
     get name(): string | undefined {
         return undefined;
     }
@@ -307,3 +307,16 @@ export class Builtin<P extends Signature, R = unknown>
         });
     }
 }
+
+/**
+ * Whether a value is a plain Javascript function: not a Backolon callable
+ * (Lambda/Builtin), not a class (Javascript or Backolon -- a Backolon class
+ * carries its own `__call__`), and not a callable object. Plain functions are
+ * the ones attribute access binds to their receiver, monkey-style, and calls
+ * apply directly instead of going through the `__call__` chain.
+ */
+export const isPlainJSFunction = (value: unknown): value is Function =>
+    typeof value === "function" &&
+    !(value instanceof NativelyCallable) &&
+    !Object.hasOwn(value, "__call__") &&
+    !/^class[\s{]/.test(Function.prototype.toString.call(value));

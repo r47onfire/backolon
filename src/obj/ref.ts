@@ -144,12 +144,6 @@ export class NameRef extends Ref {
         if (value?.__set_name__) {
             yield* callValue(ctx, value.__set_name__, value, [this.name], true);
         }
-        // Can't have NativelyCallable have a __set_name__, since it would itself be a
-        // NativelyCallable and cause infinite constructor recursion upon constructing
-        // a NativelyCallable
-        if (value instanceof NativelyCallable) {
-            value.name ??= this.name;
-        }
     }
 }
 /**

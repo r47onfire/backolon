@@ -99,6 +99,19 @@ numberValue(ctx: Context, node: CSTNode<any>): TaskGen<number | bigint>
 - `node: CSTNode<any>`
 **Returns:** `TaskGen<number | bigint>`
 
+### `lambdaDocstring`
+The docstring of a lambda body, Python-style: if the body's first statement
+is a literal string with no interpolations, it is evaluated (it is pure, so
+this has no effect beyond producing the string) and becomes the lambda's
+docstring. The string is not removed from the body.
+```ts
+lambdaDocstring(ctx: Context, body: CSTNode<any>): TaskGen<string | undefined>
+```
+**Parameters:**
+- `ctx: Context`
+- `body: CSTNode<any>`
+**Returns:** `TaskGen<string | undefined>`
+
 ### `makeFormFunc`
 Build a run handler from its implementation. The implementation receives the
 form as a CSTNode; the call machinery delivers arguments as unknown values,

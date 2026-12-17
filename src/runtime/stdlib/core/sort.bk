@@ -17,7 +17,7 @@ let prepare = fn(iterable, key, reverse)
     [pairs, less]
 end
 
-let undecorate = fn(pairs) pairs |*> it.(0)
+let undecorate = fn(pairs) pairs |*> it.(1)
 
 let swap = fn(pairs, i, j)
     let tmp = pairs.(i)
@@ -27,8 +27,10 @@ end
 
 export let mergesort = fn(iterable, key = (), reverse = no)
     "The items of iterable as a list, sorted with merge sort.
-Stable, O(n log n) comparisons in the worst case, O(n) extra space.
 The general-purpose choice; [[sorted]] is this.
+* Stable: yes
+* Speed: O(n log n) comparisons in the worst case
+* Memory usage: O(n) extra space
 .func mergesort(iterable, key, reverse)
 ..param {iterable<T>} iterable - the items to sort
 ..param {function} [key=()] - applied to each item once to get the value it is ordered by; () orders by the items themselves
@@ -78,9 +80,10 @@ end
 
 export let insertion_sort = fn(iterable, key = (), reverse = no)
     "The items of iterable as a list, sorted with insertion sort.
-Stable, O(n^2) comparisons in the worst case but O(n) on nearly
-sorted input, O(1) extra space beyond the copy. The best choice
-for short or nearly sorted inputs.
+The best choice for short or nearly sorted inputs.
+* Stable: yes
+* Speed: O(n^2) comparisons in the worst case but O(n) on nearly sorted input
+* Memory usage: O(1) extra space beyond the copy
 .func insertion_sort(iterable, key, reverse)
 ..param {iterable<T>} iterable - the items to sort
 ..param {function} [key=()] - applied to each item once to get the value it is ordered by; () orders by the items themselves
@@ -92,7 +95,7 @@ for short or nearly sorted inputs.
         let j = i - 1
         ## shift only strictly-greater items, so equal keys keep
         ## their original order
-        while j >= 0 and less current, pairs.(j)
+        while j >= 0 and less(current, pairs.(j))
             pairs.(j + 1) = pairs.(j)
             j -= 1
         end
@@ -103,9 +106,10 @@ end
 
 export let heapsort = fn(iterable, key = (), reverse = no)
     "The items of iterable as a list, sorted with heapsort.
-Not stable, O(n log n) comparisons in the worst case, O(1) extra
-space beyond the copy. The choice when worst-case time matters
-and stability does not.
+The choice when worst-case time matters and stability does not.
+* Stable: no
+* Speed: O(n log n) comparisons in the worst case
+* Memory usage: O(1) extra space beyond the copy
 .func heapsort(iterable, key, reverse)
 ..param {iterable<T>} iterable - the items to sort
 ..param {function} [key=()] - applied to each item once to get the value it is ordered by; () orders by the items themselves
@@ -119,10 +123,10 @@ and stability does not.
             let largest = root
             let left = root * 2 + 1
             let right = left + 1
-            if left < size and less pairs.(largest), pairs.(left)
+            if left < size and less(pairs.(largest), pairs.(left))
                 largest = left
             end
-            if right < size and less pairs.(largest), pairs.(right)
+            if right < size and less(pairs.(largest), pairs.(right))
                 largest = right
             end
             if largest == root then return()
@@ -142,10 +146,10 @@ end
 
 export let quicksort = fn(iterable, key = (), reverse = no)
     "The items of iterable as a list, sorted with quicksort.
-Not stable, O(n log n) comparisons on average but O(n^2) in the
-worst case, O(log n) extra space beyond the copy. Usually the
-fastest in practice; the pivot is the median of the first, middle,
-and last items, so already-sorted input is not the worst case.
+Usually the fastest in practice; the pivot is the median of the first, middle, and last items, so already-sorted input is not the worst case.
+* Stable: no
+* Speed: O(n log n) comparisons on average but O(n^2) in the worst case
+* Memory usage: O(log n) extra space beyond the copy.
 .func quicksort(iterable, key, reverse)
 ..param {iterable<T>} iterable - the items to sort
 ..param {function} [key=()] - applied to each item once to get the value it is ordered by; () orders by the items themselves

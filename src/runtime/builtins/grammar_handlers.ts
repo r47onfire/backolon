@@ -38,12 +38,6 @@ import {
 } from "../../utils";
 import { Block, BLOCK_SIG, formValue, makeValueForm } from "../block";
 import { callValue, constructValue } from "../call";
-import {
-    isClassValue,
-    makeBackolonClass,
-    SuperProxy,
-    type BackolonClass,
-} from "../class";
 import type { Context } from "../context";
 import { OPTIONS_KEY } from "../doargs";
 import { Env, gensym } from "../env";
@@ -1734,10 +1728,9 @@ function* signatureFromParams(
  * The docstring of a lambda body, Python-style: if the body's first statement
  * is a literal string with no interpolations, it is evaluated (it is pure, so
  * this has no effect beyond producing the string) and becomes the lambda's
- * docstring. The string stays in the body and is evaluated again, for nothing,
- * on every call.
+ * docstring. The string is not removed from the body.
  */
-function* lambdaDocstring(
+export function* lambdaDocstring(
     ctx: Context,
     body: CSTNode<any>,
 ): TaskGen<string | undefined> {
@@ -1765,90 +1758,6 @@ export const fnImpl: FormImpl = function* (ctx, node) {
     const signature = yield* signatureFromParams(ctx, argsNode!, ctx.env);
     const doc = yield* lambdaDocstring(ctx, body!);
     return new Lambda(body!, ctx.env, ctx.task.vm, signature, doc);
-};
-
-/**
- * `class Name(Base, ...) ... end`: run the body in a fresh scope whose bindings
- * become the class namespace, installed as descriptors on the new class's
- * prototype (see runtime/class.ts for the JS-close semantics: real constructor
- * function, depth-first multiple inheritance over Backolon and plain JS bases).
- * `super` is injected into that scope (so methods close over it): zero-argument
- * `super()` continues the attribute search after this class, bound to the
- * current `@`; `super(cls, obj)` is the explicit form. A named class binds its
- * name in the enclosing scope (and in its own, so methods can refer to it) and
- * evaluates to a LetWrapper, so `export class Name ... end` works.
- */
-export const classImpl: FormImpl = function* (ctx, node) {
-    let name: string | undefined;
-    const bases: any[] = [];
-    let body: CSTNode<any> | undefined;
-    for (const child of node.children!) {
-        if (child.type === "name") name = leafText(child);
-        else if (child.type === "class_bases") {
-            for (const baseForm of child.children!) {
-                const base = yield* ctx.task.eval(baseForm, ctx, []);
-                if (!isClassValue(base))
-                    return yield* handleError(
-                        ctx,
-                        new BTypeError("backolon.class.bad_base", [base]),
-                    );
-                bases.push(base);
-            }
-        } else body = child;
-    }
-    const holder: { cls?: BackolonClass } = {};
-    const superBuiltin = new Builtin(
-        function* (innerCtx: Context, args: any[]) {
-            if (args.length === 2 && isClassValue(args[0]))
-                return new SuperProxy(args[0], args[1]);
-            if (args.length !== 0 || !holder.cls)
-                return yield* handleError(
-                    innerCtx,
-                    new BTypeError("backolon.class.bad_super", [args]),
-                );
-            const { 0: thisValue, 1: found } = innerCtx.env.getC(THIS_KEY);
-            if (!found)
-                return yield* handleError(
-                    innerCtx,
-                    new BTypeError("backolon.class.bad_super", [args]),
-                );
-            return new SuperProxy(holder.cls, thisValue);
-        },
-        {
-            head: [],
-            tail: [],
-            posRest: "args",
-            byName: { args: { kind: "normal" } },
-        } as Signature<[], "args", [], never>,
-        `Continue the attribute search after the defining class.
-''super().method()'' calls the next class in the depth-first search order's method, bound to the same receiver. The explicit form is ''super(cls, obj)''.
-.func super()
-..returns {super} a proxy for the next class in the search order`,
-    );
-    superBuiltin.name = "super";
-    const classEnv = new Env([ctx.env]);
-    classEnv.add("super", superBuiltin);
-    const doc = yield* lambdaDocstring(ctx, body!);
-    yield* ctx.task.eval(body!, ctx.setEnv(classEnv), []);
-    const attrs = new Map<Identifier, any>();
-    for (const [key, value] of classEnv.bindings) {
-        if (key === "super") continue;
-        attrs.set(key, value);
-        if (value instanceof Lambda) value.name ??= String(key);
-        if (value?.__set_name__)
-            yield* callValue(ctx, value.__set_name__, value, [key], true);
-    }
-    const cls = makeBackolonClass(name ?? "<anonymous>", bases, attrs, doc, {
-        vm: ctx.task.vm,
-        env: ctx.env,
-    });
-    holder.cls = cls;
-    if (name !== undefined) {
-        classEnv.add(name, cls);
-        yield* ctx.env.addG(name, cls, ctx);
-        return new LetWrapper([new NameRef(ctx.env, name)], cls, ctx);
-    }
-    return cls;
 };
 
 /**

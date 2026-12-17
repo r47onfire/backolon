@@ -596,8 +596,8 @@ describe("misc builtins", () => {
                 vm,
                 `let b = bytes::("hi")
 [b.0, b.1, #b, repr(b), b == bytes::([104, 105]), 104 in b,
- #bytes::(3), bytes::([65]).__str__()]`
-            )
+ #bytes::(3), bytes::([65]).__str__()]`,
+            ),
         ).toEqual([104, 105, 2, "bytes([0x68, 0x69])", true, true, 3, "A"]);
     });
 
@@ -608,25 +608,31 @@ describe("misc builtins", () => {
                 vm,
                 `[callable(print), callable(fn() 1 end), callable(5),
  hasattr([a: 1], "a"), hasattr([a: 1], "b"), eval("1 + 2"),
- eval("let q = 5; q * 2")]`
-            )
+ eval("let q = 5; q * 2")]`,
+            ),
         ).toEqual([true, true, false, true, false, 3, 10]);
     });
 
-    test("help", () => {
+    test("help", async () => {
         const vm = makeVMWithBuiltins();
         const listing = evalIn(vm, "help()");
         expect(listing).toContain("print");
         expect(evalIn(vm, "help(print)")).toContain("print");
+        // Class syntax comes from core:oop, so this goes through evalText
+        // (statement at a time) rather than evalIn.
+        const url = new URL("test:///help-class.bk");
+        const mod = vm.createAndCacheModule(url, null);
         expect(
-            evalIn(
-                vm,
-                `class P
-  "A point."
-  let m = fn() 2 end
+            await vm.evalText(
+                mod,
+                url,
+                `use import "core:oop";
+let P = class
+    "A point."
+    let m = fn() 2 end
 end
-help P`
-            )
+help P`,
+            ),
         ).toContain("A point.");
     });
 
@@ -636,20 +642,20 @@ help P`
             evalIn(
                 vm,
                 `let math = import "core:math"
-[math.floor(1.7), math.pi > 3.14, math.sqrt(16)]`
-            )
+[math.floor(1.7), math.pi > 3.14, math.sqrt(16)]`,
+            ),
         ).toEqual([1, true, 4]);
         const seeded = evalIn(
             vm,
             `let random = import "core:random"
 random.seed 42
-[random.random(), random.random()]`
+[random.random(), random.random()]`,
         );
         const again = evalIn(
             makeVMWithBuiltins(),
             `let random = import "core:random"
 random.seed 42
-[random.random(), random.random()]`
+[random.random(), random.random()]`,
         );
         expect(seeded).toEqual(again);
         for (const value of seeded) {

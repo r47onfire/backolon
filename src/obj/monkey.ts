@@ -16,6 +16,7 @@ import { prototypeDefaults } from "../utils";
 import {
     ARGUMENTS_SIG,
     Builtin,
+    isPlainJSFunction,
     NO_ARGS_SIG,
     ONE_ARG_SIG,
     TWO_ARGS_SIG,
@@ -622,13 +623,8 @@ objectMethod(
         // Reflect.* throws on primitives; box them (8 .8, "x".length)
         if (Reflect.has(Object(this), name)) {
             const result = Reflect.get(Object(this), name);
-            // Only bind plain functions (not a JS class, not a Backolon callable)
-            return typeof result === "function" &&
-                !Object.hasOwn(result, "__call__") &&
-                !isArray(result.__bases__) &&
-                !/^class[\s{]/.test(Function.prototype.toString.call(result))
-                ? result.bind(this)
-                : result;
+            // Only bind plain functions (not a class, not a Backolon callable)
+            return isPlainJSFunction(result) ? result.bind(this) : result;
         }
         return yield* callValue(ctx, this.__getattr__, this, [name], true);
     }, ONE_ARG_SIG),

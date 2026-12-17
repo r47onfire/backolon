@@ -186,7 +186,15 @@ export class Env implements Subscriptable, Container {
                 ctx.setEnv(this),
                 new BTypeError("backolon.variable.readonly", [name]),
             );
-        if (value instanceof NativelyCallable) value.name ??= String(name);
+        if (value?.__set_name__)
+            yield* callValue(
+                ctx,
+                value.__set_name__,
+                value,
+                [name],
+                true,
+                false,
+            );
         res.bindings.set(name, value);
         yield* this.#runWatchers(ctx, name);
     }

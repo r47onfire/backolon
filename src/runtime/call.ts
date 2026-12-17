@@ -141,6 +141,47 @@ export function* constructValue<P extends Signature, R>(
 }
 
 /**
+ * Resolve a callable synchronously to the native implementation at the bottom
+ * of its `__call__` chain, with the `this` that implementation runs with (the
+ * layer above it, or `thisArg` when the callee is already native). Returns the
+ * error a call would raise instead when the chain cycles or bottoms out at
+ * something not callable.
+ */
+export const resolveNativeCallable = (
+    callee: unknown,
+    thisArg: unknown,
+):
+    | { native: NativelyCallable<any, unknown>; parent: unknown }
+    | { error: BTypeError } => {
+    let parent: unknown = thisArg;
+    let current: unknown = callee;
+    const seen: unknown[] = [];
+    for (;;) {
+        if (seen.includes(current))
+            return {
+                error: new BTypeError("backolon.call.implemented_by_self", [
+                    callee,
+                    seen,
+                ]),
+            };
+        seen.push(current);
+        if (current instanceof NativelyCallable)
+            return { native: current, parent };
+        parent = current;
+        // (a null or undefined callee has no `__call__` to read; the
+        // check below turns it into the not-callable error)
+        current = (current as CallableObject<any, any> | null)?.__call__;
+        if (
+            current === null ||
+            (typeof current !== "object" && typeof current !== "function")
+        )
+            return {
+                error: new BTypeError("backolon.call.not_callable", [callee]),
+            };
+    }
+};
+
+/**
  * Determine a callable's implementation by following the `__call__` chain down
  * to the native implementation at the bottom (a {@link NativelyCallable}).
  * Everything callable bottoms out at such an implementation, and the bottom is
@@ -152,34 +193,15 @@ export function* toNativeCallable<P extends Signature>(
     callee: Callable<P, any>,
     thisArg: any,
 ): TaskGen<[NativelyCallable<P, unknown>, unknown, P]> {
-    let parent: unknown = thisArg;
     let current: unknown = callee;
-    const seen: unknown[] = [];
     for (;;) {
-        if (seen.includes(current)) {
-            current = yield* handleError(
-                ctx,
-                new BTypeError("backolon.call.implemented_by_self", [
-                    callee,
-                    seen,
-                ]),
-            );
-        }
-
-        seen.push(current);
-        if (current instanceof NativelyCallable)
-            return [current, parent, current[SIGNATURE]];
-        parent = current;
-        // (a null or undefined callee has no `__call__` to read; the
-        // check below turns it into the not-callable error)
-        current = (current as CallableObject<any, any> | null)?.__call__;
-        if (
-            current === null ||
-            (typeof current !== "object" && typeof current !== "function")
-        )
-            current = yield* handleError(
-                ctx,
-                new BTypeError("backolon.call.not_callable", [callee]),
-            );
+        const resolved = resolveNativeCallable(current, thisArg);
+        if ("native" in resolved)
+            return [
+                resolved.native as NativelyCallable<P, unknown>,
+                resolved.parent,
+                resolved.native[SIGNATURE] as P,
+            ];
+        current = yield* handleError(ctx, resolved.error);
     }
 }
