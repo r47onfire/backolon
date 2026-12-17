@@ -339,6 +339,11 @@ prototypeDefaults(NativelyCallable, {
     }, ONE_ARG_SIG),
 });
 
+/** Whether a value is a Javascript class (not a Backolon class). */
+export const isJSClass = (value: unknown): boolean =>
+    typeof value === "function" &&
+    /^class[\s{]/.test(Function.prototype.toString.call(value));
+
 /**
  * Whether a value is a plain Javascript function: not a Backolon callable
  * (Lambda/Builtin), not a class (Javascript or Backolon -- a Backolon class
@@ -346,8 +351,9 @@ prototypeDefaults(NativelyCallable, {
  * the ones attribute access binds to their receiver, monkey-style, and calls
  * apply directly instead of going through the `__call__` chain.
  */
+
 export const isPlainJSFunction = (value: unknown): value is Function =>
     typeof value === "function" &&
     !(value instanceof NativelyCallable) &&
     !Object.hasOwn(value, "__call__") &&
-    !/^class[\s{]/.test(Function.prototype.toString.call(value));
+    !isJSClass(value);

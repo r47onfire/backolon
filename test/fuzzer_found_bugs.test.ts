@@ -63,3 +63,52 @@ testTest(
         );
     },
 );
+
+testTest(
+    test,
+    "calling a class without ::() is a TypeError, not a panic",
+    (vm) => {
+        class Host {
+            x = 1;
+        }
+        // JS class from the builtins (the fuzzer crash: IndexError()), a
+        // host class, and a bound host class (whose source hides that it
+        // is one).
+        expect(() => vm.evalStr("IndexError()", {}, true)).toThrow(
+            "backolon.class.not_callable",
+        );
+        expect(() => vm.evalStr("Host()", { Host }, true)).toThrow(
+            "backolon.class.not_callable",
+        );
+        expect(() =>
+            vm.evalStr("BoundHost()", { BoundHost: Host.bind(null) }, true),
+        ).toThrow("backolon.class.not_callable");
+        // Catchable, and ::() construction still works.
+        expect(
+            vm.evalStr(
+                "try IndexError() catch e = TypeError do 42 end end",
+                {},
+                true,
+            ),
+        ).toBe(42);
+        expect(vm.evalStr("Host::().x", { Host }, true)).toBe(1);
+        expect(
+            vm.evalStr("BoundHost::().x", { BoundHost: Host.bind(null) }, true),
+        ).toBe(1);
+    },
+);
+
+testTest(
+    test,
+    "constructing a non-constructor is a TypeError, not a panic",
+    (vm) => {
+        const arrow = () => 1;
+        expect(() => vm.evalStr("arrow::()", { arrow }, true)).toThrow(
+            "backolon.call.not_constructible",
+        );
+        expect(() =>
+            vm.evalStr("bound::()", { bound: arrow.bind(null) }, true),
+        ).toThrow("backolon.call.not_constructible");
+        expect(vm.evalStr("arrow()", { arrow }, true)).toBe(1);
+    },
+);

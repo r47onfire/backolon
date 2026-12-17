@@ -841,6 +841,18 @@ let g = fn(...^bs) bs.(0)() + bs.(1)() end
             "backolon.eval.no_super",
         );
     });
+    test("calling a class without ::() is a TypeError, not a panic", async () => {
+        const vm = makeVMWithBuiltins();
+        await expect(
+            evalOop(vm, "let Point = class end\nPoint()"),
+        ).rejects.toThrow("backolon.class.not_callable");
+        expect(
+            await evalOop(
+                vm,
+                "let Point = class end\ntry Point() catch e = TypeError do 42 end end",
+            ),
+        ).toBe(42);
+    });
 });
 
 describe("destructuring into this/super and parameter patterns", () => {

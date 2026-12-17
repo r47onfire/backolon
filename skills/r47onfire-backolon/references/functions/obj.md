@@ -39,6 +39,15 @@ restArgs<N>(name: N): Signature<[], N, [], never>
 - `name: N`
 **Returns:** `Signature<[], N, [], never>`
 
+### `isJSClass`
+Whether a value is a Javascript class (not a Backolon class).
+```ts
+isJSClass(value: unknown): boolean
+```
+**Parameters:**
+- `value: unknown`
+**Returns:** `boolean`
+
 ### `isPlainJSFunction`
 Whether a value is a plain Javascript function: not a Backolon callable
 (Lambda/Builtin), not a class (Javascript or Backolon -- a Backolon class

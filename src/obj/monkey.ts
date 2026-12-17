@@ -21,6 +21,7 @@ import {
 import {
     ARGUMENTS_SIG,
     Builtin,
+    isJSClass,
     isPlainJSFunction,
     NO_ARGS_SIG,
     ONE_ARG_SIG,
@@ -920,10 +921,49 @@ Function.prototype.__call__ = new Builtin(function* (
     args,
 ) {
     ctx.task.vm.emit("call_js_function", [this, args]);
-    return this(...args);
+    // Early "class is not a function" error
+    if (isJSClass(this))
+        return yield* handleError(
+            ctx,
+            new BTypeError("backolon.class.not_callable", [
+                this.name || "anonymous",
+            ]),
+        );
+    try {
+        return this(...args);
+    } catch (e) {
+        if (
+            e instanceof TypeError &&
+            /class constructor.*without|class constructors must be invoked with/i.test(
+                e.message,
+            )
+        )
+            return yield* handleError(
+                ctx,
+                new BTypeError("backolon.class.not_callable", [
+                    this.name.replace(/^bound /, "") || "anonymous",
+                ]),
+            );
+        throw e;
+    }
 }, ARGUMENTS_SIG);
 
 Function.prototype.__new__ = new Builtin(function* (this: Function, ctx, args) {
     ctx.task.vm.emit("construct_js_function", [this, args]);
-    return Reflect.construct(this as any, args);
+    try {
+        return Reflect.construct(this as any, args);
+    } catch (e) {
+        // Arrows, methods, generators, bound non-constructors, etc.
+        if (
+            e instanceof TypeError &&
+            /is not a constructor|requires the first argument be a constructor/i.test(
+                e.message,
+            )
+        )
+            return yield* handleError(
+                ctx,
+                new BTypeError("backolon.call.not_constructible", [this]),
+            );
+        throw e;
+    }
 }, ARGUMENTS_SIG);
