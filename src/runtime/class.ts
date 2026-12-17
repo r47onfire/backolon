@@ -1040,6 +1040,9 @@ export class SuperProxy {
     declare __getattribute__: Builtin<typeof ONE_ARG_SIG, any>;
     declare __setattr__: Builtin<typeof TWO_ARGS_SIG, any>;
     declare __delattr__: Builtin<typeof ONE_ARG_SIG, any>;
+    declare __getitem__: Builtin<typeof ONE_ARG_SIG, any>;
+    declare __setitem__: Builtin<typeof TWO_ARGS_SIG, any>;
+    declare __delitem__: Builtin<typeof ONE_ARG_SIG, any>;
     constructor(
         readonly cls: any,
         readonly obj: any,
@@ -1130,6 +1133,48 @@ export class SuperProxy {
                         this.obj,
                         name,
                     ]),
+                );
+            }, ONE_ARG_SIG),
+            // Computed-key access (super().(key), ^(key)) is attribute
+            // access on the proxy: there is no item space behind it.
+            __getitem__: new Builtin(function* (
+                this: SuperProxy,
+                ctx,
+                name: any,
+            ) {
+                return yield* callValue(
+                    ctx,
+                    this.__getattribute__,
+                    this,
+                    [name],
+                    true,
+                );
+            }, ONE_ARG_SIG),
+            __setitem__: new Builtin(function* (
+                this: SuperProxy,
+                ctx,
+                name: any,
+                value: any,
+            ) {
+                return yield* callValue(
+                    ctx,
+                    this.__setattr__,
+                    this,
+                    [name, value],
+                    true,
+                );
+            }, TWO_ARGS_SIG),
+            __delitem__: new Builtin(function* (
+                this: SuperProxy,
+                ctx,
+                name: any,
+            ) {
+                return yield* callValue(
+                    ctx,
+                    this.__delattr__,
+                    this,
+                    [name],
+                    true,
                 );
             }, ONE_ARG_SIG),
         });

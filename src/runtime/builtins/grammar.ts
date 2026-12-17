@@ -98,6 +98,7 @@ import {
     richCollectionImpl,
     simpleLetImpl,
     stringValue,
+    superOrBlockImpl,
     symImpl,
     ternaryImpl,
     thisImpl,
@@ -1812,7 +1813,6 @@ See [[quote]].
             rule("quote"),
             rule("unquote"),
             rule("unquote_splicing"),
-            rule("block"),
             rule("ref"),
             rule("deref"),
         ),
@@ -1932,10 +1932,30 @@ Bare ''@'' is the receiver of the enclosing method itself; ''@name'' (no space a
         ),
         run: makeFormFunc(thisImpl),
     },
-    block: {
-        doc: `Block marker in parameter list.
-.parent func_prefix_op`,
-        def: op("operator", "^"),
+    super_or_block: {
+        doc: `Super-reference, or block marker in a parameter list.
+In an expression, ''^name'' (no space after the ''^'', like ''@name''; see [[this]]) is ''super().name'', a reference to the member of the next class in the search order after the defining class, bound to the same receiver, so it can be read, called (''^method()''), assigned (''^name = value''), and deleted like any member reference.
+''^.name'' (spaces allowed around the dot) and ''^(key)'' are the other member forms, and bare ''^'' is the ''super()'' proxy itself.
+It uses whatever ''super'' is in scope -- inside a class body (see [[class#core:oop.__grammar__.class]]), ''core:oop'' injects the zero-argument ''super()'' this needs -- and errors when there is no ''super'' in scope. 
+Infix ''^'' between two operands is [[bitwise_xor]], not this.
+In a parameter list, ''^name'' instead marks a block parameter, which binds the argument's form as a block (see [[fn]]).
+.parent atom`,
+        def: seq(
+            op("operator", "^"),
+            opt(
+                alt(
+                    seq(
+                        opt(rule("blank_sameline")),
+                        rule("option"),
+                        opt(rule("blank_sameline")),
+                        rule("member"),
+                    ),
+                    rule("par_exp"),
+                    rule("name"),
+                ),
+            ),
+        ),
+        run: makeFormFunc(superOrBlockImpl),
     },
     ref: {
         doc: `Referencing operator.
@@ -1994,6 +2014,7 @@ See [''Symbol()''](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Refer
             rule("reader_macro"),
             rule("par_exp"),
             rule("this"),
+            rule("super_or_block"),
             rule("name"),
             rule("strong_block"),
         ),

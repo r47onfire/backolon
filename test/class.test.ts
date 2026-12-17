@@ -761,4 +761,84 @@ A.__bases__ = [B]
             ),
         ).toEqual([1, true, true]);
     });
+
+    test("^name is super().name: call, property, assignment, bare ^", async () => {
+        const vm = makeVMWithBuiltins();
+        expect(
+            await evalOop(
+                vm,
+                `
+let A = class
+    let __init__ = fn() @_v = 1 end
+    let v = property(fn() @_v end, fn(x) @_v = x + 100 end)
+    let who = fn() "A" end
+    let greet = fn() "hi from " + @who() end
+end
+let B = class(A)
+    let who = fn() "B>" + ^who() end
+    let greet = fn() ^greet() + "!" end
+    let readV = fn() ^v end
+    let writeV = fn(x) ^v = x end
+    let readVDot = fn() ^. v end
+    let readVKey = fn(k) ^(k) end
+    let proxyWho = fn() ^.who() end
+end
+let b = B::()
+let before = [b.who(), b.greet(), b.readV(), b.readVDot(), b.readVKey("v"), b.proxyWho()]
+b.writeV(1)
+[before, b.v]
+`,
+            ),
+        ).toEqual([["B>A", "hi from B>A!", 1, 1, 1, "A"], 101]);
+    });
+
+    test("^name needs no space, ^.name allows it, infix ^ is still xor", async () => {
+        const vm = makeVMWithBuiltins();
+        expect(
+            await evalOop(
+                vm,
+                `
+let A = class let m = fn() 5 end end
+let B = class(A)
+    let viaDot = fn() ^ .m() end
+    let xor = fn() 6 ^ 3 end
+end
+let b = B::()
+[b.viaDot(), b.xor()]
+`,
+            ),
+        ).toEqual([5, 5]);
+    });
+
+    test("^name in a parameter list is still a block parameter", async () => {
+        const vm = makeVMWithBuiltins();
+        expect(
+            await evalOop(
+                vm,
+                `
+let f = fn(^blk) blk() end
+let g = fn(...^bs) bs.(0)() + bs.(1)() end
+[f(40 + 2), g(1 + 1, 2 + 2)]
+`,
+            ),
+        ).toEqual([42, 6]);
+    });
+
+    test("^name outside a class is a clear error", async () => {
+        const vm = makeVMWithBuiltins();
+        // No super in scope at all (core:oop not even used for its syntax
+        // here beyond the prelude's destructuring, which binds the explicit
+        // super -- so use a fresh module without it via a nested fn in a
+        // scope where super is shadowed away is not possible; instead check
+        // the explicit-super error and the no-super error separately).
+        await expect(evalOop(vm, "^foo")).rejects.toThrow(
+            "backolon.class.bad_super",
+        );
+        const vm2 = makeVMWithBuiltins();
+        const url = new URL("test:///no-super.bk");
+        const mod = vm2.createAndCacheModule(url, null);
+        await expect(vm2.evalText(mod, url, "^foo")).rejects.toThrow(
+            "backolon.eval.no_super",
+        );
+    });
 });

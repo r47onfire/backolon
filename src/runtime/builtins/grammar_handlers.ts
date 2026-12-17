@@ -945,21 +945,20 @@ export const optionImpl: FormImpl = function* (ctx, node) {
 };
 
 /**
- * A this form: bare `@` is the current `this` itself, which the enclosing
- * lambda's invocation binds under {@link THIS_KEY}; `@name` and `@.(key)` are
- * references to a member of it, like an indexing, so they can be read or
- * assigned through. `@(key)` is the computed-key form. With no `this` in scope,
- * all of them are the no_this error.
+ * The member reference a "this" or "super_or_block" form denotes, given the
+ * container value (`@` itself, or the `super()` proxy): no children is the
+ * container itself; a name child is an attribute of it; an option node plus
+ * member is the `@.member` / `^.member` form; anything else is a parenthesized
+ * computed key. The reference is wrapped like an indexing's, so it can be read,
+ * assigned, called through, or deleted.
  */
-export const thisImpl: FormImpl = function* (ctx, node) {
-    const { 0: thisValue, 1: found } = ctx.env.getC(THIS_KEY);
-    if (!found || thisValue === undefined || thisValue === null)
-        return yield* handleError(
-            ctx,
-            new BTypeError("backolon.eval.no_this", []),
-        );
+function* memberRefOf(
+    ctx: Context,
+    node: CSTNode<any>,
+    container: any,
+): TaskGen<any> {
     const children = node.children!;
-    if (children.length === 0) return thisValue;
+    if (children.length === 0) return container;
     let key: any;
     let isAttr = false;
     const memberKey = function* (member: CSTNode<any>) {
@@ -982,9 +981,50 @@ export const thisImpl: FormImpl = function* (ctx, node) {
         key = yield* ctx.task.eval(children[0]!, ctx, []);
     }
     return new RefWrapper(
-        isAttr ? new AttrRef(thisValue, key) : new ItemRef(thisValue, key),
+        isAttr ? new AttrRef(container, key) : new ItemRef(container, key),
         ctx,
     );
+}
+
+/**
+ * A this form: bare `@` is the current `this` itself, which the enclosing
+ * lambda's invocation binds under {@link THIS_KEY}; `@name` and `@.(key)` are
+ * references to a member of it, like an indexing, so they can be read or
+ * assigned through. `@(key)` is the computed-key form. With no `this` in scope,
+ * all of them are the no_this error.
+ */
+export const thisImpl: FormImpl = function* (ctx, node) {
+    const { 0: thisValue, 1: found } = ctx.env.getC(THIS_KEY);
+    if (!found || thisValue === undefined || thisValue === null)
+        return yield* handleError(
+            ctx,
+            new BTypeError("backolon.eval.no_this", []),
+        );
+    return yield* memberRefOf(ctx, node, thisValue);
+};
+
+/**
+ * A super form: `^name` is `super().name`, bare `^` the `super()` proxy itself,
+ * and `^.name` / `^(key)` the other member forms -- the exact analogue of
+ * {@link thisImpl} with the container taken from calling whatever `super` is in
+ * scope with no arguments. The grammar is builtin but `super` is not:
+ * `core:oop` injects the zero-argument `super()` into class bodies, so methods
+ * close over it and the search continues after the defining class, exactly as
+ * an explicit `super()` call would. With no `super` in scope it is the no_super
+ * error; a `super` that needs arguments (the explicit `core:oop` export,
+ * outside a method) errors from its own call. (In a parameter list `^name`
+ * never reaches here: signature parsing claims it as a block parameter
+ * marker.)
+ */
+export const superOrBlockImpl: FormImpl = function* (ctx, node) {
+    const { 0: superFn, 1: found } = ctx.env.getC("super");
+    if (!found)
+        return yield* handleError(
+            ctx,
+            new BTypeError("backolon.eval.no_super", []),
+        );
+    const proxy = yield* callValue(ctx, superFn, undefined, [], true);
+    return yield* memberRefOf(ctx, node, proxy);
 };
 
 /** An unquote that reaches evaluation was never inside a template. */
@@ -1592,16 +1632,24 @@ const paramPrefix = (
     name: Identifier;
     kind: ParamKind;
     wrappers?: WrapperClass[];
-} => {
+} | null => {
     let kind: ParamKind = "normal";
     let wrappers: WrapperClass[] | undefined;
     let n = node;
-    while (n.type === "quote" || n.type === "block" || n.type === "ref") {
+    while (
+        n.type === "quote" ||
+        n.type === "super_or_block" ||
+        n.type === "ref"
+    ) {
+        // Each marker wraps exactly the rest of the chain: bare `^` (the
+        // super proxy) and `^.name` are expressions, not parameters.
+        if (n.children?.length !== 1) return null;
         if (n.type === "quote") kind = "macro";
-        else if (n.type === "block") kind = "block";
+        else if (n.type === "super_or_block") kind = "block";
         else (wrappers ??= []).push(RefWrapper);
         n = n.children![0]!;
     }
+    if (n.type !== "name") return null;
     return { name: leafText(n), kind, wrappers };
 };
 
@@ -1620,19 +1668,29 @@ function* signatureFromParams(
         byName[name] = param;
         (seenSplat ? tail : head).push(name);
     };
+    function* prefix(
+        node: CSTNode<any>,
+    ): TaskGen<NonNullable<ReturnType<typeof paramPrefix>>> {
+        const parsed = paramPrefix(node);
+        if (parsed) return parsed;
+        return yield* handleError(
+            ctx.addTraceback(undefined, node.span, StackEntryKind.PARAMETER),
+            new BSyntaxError("backolon.eval.cst_type_not_runnable", [node]),
+        );
+    }
     for (const paramNode of argsNode.children!) {
         const { 0: first, 1: second } = paramNode.children ?? [];
         switch (paramNode.type) {
             case "name":
             case "quote":
-            case "block":
+            case "super_or_block":
             case "ref": {
-                const { name, kind, wrappers } = paramPrefix(paramNode);
+                const { name, kind, wrappers } = yield* prefix(paramNode);
                 positional(name, { kind, wrappers });
                 break;
             }
             case "normal_assign": {
-                const { name, kind, wrappers } = paramPrefix(first!);
+                const { name, kind, wrappers } = yield* prefix(first!);
                 positional(name, {
                     kind,
                     wrappers,
@@ -1642,7 +1700,7 @@ function* signatureFromParams(
                 break;
             }
             case "splat": {
-                const { name, kind, wrappers } = paramPrefix(first!);
+                const { name, kind, wrappers } = yield* prefix(first!);
                 if (posRest)
                     return yield* handleError(
                         ctx.addTraceback(
@@ -1663,7 +1721,7 @@ function* signatureFromParams(
                 break;
             }
             case "splat_kw": {
-                const { name, kind, wrappers } = paramPrefix(first!);
+                const { name, kind, wrappers } = yield* prefix(first!);
                 if (kwRest)
                     return yield* handleError(
                         ctx.addTraceback(
@@ -1681,7 +1739,7 @@ function* signatureFromParams(
             }
             case "kw": {
                 // `name: [options]` or `name: [options] = default`
-                const { name, kind, wrappers } = paramPrefix(first!);
+                const { name, kind, wrappers } = yield* prefix(first!);
                 let mapping = second!;
                 let defaultForm: CSTNode<any> | undefined;
                 if (mapping.type === "normal_assign") {

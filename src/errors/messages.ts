@@ -42,6 +42,7 @@ export type BackolonErrorArgs = {
     "backolon.generator.not_a_function": [obj: any];
     "backolon.eval.not_iterable": [obj: any];
     "backolon.eval.no_this": [];
+    "backolon.eval.no_super": [];
     "backolon.eval.no_attribute": [obj: any, name: string];
     "backolon.eval.no_key": [obj: any, key: any];
     "backolon.eval.index_out_of_range": [obj: any, index: any];
@@ -162,6 +163,7 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
         "gen() needs a function defined with fn, got {0|type}",
     "backolon.eval.not_iterable": "{0|type} is not iterable",
     "backolon.eval.no_this": "no this in scope for @",
+    "backolon.eval.no_super": "no super in scope for ^",
     "backolon.eval.no_attribute": "{0|type} object has no attribute {1}",
     "backolon.eval.no_key": "{0|type} object has no key {1}",
     "backolon.eval.index_out_of_range": "{0|type} index {1} out of range",

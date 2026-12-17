@@ -389,6 +389,22 @@ all of them are the no_this error.
 const thisImpl: FormImpl
 ```
 
+### `superOrBlockImpl`
+A super form: `^name` is `super().name`, bare `^` the `super()` proxy itself,
+and `^.name` / `^(key)` the other member forms -- the exact analogue of
+thisImpl with the container taken from calling whatever `super` is in
+scope with no arguments. The grammar is builtin but `super` is not:
+`core:oop` injects the zero-argument `super()` into class bodies, so methods
+close over it and the search continues after the defining class, exactly as
+an explicit `super()` call would. With no `super` in scope it is the no_super
+error; a `super` that needs arguments (the explicit `core:oop` export,
+outside a method) errors from its own call. (In a parameter list `^name`
+never reaches here: signature parsing claims it as a block parameter
+marker.)
+```ts
+const superOrBlockImpl: FormImpl
+```
+
 ### `unquoteImpl`
 An unquote that reaches evaluation was never inside a template.
 ```ts
@@ -536,21 +552,5 @@ are resumable, Scheme's dynamic-wind.
 
 The header is a manager expression; if it is an assignment or a bare name,
 `__enter__`'s result is bound to that variable for the body's duration. For
-the body's duration a catch-all handler is registered: when an error is
-routed to it, `__exit__` is called with the error. A truthy verdict
-suppresses the error and ends the `with` early with the verdict as its value;
-a falsy one declines, leaving the error to propagate -- possibly to be
-resumed by an outer handler, which lands execution back inside the body with
-the `with` still in effect. An error that unwinds as a throw is offered to
-`__exit__` the same way, unless the handler already presented it. On every
-other exit -- normal completion, `break`/`continue`, an unsuppressed throw --
-`__exit__` runs with `null`; non-error exits cannot be suppressed.
-```ts
-const withImpl: FormImpl
-```
-
-### `alwaysImpl`
-`always @(names...) ... end`: reactive watchers. Only variable names can be
-watched -- only `Env` can store watchers, and it stores them per name. The
 
 <!-- truncated -->

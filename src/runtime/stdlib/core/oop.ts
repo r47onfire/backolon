@@ -90,7 +90,7 @@ const classImpl = function* (ctx: Context, node: any): TaskGen<any> {
         },
         restArgs("args"),
         `Continue the attribute search after the defining class.
-''super().method()'' calls the next class in the depth-first search order's method, bound to the same receiver. The explicit form is ''super(cls, obj)''.
+''super().method()'' (shorthand: ''^method()'') calls the next class in the depth-first search order's method, bound to the same receiver. The explicit form is ''super(cls, obj)''.
 .func super()
 ..returns {super} a proxy for the next class in the search order`,
     );
@@ -131,7 +131,7 @@ const classGrammarPatch: PatchOp[] = [
 The bases are optional, and may be Backolon classes or plain Javascript classes.
 The body runs in its own scope: ''let'' bindings become class attributes, installed as plain values on the class's prototype, and methods are ''let name = fn(...) ... end'' using ''@'' for the receiver and ''@member'' for its members.
 Through some Proxy wackery, a Backolon class is also a real Javascript constructor function: construct an instance with ''Name::(args)'' (plain Javascript ''new''), which calls ''__init__'' if defined, or the first Javascript base's constructor if there is no ''__init__''.
-Multiple inheritance searches depth-first, first parent first, with no memoization, so patching a parent class affects existing subclass instances. ''super()'' inside a method continues that search after the defining class. If the body's first element is a pure literal string, it is the class's docstring.
+Multiple inheritance searches depth-first, first parent first, with no memoization, so patching a parent class affects existing subclass instances. ''super()'' inside a method continues that search after the defining class, and ''^name'' is shorthand for ''super().name'' (see [[super_or_block#core:builtins.__grammar__.super_or_block]]). If the body's first element is a pure literal string, it is the class's docstring.
 .parent block_expr
 .injected super() - proxy continuing the attribute search after the defining class`,
             def: ssep(
