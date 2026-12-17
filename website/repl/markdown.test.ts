@@ -75,9 +75,7 @@ test("rendering: raw HTML escaped, unsafe links dropped", () => {
 });
 
 test("rendering: backolon fences highlight, others escape", () => {
-    const html = renderMarkdown(
-        "```backolon\nlet x = 1\n```\n\n```\n<b>\n```",
-    );
+    const html = renderMarkdown("```backolon\nlet x = 1\n```\n\n```\n<b>\n```");
     expect(html).toContain('class="token keyword"');
     expect(html).toContain("&lt;b&gt;");
 });

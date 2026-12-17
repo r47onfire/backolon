@@ -1621,6 +1621,23 @@ describe("audit events", () => {
         vm.evalStr("for x = [10, 20] do x end");
         expect(checks).toEqual([1, 2]);
     });
+    testTest(test, "tail calls report each trampoline iteration", (vm) => {
+        const checks: any[] = [];
+        vm.on("tail_call_check", (n) => checks.push(n));
+        vm.evalStr("let f = fn(n) n == 0 ? 0 : f(n - 1) end\nf(3)");
+        // the initial call plus three tail iterations
+        expect(checks).toEqual([1, 2, 3, 4]);
+    });
+    testTest(test, "audit handler can stop infinite tail recursion", (vm) => {
+        vm.on("tail_call_check", (n) => {
+            if (n > 10000) throw new Error("Too many tail calls");
+        });
+        expectEvalError(
+            vm,
+            "let f = fn(n) f(n + 1) end\nf(0)",
+            "backolon.eval.panic",
+        );
+    });
     testTest(test, "audit handler can stop infinite loop", (vm) => {
         vm.on("loop_check", (n) => {
             if (n > 10000) throw new Error("Too many loops");

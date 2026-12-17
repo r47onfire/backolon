@@ -88,6 +88,9 @@ export abstract class BackolonVM extends EventDispatcher<
         this.#auditHooks.push(hook);
     }
     override emit(name: keyof BackolonAuditEvents, arg?: any): void {
+        // keep things fast if nobody cares about audit events
+        if (this.numListeners(name) === 0 && this.#auditHooks.length === 0)
+            return;
         super.emit(name, arg);
         if (this.#inAuditHook) return;
         this.#inAuditHook = true;
@@ -584,6 +587,7 @@ export class Task extends EventDispatcher<TaskEvents> {
             returnTokens = new WeakSet();
         };
         let lambdaCallerCtx: Context | undefined;
+        let tailIterations = 0;
         let tailFunctionName: string | undefined;
         let tailBaseTraceback: Context["traceback"] | undefined;
         const collectedReturn = (e: unknown) =>
@@ -680,6 +684,7 @@ export class Task extends EventDispatcher<TaskEvents> {
                                 [x.form],
                             );
                         if (x.returnToken !== undefined) {
+                            this.vm.emit("tail_call_check", ++tailIterations);
                             x.returnToken.extent = extent;
                             returnTokens.add(x.returnToken);
                             lambdaCallerCtx ??= currentCtx;

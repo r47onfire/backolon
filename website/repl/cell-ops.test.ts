@@ -35,9 +35,12 @@ test("moveBy swaps one step and stops at the ends", () => {
 
 test("codeCellNumbers skips markdown cells", () => {
     expect(codeCellNumbers(["code", "code"])).toEqual([1, 2]);
-    expect(
-        codeCellNumbers(["markdown", "code", "markdown", "code"]),
-    ).toEqual([null, 1, null, 2]);
+    expect(codeCellNumbers(["markdown", "code", "markdown", "code"])).toEqual([
+        null,
+        1,
+        null,
+        2,
+    ]);
     expect(codeCellNumbers(["markdown"])).toEqual([null]);
     expect(codeCellNumbers([])).toEqual([]);
 });

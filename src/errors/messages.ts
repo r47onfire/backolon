@@ -62,6 +62,7 @@ export type BackolonErrorArgs = {
     "backolon.eval.quasiquote.bad_splice": [obj: any];
     "backolon.eval.panic": [e: any];
     "backolon.eval.recursion_limit": [];
+    "backolon.eval.step_limit": [limit: number];
     "backolon.syntax.unparsed": [node: CSTNode<any>];
     "backolon.syntax.fatal": [message: string, node: CSTNode<any>];
     "backolon.eval.ellipsis_truthiness": [];
@@ -196,6 +197,7 @@ export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
         "unquote splicing needs a block or list to splice, got {0|type}",
     "backolon.eval.panic": "no idea: {0}",
     "backolon.eval.recursion_limit": "Too much recursion",
+    "backolon.eval.step_limit": "evaluation step limit exceeded ({0} steps)",
     "backolon.syntax.unparsed": "syntax error",
     "backolon.syntax.fatal": "{0}",
     "backolon.eval.ellipsis_truthiness":

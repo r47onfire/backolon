@@ -75,6 +75,30 @@ export const FUZZ_PARSE_OPTIONS: ParseOptions = {
 };
 
 /**
+ * Loop + tail-call iterations a fuzz input may run before the harness stops it.
+ * Most things don't need it but one of the Python tail-recursion seeds can
+ * occasionally get mutated into something that recurses infinitely, so this
+ * prevents a hang.
+ */
+export const FUZZ_STEP_LIMIT = 8192;
+
+/**
+ * Count loop_check and tail_call_check audit events and throw once past the
+ * limit ({@link FUZZ_STEP_LIMIT}). Jsfuzz does not count it as a crash.
+ */
+export const installFuzzStepLimit = (vm: BackolonVM): void => {
+    let steps = 0;
+    const check = () => {
+        if (++steps > FUZZ_STEP_LIMIT)
+            throw new RuntimeError("backolon.eval.step_limit", [
+                FUZZ_STEP_LIMIT,
+            ]);
+    };
+    vm.on("loop_check", check);
+    vm.on("tail_call_check", check);
+};
+
+/**
  * A VM for tests: its builtins module defines a `print` that appends to
  * {@link out} instead of writing anywhere, so tests can assert on what a program
  * printed.
@@ -220,12 +244,9 @@ export const runSync = (
     parseOptions?: ParseOptions,
 ): void => {
     try {
-        makeVMWithBuiltins().evalStr(
-            src,
-            undefined,
-            suppressErrorPrint,
-            parseOptions,
-        );
+        const vm = makeVMWithBuiltins();
+        installFuzzStepLimit(vm);
+        vm.evalStr(src, undefined, suppressErrorPrint, parseOptions);
     } catch (e) {
         if (
             !(e instanceof BaseBackolonError) ||

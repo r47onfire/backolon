@@ -1,6 +1,11 @@
 import { expect, test } from "bun:test";
 import { isSymbolBoring, OverflowError, symbolRepr } from "../src";
-import { FUZZ_PARSE_OPTIONS, runSync, testTest } from "./utils";
+import {
+    FUZZ_PARSE_OPTIONS,
+    installFuzzStepLimit,
+    runSync,
+    testTest,
+} from "./utils";
 
 testTest(test, "member access on a primitive does not panic", (vm) => {
     // used to panic: Reflect.has called on the primitive 8
@@ -268,5 +273,33 @@ testTest(
             expect(() => vm.evalStr(src, {}, true)).toThrow(
                 "backolon.syntax.unparsed",
             );
+    },
+);
+
+testTest(
+    test,
+    "fuzz step limit stops infinite tail recursion and loops, not a crash",
+    (vm) => {
+        installFuzzStepLimit(vm);
+        for (const src of [
+            // oops! we never hit 0 exactly
+            "let loop = fn(n, acc = 0) n == 0 ? acc : loop(n - 7, acc + 1) end\nloop(100000)",
+            "while true\nend",
+            "let x = 0\nwhile x >= 0\n    x += 1\nend",
+            // catching the limit and looping re-trips outside the try
+            "while true\n    try while true\n        end catch e = RuntimeError do 0 end\nend",
+            "let g = fn(n) g(n + 1) end\nlet f = fn()\n    try g(0) catch e = RuntimeError do 0 end\n    f()\nend\nf()",
+        ])
+            expect(() => vm.evalStr(src, {}, true)).toThrow(
+                "backolon.eval.step_limit",
+            );
+        // the fuzzer entry point swallows it as a program fault
+        expect(() =>
+            runSync(
+                "let f = fn(n) f(n + 1) end\nf(0)",
+                true,
+                FUZZ_PARSE_OPTIONS,
+            ),
+        ).not.toThrow();
     },
 );
