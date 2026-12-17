@@ -303,12 +303,12 @@ vm.emit("eval", ["1 + 1"]);
 
 ## Grammar patches from the host
 
-A module records grammar patches in `mod.patches`, a list of `@r47onfire/nebula!PatchOp | PatchOp`s (Nebula's patch operations over Backolon's grammar
-entries). Importing the module only records them; a script applies them to its
-own module with `use`, which changes how the rest of that file parses. From
-JavaScript, build the ops with Nebula's combinator factories and `makeFormFunc`
-for run handlers, push them on a module, and cache it where scripts can import
-it:
+A module records grammar patches in `mod.patches`, a list of `@r47onfire/nebula!PatchOp | PatchOp`s (Nebula's patch operations over Backolon's
+grammar entries). Importing the module only records them; a script applies them
+to its own module with `use`, which changes how the rest of that file parses.
+From JavaScript, build the ops with Nebula's combinator factories and
+`makeFormFunc` for run handlers, push them on a module, and cache it where
+scripts can import it:
 
 ```ts
 import { donate, lookahead, op, rule } from "@r47onfire/nebula";

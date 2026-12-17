@@ -1,4 +1,3 @@
-import { last } from "lib0/array";
 import { StackEntryKind } from "../../src";
 import {
     addCell,
@@ -12,27 +11,28 @@ import {
     interruptRunning,
     notebook,
     notebookStateChange,
+    restartKernelKeepingCells,
     restoreNotebook,
     runAllCells,
 } from "./cells";
-import { IconButton } from "./icons";
-import { splitLines, type NotebookCell } from "./nbformat";
-import { initializeModule, sources } from "./kernel";
-import { globalPreferences, updatePreferences } from "./preferences";
-import { ReturnToTop } from "./return-to-top";
 import {
     isEditableTarget,
     isMacPlatform,
     notebookParam,
     undoRedoAction,
 } from "./history";
+import { IconButton } from "./icons";
+import { resetKernel, sources } from "./kernel";
+import { splitLines, type NotebookCell } from "./nbformat";
+import { globalPreferences, updatePreferences } from "./preferences";
+import { ReturnToTop } from "./return-to-top";
 import {
     ExportButton,
     fetchNotebook,
     flushHashHistory,
+    ImportButton,
     initHashHistory,
     loadFromHash,
-    ImportButton,
     noteHashRestored,
     saveNotebook,
     saveToHash,
@@ -84,9 +84,29 @@ const resetWorkspace = () => {
     interruptRunning();
     clearNotebook();
     sources.clear();
-    initializeModule();
+    resetKernel();
     addCell(defaultSource);
     saveToHash(CELLS);
+};
+
+let restartingKernel = false;
+const restartKernel = async () => {
+    if (restartingKernel) return;
+    if (
+        anyRunning() &&
+        !confirm(
+            "A cell is running. Interrupt it and restart the kernel?\n\nCells and outputs will be kept; all variables will be cleared.",
+        )
+    )
+        return;
+    restartingKernel = true;
+    refreshToolbar();
+    try {
+        await restartKernelKeepingCells();
+    } finally {
+        restartingKernel = false;
+        refreshToolbar();
+    }
 };
 
 const importButton = (
@@ -95,7 +115,7 @@ const importButton = (
         replaceSession={(imported) => {
             clearNotebook();
             sources.clear();
-            initializeModule();
+            resetKernel();
             for (const cell of imported)
                 addCell(cell.source.join(""), false, cell);
             saveToHash(CELLS);
@@ -125,9 +145,9 @@ verbositySelect.addEventListener("change", () => {
 });
 
 // Global toolbar: Import, Export, then Jupyter order: Save, Add cell,
-// Cut, Copy, Paste, Run cell, Interrupt, Reset workspace, Run all
-// cells -- then the traceback verbosity select. Sticky via
-// .notebook-toolbar.
+// Cut, Copy, Paste, Run cell, Interrupt, Restart kernel, Reset
+// workspace, Run all cells -- then the traceback verbosity select.
+// Sticky via .notebook-toolbar.
 const saveButton = (
     <IconButton
         icon="save"
@@ -197,6 +217,13 @@ const interruptButton = (
         onClick={interruptRunning}
     />
 ) as HTMLButtonElement;
+const restartKernelButton = (
+    <IconButton
+        icon="restartKernel"
+        title="Restart kernel (clear environment, keep cells and outputs)"
+        onClick={restartKernel}
+    />
+) as HTMLButtonElement;
 const resetButton = (
     <IconButton icon="reset" title="Reset workspace" onClick={resetWorkspace} />
 );
@@ -212,6 +239,7 @@ const refreshToolbar = () => {
     const running = anyRunning();
     runAllButton.disabled = running;
     interruptButton.disabled = !running;
+    restartKernelButton.disabled = restartingKernel;
 };
 notebookStateChange.add(refreshToolbar);
 
@@ -226,6 +254,7 @@ notebook.before(
         {copyButton}
         {pasteButton}
         {interruptButton}
+        {restartKernelButton}
         {resetButton}
         {runAllButton}
         <label class="verbosity-label">
@@ -268,7 +297,10 @@ window.addEventListener("hashchange", () => {
 
 const loadCells = (cells: NotebookCell[]) => {
     for (const cell of cells) addCell(cell.source.join(""), false, cell);
-    if (last(CELLS)) focusCell(last(CELLS)!);
+    // a loaded notebook opens at the top, first cell focused --
+    // focusing the last cell scrolled docs notebooks to the bottom
+    if (CELLS[0]) focusCell(CELLS[0], { preventScroll: true });
+    window.scrollTo(0, 0);
     initHashHistory(CELLS);
     refreshToolbar();
 };
@@ -298,7 +330,9 @@ if (fromHash?.length) {
                 cell_type: "markdown",
                 source: splitLines(errorSource),
             });
-            addCell(defaultSource);
+            addCell(defaultSource, false);
+            if (CELLS[0]) focusCell(CELLS[0], { preventScroll: true });
+            window.scrollTo(0, 0);
             initHashHistory(CELLS);
             refreshToolbar();
             console.error(error);

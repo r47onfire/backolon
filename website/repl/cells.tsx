@@ -19,6 +19,7 @@ import {
     kernelHooks,
     outArray,
     replModule,
+    resetKernel,
     reprValue,
     sources,
     vm,
@@ -288,11 +289,11 @@ const renumberCells = () => {
     updateNotebookTitle();
 };
 
-export const focusCell = (entry: CellEntry) => {
+export const focusCell = (entry: CellEntry, options?: FocusOptions) => {
     current = entry;
     if (entry.cellType === "markdown" && !entry.editing)
-        entry.rendered.focus?.();
-    else entry.input.focus?.();
+        entry.rendered.focus?.(options);
+    else entry.input.focus?.(options);
     notebookStateChange.fire();
 };
 
@@ -573,12 +574,16 @@ export const insertCell = (
         currentOutputList = entry.outputs;
         const url = new URL(`repl:cell-${number}`);
         sources.set(url.href, text);
-        inArray[number] = text;
+        // local copy, so if the kernel gets reset mid-execution then this won't muddle
+        // up the new kernel's arrays
+        const runIn = inArray;
+        const runOut = outArray;
+        runIn[number] = text;
         let succeeded = true;
         try {
             const result = await vm.evalText(replModule, url, text, () => stop);
             entry.lastResult = result;
-            outArray[number] = result;
+            runOut[number] = result;
             if (result !== undefined) {
                 const shown = await reprValue(result);
                 appendOutput(`=> ${shown}\n`, "result");
@@ -763,6 +768,32 @@ export const runAllCells = () => runRange(0, CELLS.length - 1);
 /** Interrupt whichever cell is running, if any. */
 export const interruptRunning = () => {
     for (const entry of CELLS) entry.requestStop?.();
+};
+
+/**
+ * Restart the kernel, Jupyter-style: interrupt whatever is running and wait for
+ * it to actually finish (a cell left running on the old VM would write its
+ * result into the fresh In/Out, and a run-all would carry on into the new
+ * kernel), then swap in a fresh VM. Cells, sources and outputs stay; variables,
+ * audit hooks, imported modules, grammar extensions and In/Out go. The per-cell
+ * execution state goes too, or renumberCells would rebuild In/Out from it on
+ * the next structural change.
+ */
+export const restartKernelKeepingCells = async () => {
+    interruptRunning();
+    while (anyRunning() || rangeRunning) await notebookStateChange.next();
+    resetKernel();
+    for (const entry of CELLS) {
+        entry.executionCount = null;
+        entry.lastSource = null;
+        entry.lastResult = undefined;
+        // grammar extensions are gone; re-highlight with the fresh one
+        (
+            entry.input as { update?: () => void }
+        ).update?.();
+    }
+    renumberCells();
+    notebookStateChange.fire();
 };
 
 /**

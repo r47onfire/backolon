@@ -6,8 +6,13 @@
             "source": [
                 "# Backolon vs JavaScript, TypeScript, JSX and TSX\n",
                 "\n",
-                "Backolon is a scripting language designed to be embedded in JavaScript and TypeScript applications, so this is the comparison that matters most: it borrows JS's object model and host values, then replaces statements, bracket indexing and coercing equality with expressions, pipes and an extensible grammar. TypeScript, JSX and TSX are covered in their own sections below.\n",
-                "\n",
+                "Backolon is a scripting language designed to be embedded in JavaScript and TypeScript applications, so this is the comparison that matters most: it borrows JS's object model and host values, then replaces statements, bracket indexing and coercing equality with expressions, pipes and an extensible grammar. TypeScript, JSX and TSX are covered in their own sections below."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## Syntax at a glance\n",
                 "\n",
                 "| Topic | Backolon | JavaScript |\n",
@@ -20,8 +25,13 @@
                 "| Collections | `[1, 2]` list, `[k: v]` object, `%[k: v]` map, `%[1, 2]` set, `[:]` empty map; `#xs` length; `xs.0`, `xs.(key)` | `[1, 2]` array, `{k: v}` object, `new Map()`, `new Set()`; `xs.length`, `xs[0]`, `xs[key]` |\n",
                 "| Equality | `==` value equality (via `__eq__`); `x is pred` is `pred(x)` | `===` strict identity/type, `==` coercing; objects compare by identity |\n",
                 "| Errors | `try ... catch e = SomeError do ... end end`; handlers can `resume(v)` | `try { } catch (e) { }`, `throw` any value; no resume |\n",
-                "| Modules | `import \"core:math\"`, `use` also applies grammar patches, `export let` | `import` / `export` (ES modules), static and hoisted |\n",
-                "\n",
+                "| Modules | `import \"core:math\"`, `use` also applies grammar patches, `export let` | `import` / `export` (ES modules), static and hoisted |"
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## Key differences\n",
                 "\n",
                 "- Everything is an expression: `let`, `if ... then ... else ... end`, `try`, loops and blocks all produce values, and the last expression of a body is its result -- there is no separate statement grammar and no `return` keyword (`return` is an ordinary injected function, called like any other).\n",
@@ -33,13 +43,18 @@
                 "- It is an embeddable scripting language for a JavaScript/TypeScript host: host objects interoperate through the same operators and dunder protocols as script values, and audit hooks (`core:sys`) let the host or the script observe property access, JS calls and loop iterations.\n",
                 "- Prototype/descriptor semantics and `undefined` (spelled `void`) are JS-like, but `==` is non-coercing value equality and there is no `===`; `is` flips a predicate call.\n",
                 "- No bracket indexing: `xs.0` and `xs.(key)`; `#xs` is length. Object, map and set literals are `[k: v]`, `%[k: v]` and `%[1, 2]`, with `[:]` the empty map.\n",
-                "- Modules load statement by statement and re-read the grammar each time, so `use` on one line changes how the next line parses -- ES module imports are static and cannot do this.\n",
-                "\n",
+                "- Modules load statement by statement and re-read the grammar each time, so `use` on one line changes how the next line parses -- ES module imports are static and cannot do this."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## The same program\n",
                 "\n",
                 "Sum of the squares of the even numbers in `[1, 2, 3, 4]`, which is 20.\n",
                 "\n",
-                "Backolon:\n"
+                "Backolon:"
             ]
         },
         {
@@ -50,7 +65,7 @@
             "source": [
                 "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it end\n",
                 "let total = squares([1, 2, 3, 4]) |+>[0] _ + it\n",
-                "print total ## 20\n"
+                "print total ## 20"
             ]
         },
         {
@@ -63,8 +78,13 @@
                 "const squares = (xs) => xs.filter((x) => x % 2 === 0).map((x) => x * x);\n",
                 "const total = squares([1, 2, 3, 4]).reduce((acc, x) => acc + x, 0);\n",
                 "console.log(total); // 20\n",
-                "```\n",
-                "\n",
+                "```"
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## JavaScript\n",
                 "\n",
                 "Backolon runs inside a JavaScript host and deliberately stays close to JS\n",
@@ -91,7 +111,7 @@
                 "- `let` is the only declaration form; assignment is an expression. There is\n",
                 "  no `var`/`const` split and no hoisting story to learn.\n",
                 "- String interpolation is `\\(name)` inside an ordinary double-quoted string,\n",
-                "  not a separate template-literal syntax, and single-quoted strings exist too.\n"
+                "  not a separate template-literal syntax, and single-quoted strings exist too."
             ]
         },
         {
@@ -104,7 +124,7 @@
                 "let name = \"world\"\n",
                 "let greet = fn(who, punct = \"!\") \"hello \\(who)\\(punct)\" end\n",
                 "print greet(name)\n",
-                "print greet(name, punct: \"?\")\n"
+                "print greet(name, punct: \"?\")"
             ]
         },
         {
@@ -112,7 +132,7 @@
             "execution_count": null,
             "metadata": {},
             "outputs": [],
-            "source": ["let double = fn(x) x * 2 end\n", "print double 21\n"]
+            "source": ["let double = fn(x) x * 2 end\n", "print double 21"]
         },
         {
             "cell_type": "code",
@@ -124,7 +144,7 @@
                 "let obj = [name: \"Ada\", age: 36]\n",
                 "let m = %[`a: 1, `b: 2]\n",
                 "let s = %[1, 2, 2, 3]\n",
-                "print [xs.0, obj.name, m.(\"a\"), #xs, #s]\n"
+                "print [xs.0, obj.name, m.(\"a\"), #xs, #s]"
             ]
         },
         {
@@ -134,7 +154,7 @@
             "outputs": [],
             "source": [
                 "let a = [1, 2]\n",
-                "print [a == [1, 2], 1 == \"1\", () == void, a is callable]\n"
+                "print [a == [1, 2], 1 == \"1\", () == void, a is callable]"
             ]
         },
         {
@@ -153,7 +173,7 @@
                 "JS `new` under the hood, so a Backolon class is constructible from the host\n",
                 "and can extend plain JS classes. Multiple inheritance is allowed and searched\n",
                 "depth-first, first parent first, with no memoization, so patching a parent\n",
-                "class affects existing subclass instances; the parents list stays patchable.\n"
+                "class affects existing subclass instances; the parents list stays patchable."
             ]
         },
         {
@@ -169,7 +189,7 @@
                 "    let doubled = property(fn() @x * 2 end)\n",
                 "end\n",
                 "let p = Point::(3, 4)\n",
-                "print [p.norm2(), p.doubled, isinstance(p, Point)]\n"
+                "print [p.norm2(), p.doubled, isinstance(p, Point)]"
             ]
         },
         {
@@ -181,7 +201,7 @@
                 "## core:oop already used above\n",
                 "let A = class let who = fn() \"A\" end end\n",
                 "let B = class(A) let who = fn() \"B>\" + ^who() end end\n",
-                "print B::().who()\n"
+                "print B::().who()"
             ]
         },
         {
@@ -194,7 +214,7 @@
                 "access through the class returns the property object itself so it can be\n",
                 "patched live.\n",
                 "\n",
-                "### Errors, generators, code as data\n"
+                "### Errors, generators, code as data"
             ]
         },
         {
@@ -204,7 +224,7 @@
             "outputs": [],
             "source": [
                 "let answer = try missing_name + 1 catch e = NameError do resume(41) end end\n",
-                "print answer\n"
+                "print answer"
             ]
         },
         {
@@ -216,7 +236,7 @@
                 "let count = gen fn(n)\n",
                 "    for i = range(n) do yield i end\n",
                 "end\n",
-                "print [...count(3)]\n"
+                "print [...count(3)]"
             ]
         },
         {
@@ -228,7 +248,7 @@
                 "let x = 2\n",
                 "let form = { 1 + $x }\n",
                 "print form()\n",
-                "print `name\n"
+                "print `name"
             ]
         },
         {
@@ -236,7 +256,7 @@
             "execution_count": null,
             "metadata": {},
             "outputs": [],
-            "source": ["print [:name == :name, ::name == ::name]\n"]
+            "source": ["print [:name == :name, ::name == ::name]"]
         },
         {
             "cell_type": "markdown",
@@ -250,7 +270,7 @@
                 "and behavior is duck-typed through dunder methods. The trade is deliberate --\n",
                 "because the grammar is extensible, a project that wants annotation-like syntax\n",
                 "can add it as a grammar patch (for documentation, contracts or code\n",
-                "generation) rather than waiting for the language to grow it:\n"
+                "generation) rather than waiting for the language to grow it:"
             ]
         },
         {
@@ -263,7 +283,7 @@
                 "g.grammar().shout = \\rule{ kw(\"shout\") \":\" expr }\n",
                 "g.grammar().block_expr += g.before(g.rule_selector(\"strong_block\"), \\rule{ shout })\n",
                 "let answer = shout: 1 + 2\n",
-                "print answer\n"
+                "print answer"
             ]
         },
         {
@@ -272,7 +292,7 @@
             "source": [
                 "Embedding is the other half of the comparison: Backolon is designed to be\n",
                 "embedded in a TypeScript application, subclassing the VM and implementing its\n",
-                "I/O hooks, with audit hooks to police what scripts do:\n"
+                "I/O hooks, with audit hooks to police what scripts do:"
             ]
         },
         {
@@ -285,7 +305,7 @@
                 "let seen = []\n",
                 "sys.add_audit_hook(fn(event, payload) seen += [event] end)\n",
                 "sys.audit(\"my_event\", 1)\n",
-                "print seen\n"
+                "print seen"
             ]
         },
         {
@@ -305,7 +325,7 @@
                 "compiler does, in Backolon the importing module does, scoped to that module.\n",
                 "\n",
                 "\n",
-                "See also the [index of comparisons](/repl/?notebook=/docs/differences/index.json).\n"
+                "See also the [index of comparisons](/repl/?notebook=/docs/differences/index.json)."
             ]
         },
         {
@@ -314,7 +334,7 @@
             "source": [
                 "---\n",
                 "\n",
-                "[All differences](/repl/?notebook=/docs/differences/index.json) | [Introduction](/repl/?notebook=/docs/introduction.json) | [Language reference](/docs/) | [JS API](/js/)\n"
+                "[All differences](/repl/?notebook=/docs/differences/index.json) | [Introduction](/repl/?notebook=/docs/introduction.json) | [Language reference](/docs/) | [JS API](/js/)"
             ]
         }
     ],

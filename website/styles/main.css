@@ -748,6 +748,13 @@ html,
         &:has(textarea:focus):not(.code-input_mouse-focused) {
             outline: none !important;
         }
+        /* Fix for code-input's resize observer not immediately firing when
+           the cell is switched from rendered markdown to editable mode */
+        &.code-input_autogrow_height textarea {
+            height: calc(
+                100% - var(--padding-top) - var(--padding-bottom)
+            ) !important;
+        }
 
         /* Line numbers in the left padding. */
         & code {

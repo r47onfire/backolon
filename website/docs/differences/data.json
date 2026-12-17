@@ -10,7 +10,7 @@
                 "\n",
                 "The common thread: these formats are data or notation with fixed syntax owned by a spec or an engine. Backolon literals are expressions in a language whose grammar programs can extend, so the interesting question per format is what you gain (computation, identity, transformation as data) and what you give up (a neutral, tool-readable interchange form).\n",
                 "\n",
-                "Backolon data literals, for reference:\n"
+                "Backolon data literals, for reference:"
             ]
         },
         {
@@ -23,7 +23,7 @@
                 "let obj = [name: \"Ada\", age: 36]\n",
                 "let m = %[`a: 1, `b: 2]\n",
                 "let s = %[1, 2, 2, 3]\n",
-                "print [xs.0, obj.name, m.(\"a\"), #xs, #s]\n"
+                "print [xs.0, obj.name, m.(\"a\"), #xs, #s]"
             ]
         },
         {
@@ -31,7 +31,7 @@
             "execution_count": null,
             "metadata": {},
             "outputs": [],
-            "source": ["let empty = [:]\n", "print empty\n"]
+            "source": ["let empty = [:]\n", "print empty"]
         },
         {
             "cell_type": "markdown",
@@ -55,8 +55,13 @@
                 "| Comments / trailing commas | neither allowed | `##` comments anywhere; the literal syntax is a programming language, not a data subset |\n",
                 "| Computation | none: pure data, parsed by a host library | the same literal is an expression -- values can be computed, spliced and quoted |\n",
                 "\n",
-                "JSON is the data subset of JavaScript literal syntax. A Backolon object literal looks similar but is code: it can contain function calls, interpolation and pipes, and Backolon additionally has maps, sets, symbols and two absence values (`()` and `void`) where JSON has only `null`. If you need to exchange data with other systems, serialize; if you need configuration with a little logic in it, a Backolon module is the native form.\n",
-                "\n",
+                "JSON is the data subset of JavaScript literal syntax. A Backolon object literal looks similar but is code: it can contain function calls, interpolation and pipes, and Backolon additionally has maps, sets, symbols and two absence values (`()` and `void`) where JSON has only `null`. If you need to exchange data with other systems, serialize; if you need configuration with a little logic in it, a Backolon module is the native form."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## YAML\n",
                 "\n",
                 "```yaml\n",
@@ -76,8 +81,13 @@
                 "| Comments | `# line` | `## line`, `##[[ block ##]]` |\n",
                 "| Computation | none, though anchors and merge keys reuse structure | full expressions; reuse is `let`, functions and modules |\n",
                 "\n",
-                "YAML's appeal is human-writable configuration; its hazards are implicit typing and indentation sensitivity. Backolon configuration is a program: structure is explicit, types are what you wrote, and a config file can compute defaults, import shared pieces and be checked by running it -- at the price of being code, which a host should only load from sources it trusts (audit hooks exist for policing exactly this).\n",
-                "\n",
+                "YAML's appeal is human-writable configuration; its hazards are implicit typing and indentation sensitivity. Backolon configuration is a program: structure is explicit, types are what you wrote, and a config file can compute defaults, import shared pieces and be checked by running it -- at the price of being code, which a host should only load from sources it trusts (audit hooks exist for policing exactly this)."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## TOML\n",
                 "\n",
                 "```toml\n",
@@ -96,8 +106,13 @@
                 "| Comments | `# line` | `## line` |\n",
                 "| Computation | none by design | expressions everywhere; `export let` for a config module's surface |\n",
                 "\n",
-                "TOML is deliberately inexpressive so configuration stays data. Backolon takes the opposite bet for embedded scripting: a config module can compute, but the host decides what it may touch, and `use` lets a config dialect grow its own syntax as a grammar patch instead of needing a new file format.\n",
-                "\n",
+                "TOML is deliberately inexpressive so configuration stays data. Backolon takes the opposite bet for embedded scripting: a config module can compute, but the host decides what it may touch, and `use` lets a config dialect grow its own syntax as a grammar patch instead of needing a new file format."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## INI\n",
                 "\n",
                 "```ini\n",
@@ -114,8 +129,13 @@
                 "| Comments | `;` or `#` line, depending on dialect | `## line` |\n",
                 "| Computation | none; interpolation is a parser extension where it exists | string interpolation `\\(name)` and full expressions |\n",
                 "\n",
-                "INI is the minimal config format and every parser disagrees on the details. Backolon is at the other end: a single defined syntax that happens to contain a pleasant data-literal subset.\n",
-                "\n",
+                "INI is the minimal config format and every parser disagrees on the details. Backolon is at the other end: a single defined syntax that happens to contain a pleasant data-literal subset."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## Markup (HTML and XML)\n",
                 "\n",
                 "```markup\n",
@@ -132,8 +152,13 @@
                 "| Computation | none in the markup itself; behavior is script/style attached to it | markup-shaped data can be built by quasiquote and transformed as AST |\n",
                 "| Comments | `<!-- ... -->` | `## line` |\n",
                 "\n",
-                "Prism's `markup` grammar covers HTML, XML, SVG and friends. Backolon has no markup syntax of its own; where JSX bakes element syntax into the compiler (see [javascript.md](/repl/?notebook=/docs/differences/javascript.json)), a Backolon library would ship it as grammar. As data, an element tree is just nested objects and lists.\n",
-                "\n",
+                "Prism's `markup` grammar covers HTML, XML, SVG and friends. Backolon has no markup syntax of its own; where JSX bakes element syntax into the compiler (see [javascript](/repl/?notebook=/docs/differences/javascript.json)), a Backolon library would ship it as grammar. As data, an element tree is just nested objects and lists."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## Markup templating\n",
                 "\n",
                 "```markup-templating\n",
@@ -151,8 +176,13 @@
                 "| Escaping | output escaping is the template engine's job and a classic bug source | no string rendering step unless the program performs one; `repr` is explicit |\n",
                 "| Syntax owner | the template engine, fixed per engine | the importing module, via grammar patches and reader macros |\n",
                 "\n",
-                "Templating languages (EJS, Handlebars, Jinja and kin, which Prism groups under `markup-templating`) interpolate code into text. Backolon's quasiquote is the dual: it interpolates values into code. A Backolon templating library would be a grammar patch plus a renderer, not a separate language with its own parser.\n",
-                "\n",
+                "Templating languages (EJS, Handlebars, Jinja and kin, which Prism groups under `markup-templating`) interpolate code into text. Backolon's quasiquote is the dual: it interpolates values into code. A Backolon templating library would be a grammar patch plus a renderer, not a separate language with its own parser."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## CSS\n",
                 "\n",
                 "```css\n",
@@ -169,8 +199,13 @@
                 "| Comments | `/* block */` | `## line` |\n",
                 "| Extensibility | preprocessors (Sass/Less) or new spec features | grammar patches shipped by a library, applied with `use` |\n",
                 "\n",
-                "CSS is a declarative styling language whose semantics live in the cascade. Backolon has nothing to say about layout; the comparison is only that a style sheet as Backolon data would be nested objects, and a CSS-like DSL could be defined as grammar rather than as a preprocessor.\n",
-                "\n",
+                "CSS is a declarative styling language whose semantics live in the cascade. Backolon has nothing to say about layout; the comparison is only that a style sheet as Backolon data would be nested objects, and a CSS-like DSL could be defined as grammar rather than as a preprocessor."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## Markdown\n",
                 "\n",
                 "```markdown\n",
@@ -189,8 +224,13 @@
                 "| Comments | HTML comments `<!-- ... -->` | `## line` in code; docstrings are values, not comments |\n",
                 "| Extensibility | dialects and plugins (CommonMark, GFM, MDX) | grammar patches for code; Markdown itself is rendered by the host |\n",
                 "\n",
-                "Markdown is for documents, Backolon for programs; they meet in docstrings and in notebook-style documentation where Markdown cells sit next to runnable Backolon cells. This very page is Markdown containing Backolon -- the fence info string decides which grammar highlights it.\n",
-                "\n",
+                "Markdown is for documents, Backolon for programs; they meet in docstrings and in notebook-style documentation where Markdown cells sit next to runnable Backolon cells. This very page is Markdown containing Backolon -- the fence info string decides which grammar highlights it."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## LaTeX\n",
                 "\n",
                 "```latex\n",
@@ -205,8 +245,13 @@
                 "| Comments | `% line` | `## line` (`%` starts map/set literals and is modulo) |\n",
                 "| Computation | expansion during typesetting; errors are famously opaque | evaluation with structured errors that handlers can catch and `resume` |\n",
                 "\n",
-                "The surface echo is the backslash: LaTeX commands and Backolon reader macros (`\\name`, as in `\\rule{...}` from `core:grammar`) both dispatch on a name after a backslash. The difference is that Backolon's are grammar rules returning AST data, registered by programs, not text expansion.\n",
-                "\n",
+                "The surface echo is the backslash: LaTeX commands and Backolon reader macros (`\\name`, as in `\\rule{...}` from `core:grammar`) both dispatch on a name after a backslash. The difference is that Backolon's are grammar rules returning AST data, registered by programs, not text expansion."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## GraphQL\n",
                 "\n",
                 "```graphql\n",
@@ -225,8 +270,13 @@
                 "| Computation | field resolution on the server; client sends a document | the program computes locally, in the host |\n",
                 "| Comments | `# line` | `## line` |\n",
                 "\n",
-                "GraphQL is a query language for APIs: the document describes data to fetch, and a schema validates it. Backolon has no schema or fetch semantics; a GraphQL-like selection syntax over local objects would be a grammar patch, and the objects themselves are ordinary values.\n",
-                "\n",
+                "GraphQL is a query language for APIs: the document describes data to fetch, and a schema validates it. Backolon has no schema or fetch semantics; a GraphQL-like selection syntax over local objects would be a grammar patch, and the objects themselves are ordinary values."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## Regular expressions\n",
                 "\n",
                 "```regex\n",
@@ -240,8 +290,13 @@
                 "| Comments | `(?# ...)` in some dialects, `x` flag free-spacing in others | `## line` outside the pattern |\n",
                 "| Extensibility | fixed per engine, with flag variations | a library can add pattern syntax via grammar patch, scoped by `use` |\n",
                 "\n",
-                "Regexes are a notation, not a programming language, and every engine's dialect differs. Backolon deliberately leaves pattern syntax to libraries: the host's JS `RegExp` is reachable through interop, and a library that wants literal syntax can register a reader macro for it.\n",
-                "\n",
+                "Regexes are a notation, not a programming language, and every engine's dialect differs. Backolon deliberately leaves pattern syntax to libraries: the host's JS `RegExp` is reachable through interop, and a library that wants literal syntax can register a reader macro for it."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## Diff\n",
                 "\n",
                 "```diff\n",
@@ -260,8 +315,13 @@
                 "| Comments | none in the format; context lines start with a space | `## line` in code |\n",
                 "| Identity | lines matched by content and position | symbols (`:name`, unique `::name`) give stable identity to names |\n",
                 "\n",
-                "A diff is a data format for changes. The Backolon analogue is not textual: because code is data (quote/quasiquote), a tool can hold two forms and diff the trees, and grammar patches themselves are recorded operations a module can inspect and apply.\n",
-                "\n",
+                "A diff is a data format for changes. The Backolon analogue is not textual: because code is data (quote/quasiquote), a tool can hold two forms and diff the trees, and grammar patches themselves are recorded operations a module can inspect and apply."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## Dockerfile\n",
                 "\n",
                 "```docker\n",
@@ -279,8 +339,13 @@
                 "| Comments | `# line` | `## line` |\n",
                 "| Extensibility | BuildKit frontends and `# syntax=` directives | grammar patches and reader macros, per module |\n",
                 "\n",
-                "A Dockerfile is a build recipe interpreted by a builder. Backolon is not a build tool; the only overlap is configuration-with-steps, which in Backolon would be an ordinary program using host APIs, with audit hooks available to police side effects.\n",
-                "\n",
+                "A Dockerfile is a build recipe interpreted by a builder. Backolon is not a build tool; the only overlap is configuration-with-steps, which in Backolon would be an ordinary program using host APIs, with audit hooks available to police side effects."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## Git\n",
                 "\n",
                 "```git\n",
@@ -299,7 +364,7 @@
                 "\n",
                 "Prism's `git` grammar highlights commit logs and config. Git is a version-control system, not a language to compare semantics with; the honest comparison is that Backolon programs are text files Git can version like any other, and Backolon's own grammar patches are recorded operations -- a small, in-memory echo of a patch-based history.\n",
                 "\n",
-                "See also the [index of comparisons](/repl/?notebook=/docs/differences/index.json), and [javascript.md](/repl/?notebook=/docs/differences/javascript.json) for JSX/TSX, the markup-in-code comparison.\n"
+                "See also the [index of comparisons](/repl/?notebook=/docs/differences/index.json), and [javascript](/repl/?notebook=/docs/differences/javascript.json) for JSX/TSX, the markup-in-code comparison."
             ]
         },
         {
@@ -308,7 +373,7 @@
             "source": [
                 "---\n",
                 "\n",
-                "[All differences](/repl/?notebook=/docs/differences/index.json) | [Introduction](/repl/?notebook=/docs/introduction.json) | [Language reference](/docs/) | [JS API](/js/)\n"
+                "[All differences](/repl/?notebook=/docs/differences/index.json) | [Introduction](/repl/?notebook=/docs/introduction.json) | [Language reference](/docs/) | [JS API](/js/)"
             ]
         }
     ],

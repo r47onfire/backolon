@@ -12,6 +12,7 @@ export const icons = {
     run: '<path d="M7 4l13 8-13 8z"/>',
     stop: '<rect x="6" y="6" width="12" height="12"/>',
     reset: '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 3v5h-5"/>',
+    restartKernel: '<path d="M12 3v8"/><path d="M6.3 6.5a8 8 0 1 0 11.4 0"/>',
     runAll: '<path d="M4 4l9 8-9 8z"/><path d="M13 4l9 8-9 8z"/>',
     duplicate:
         '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/><path d="M15 12v6M12 15h6"/>',

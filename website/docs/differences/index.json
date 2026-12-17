@@ -8,7 +8,7 @@
                 "\n",
                 "Backolon is a tiny, homoiconic scripting language designed to be embedded in JavaScript/TypeScript applications. Everything is an expression; `let` binds, `fn` makes a closure, calls can be implicit, and the ternary is `c ? a : b`. Null is `()` (with `void` for undefined), comments start with `##`, and the collection literals are `[1, 2]` (list), `[k: v]` (object), `%[k: v]` (map), `%[1, 2]` (set) and `[:]` (empty map), with `#xs` for length and `xs.0` / `xs.(key)` instead of bracket indexing. Pipes (`|>`, `|?>` filter, `|*>` map, `|+>[seed]` fold), the cascade operator `..`, symbols (`:name` interned, `::name` unique), quote and quasiquote with `$` splicing, `@member` and `^super`, opt-in classes via `use import \"core:oop\"`, grammar extension via `core:grammar` and reader macros, modules with `import`/`use`/`export`, resumable `try`/`catch`, generators, tail calls, `repr`, JS host interop and audit hooks are the recurring themes of every comparison below.\n",
                 "\n",
-                "Each page has a syntax comparison table (comments, null, strings, functions, classes, collections, equality, errors, modules), key-difference bullets, and the same small program in both languages: the sum of the squares of the even numbers in `[1, 2, 3, 4]`.\n"
+                "Each page has a syntax comparison table (comments, null, strings, functions, classes, collections, equality, errors, modules), key-difference bullets, and the same small program in both languages: the sum of the squares of the even numbers in `[1, 2, 3, 4]`."
             ]
         },
         {
@@ -19,7 +19,7 @@
             "source": [
                 "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it end\n",
                 "let total = squares([1, 2, 3, 4]) |+>[0] _ + it\n",
-                "print total ## 20\n"
+                "print total ## 20"
             ]
         },
         {
@@ -30,43 +30,43 @@
                 "\n",
                 "| Language / format | Page | Headline difference |\n",
                 "| --- | --- | --- |\n",
-                "| markup (HTML/XML) | [data.md#markup-html-and-xml](data.md#markup-html-and-xml) | element trees vs nested objects; syntax as grammar patch |\n",
-                "| css | [data.md#css](data.md#css) | declarative cascade vs computed style values |\n",
-                "| clike | [c.md](/repl/?notebook=/docs/differences/c.json) | the C-like surface family, covered with C |\n",
-                "| javascript | [javascript.md](/repl/?notebook=/docs/differences/javascript.json) | the host language; prototypes, `==`, no bracket indexing |\n",
-                "| typescript | [javascript.md#typescript](javascript.md#typescript) | static types vs dynamic duck typing and grammar patches |\n",
-                "| jsx | [javascript.md#jsx-and-tsx](javascript.md#jsx-and-tsx) | compiler-owned element syntax vs library-owned grammar |\n",
-                "| tsx | [javascript.md#jsx-and-tsx](javascript.md#jsx-and-tsx) | JSX plus types, same comparison |\n",
-                "| python | [python.md](/repl/?notebook=/docs/differences/python.json) | dunders, `sorted(key:, reverse:)`, property-as-Ref, resumable errors |\n",
-                "| json | [data.md#json](data.md#json) | data subset vs literal expressions with maps/sets/symbols |\n",
-                "| bash | [bash.md](/repl/?notebook=/docs/differences/bash.json) | text pipelines between processes vs value pipes between expressions |\n",
-                "| markdown | [data.md#markdown](data.md#markdown) | documents vs docstrings and notebook cells |\n",
-                "| yaml | [data.md#yaml](data.md#yaml) | indentation config vs explicit literals that can compute |\n",
-                "| toml | [data.md#toml](data.md#toml) | deliberately inexpressive config vs config as a program |\n",
-                "| ini | [data.md#ini](data.md#ini) | minimal sections vs one defined literal syntax |\n",
-                "| rust | [rust.md](/repl/?notebook=/docs/differences/rust.json) | ownership and `Result` vs GC, thrown errors and `resume` |\n",
-                "| c | [c.md](/repl/?notebook=/docs/differences/c.json) | manual memory and preprocessor vs managed values and grammar patches |\n",
-                "| cpp | [cpp.md](/repl/?notebook=/docs/differences/cpp.json) | templates/RAII vs runtime dunders and patchable classes |\n",
-                "| csharp | [csharp.md](/repl/?notebook=/docs/differences/csharp.json) | LINQ and declared properties vs pipes and property-as-Ref |\n",
-                "| java | [java.md](/repl/?notebook=/docs/differences/java.json) | everything in a class vs opt-in `class` expressions |\n",
-                "| kotlin | [kotlin.md](/repl/?notebook=/docs/differences/kotlin.json) | null safety and extension functions vs grammar extension |\n",
-                "| go | [go.md](/repl/?notebook=/docs/differences/go.json) | error returns and goroutines vs resumable errors and tasks |\n",
-                "| sql | [sql.md](/repl/?notebook=/docs/differences/sql.json) | declarative relations and `NULL` logic vs pipes over values |\n",
-                "| regex | [data.md#regular-expressions](data.md#regular-expressions) | pattern notation vs library/reader-macro syntax |\n",
-                "| diff | [data.md#diff](data.md#diff) | textual patches vs ASTs as data |\n",
-                "| markup-templating | [data.md#markup-templating](data.md#markup-templating) | code in text vs values spliced into code (quasiquote) |\n",
-                "| php | [php.md](/repl/?notebook=/docs/differences/php.json) | one array type and loose `==` vs split literals, strict value equality |\n",
-                "| ruby | [ruby.md](/repl/?notebook=/docs/differences/ruby.json) | blocks and symbols vs macro/block/reference parameters |\n",
-                "| lua | [lua.md](/repl/?notebook=/docs/differences/lua.json) | the embeddable cousin: tables/metatables vs split literals/dunders |\n",
-                "| haskell | [haskell.md](/repl/?notebook=/docs/differences/haskell.json) | purity, laziness and typeclasses vs eager duck-typed scripting |\n",
-                "| swift | [swift.md](/repl/?notebook=/docs/differences/swift.json) | optionals and value types vs `()`/`void` and reference semantics |\n",
-                "| latex | [data.md#latex](data.md#latex) | expansion macros vs grammar-dispatched reader macros |\n",
-                "| docker | [data.md#dockerfile](data.md#dockerfile) | build recipes vs programs with host APIs |\n",
-                "| git | [data.md#git](data.md#git) | versioned snapshots vs live values and recorded grammar patches |\n",
-                "| graphql | [data.md#graphql](data.md#graphql) | schema-checked selection sets vs member access and pipes |\n",
-                "| powershell | [powershell.md](/repl/?notebook=/docs/differences/powershell.json) | object pipelines of cmdlets vs value pipes of expressions |\n",
+                "| markup (HTML/XML) | [data](/repl/?notebook=/docs/differences/data.json) | element trees vs nested objects; syntax as grammar patch |\n",
+                "| css | [data](/repl/?notebook=/docs/differences/data.json) | declarative cascade vs computed style values |\n",
+                "| clike | [c](/repl/?notebook=/docs/differences/c.json) | the C-like surface family, covered with C |\n",
+                "| javascript | [javascript](/repl/?notebook=/docs/differences/javascript.json) | the host language; prototypes, `==`, no bracket indexing |\n",
+                "| typescript | [javascript](/repl/?notebook=/docs/differences/javascript.json) | static types vs dynamic duck typing and grammar patches |\n",
+                "| jsx | [javascript](/repl/?notebook=/docs/differences/javascript.json) | compiler-owned element syntax vs library-owned grammar |\n",
+                "| tsx | [javascript](/repl/?notebook=/docs/differences/javascript.json) | JSX plus types, same comparison |\n",
+                "| python | [python](/repl/?notebook=/docs/differences/python.json) | dunders, `sorted(key:, reverse:)`, property-as-Ref, resumable errors |\n",
+                "| json | [data](/repl/?notebook=/docs/differences/data.json) | data subset vs literal expressions with maps/sets/symbols |\n",
+                "| bash | [bash](/repl/?notebook=/docs/differences/bash.json) | text pipelines between processes vs value pipes between expressions |\n",
+                "| markdown | [data](/repl/?notebook=/docs/differences/data.json) | documents vs docstrings and notebook cells |\n",
+                "| yaml | [data](/repl/?notebook=/docs/differences/data.json) | indentation config vs explicit literals that can compute |\n",
+                "| toml | [data](/repl/?notebook=/docs/differences/data.json) | deliberately inexpressive config vs config as a program |\n",
+                "| ini | [data](/repl/?notebook=/docs/differences/data.json) | minimal sections vs one defined literal syntax |\n",
+                "| rust | [rust](/repl/?notebook=/docs/differences/rust.json) | ownership and `Result` vs GC, thrown errors and `resume` |\n",
+                "| c | [c](/repl/?notebook=/docs/differences/c.json) | manual memory and preprocessor vs managed values and grammar patches |\n",
+                "| cpp | [cpp](/repl/?notebook=/docs/differences/cpp.json) | templates/RAII vs runtime dunders and patchable classes |\n",
+                "| csharp | [csharp](/repl/?notebook=/docs/differences/csharp.json) | LINQ and declared properties vs pipes and property-as-Ref |\n",
+                "| java | [java](/repl/?notebook=/docs/differences/java.json) | everything in a class vs opt-in `class` expressions |\n",
+                "| kotlin | [kotlin](/repl/?notebook=/docs/differences/kotlin.json) | null safety and extension functions vs grammar extension |\n",
+                "| go | [go](/repl/?notebook=/docs/differences/go.json) | error returns and goroutines vs resumable errors and tasks |\n",
+                "| sql | [sql](/repl/?notebook=/docs/differences/sql.json) | declarative relations and `NULL` logic vs pipes over values |\n",
+                "| regex | [data](/repl/?notebook=/docs/differences/data.json) | pattern notation vs library/reader-macro syntax |\n",
+                "| diff | [data](/repl/?notebook=/docs/differences/data.json) | textual patches vs ASTs as data |\n",
+                "| markup-templating | [data](/repl/?notebook=/docs/differences/data.json) | code in text vs values spliced into code (quasiquote) |\n",
+                "| php | [php](/repl/?notebook=/docs/differences/php.json) | one array type and loose `==` vs split literals, strict value equality |\n",
+                "| ruby | [ruby](/repl/?notebook=/docs/differences/ruby.json) | blocks and symbols vs macro/block/reference parameters |\n",
+                "| lua | [lua](/repl/?notebook=/docs/differences/lua.json) | the embeddable cousin: tables/metatables vs split literals/dunders |\n",
+                "| haskell | [haskell](/repl/?notebook=/docs/differences/haskell.json) | purity, laziness and typeclasses vs eager duck-typed scripting |\n",
+                "| swift | [swift](/repl/?notebook=/docs/differences/swift.json) | optionals and value types vs `()`/`void` and reference semantics |\n",
+                "| latex | [data](/repl/?notebook=/docs/differences/data.json) | expansion macros vs grammar-dispatched reader macros |\n",
+                "| docker | [data](/repl/?notebook=/docs/differences/data.json) | build recipes vs programs with host APIs |\n",
+                "| git | [data](/repl/?notebook=/docs/differences/data.json) | versioned snapshots vs live values and recorded grammar patches |\n",
+                "| graphql | [data](/repl/?notebook=/docs/differences/data.json) | schema-checked selection sets vs member access and pipes |\n",
+                "| powershell | [powershell](/repl/?notebook=/docs/differences/powershell.json) | object pipelines of cmdlets vs value pipes of expressions |\n",
                 "\n",
-                "The language list is the set bundled for syntax highlighting in the docs REPL (`website/repl/prism_shim.ts`): every name there appears above, with JavaScript/TypeScript/JSX/TSX sharing a page, `clike` covered with C, and the data and notation formats grouped in [data.md](/repl/?notebook=/docs/differences/data.json).\n"
+                "The language list is the set bundled for syntax highlighting in the docs REPL (`website/repl/prism_shim.ts`): every name there appears above, with JavaScript/TypeScript/JSX/TSX sharing a page, `clike` covered with C, and the data and notation formats grouped in [data](/repl/?notebook=/docs/differences/data.json)."
             ]
         },
         {
@@ -75,7 +75,7 @@
             "source": [
                 "---\n",
                 "\n",
-                "[All differences](/repl/?notebook=/docs/differences/index.json) | [Introduction](/repl/?notebook=/docs/introduction.json) | [Language reference](/docs/) | [JS API](/js/)\n"
+                "[All differences](/repl/?notebook=/docs/differences/index.json) | [Introduction](/repl/?notebook=/docs/introduction.json) | [Language reference](/docs/) | [JS API](/js/)"
             ]
         }
     ],

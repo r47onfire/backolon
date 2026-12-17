@@ -6,8 +6,13 @@
             "source": [
                 "# Backolon vs Python\n",
                 "\n",
-                "Backolon borrows a visible amount from Python -- dunder protocols, `sorted(key:, reverse:)`, docstrings, generators, `property`, seedable `core:random` -- but it is an expression language with an extensible grammar, JS-style prototypes underneath, and no indentation, bracket indexing or identity keyword.\n",
-                "\n",
+                "Backolon borrows a visible amount from Python -- dunder protocols, `sorted(key:, reverse:)`, docstrings, generators, `property`, seedable `core:random` -- but it is an expression language with an extensible grammar, JS-style prototypes underneath, and no indentation, bracket indexing or identity keyword."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## Syntax at a glance\n",
                 "\n",
                 "| Topic | Backolon | Python |\n",
@@ -20,8 +25,13 @@
                 "| Collections | `[1, 2]` list, `[k: v]` object, `%[k: v]` map, `%[1, 2]` set, `[:]` empty map; `#xs` length; `xs.0`, `xs.(key)` | `[1, 2]` list, `{\"k\": v}` dict, `{1, 2}` set, `(1, 2)` tuple; `len(xs)`, `xs[0]`, `xs[key]` |\n",
                 "| Equality | `==` value equality (via `__eq__`); `x is pred` is `pred(x)` | `==` value equality, `is` identity |\n",
                 "| Errors | `try ... catch e = SomeError do ... end end`; handlers can `resume(v)` | `try: ... except E as e: ...`, `raise`; no resume |\n",
-                "| Modules | `import \"core:math\"`, `use` also applies grammar patches, `export let` | `import mod`, `from mod import name`; syntax is fixed |\n",
-                "\n",
+                "| Modules | `import \"core:math\"`, `use` also applies grammar patches, `export let` | `import mod`, `from mod import name`; syntax is fixed |"
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## Key differences\n",
                 "\n",
                 "- Everything is an expression: `let`, `if ... then ... else ... end`, `try`, loops and blocks all produce values, and the last expression of a body is its result -- there is no separate statement grammar and no `return` keyword (`return` is an ordinary injected function, called like any other).\n",
@@ -33,13 +43,18 @@
                 "- It is an embeddable scripting language for a JavaScript/TypeScript host: host objects interoperate through the same operators and dunder protocols as script values, and audit hooks (`core:sys`) let the host or the script observe property access, JS calls and loop iterations.\n",
                 "- Python-like surface: `__dunder__` protocols, `property` as a Ref, `sorted` with `key`/`reverse`, `core:math`/`core:random`/`core:sort`, docstrings and `repr`.\n",
                 "- Not Python: `()` and `void` are two absence values, `is` flips a predicate rather than testing identity, and `#xs` replaces `len(xs)`.\n",
-                "- Classes come from `use import \"core:oop\"`, are expressions, construct with `C::()` (JS `new`), and search multiple parents depth-first with patchable parents.\n",
-                "\n",
+                "- Classes come from `use import \"core:oop\"`, are expressions, construct with `C::()` (JS `new`), and search multiple parents depth-first with patchable parents."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## The same program\n",
                 "\n",
                 "Sum of the squares of the even numbers in `[1, 2, 3, 4]`, which is 20.\n",
                 "\n",
-                "Backolon:\n"
+                "Backolon:"
             ]
         },
         {
@@ -50,7 +65,7 @@
             "source": [
                 "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it end\n",
                 "let total = squares([1, 2, 3, 4]) |+>[0] _ + it\n",
-                "print total ## 20\n"
+                "print total ## 20"
             ]
         },
         {
@@ -65,13 +80,18 @@
                 "\n",
                 "total = sum(squares([1, 2, 3, 4]))\n",
                 "print(total)  # 20\n",
-                "```\n",
-                "\n",
+                "```"
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## Where Backolon is Python-like\n",
                 "\n",
                 "- **Dunder protocols.** Behavior is duck-typed through `__call__`, `__new__`,\n",
                 "  `__getattribute__`, `__add__`, `__eq__`, `__iter__`/`__next__` and friends,\n",
-                "  and ordinary objects can grow them at runtime:\n"
+                "  and ordinary objects can grow them at runtime:"
             ]
         },
         {
@@ -82,7 +102,7 @@
             "source": [
                 "let counter = [n: 40]\n",
                 "counter.__add__ = fn(other) @n + other end\n",
-                "print counter + 2\n"
+                "print counter + 2"
             ]
         },
         {
@@ -91,7 +111,7 @@
             "source": [
                 "- **`sorted` with `key` and `reverse`**, stable, returning a new list; the\n",
                 "  input is not changed. Keyword arguments generally use a colon where Python\n",
-                "  uses `=`:\n"
+                "  uses `=`:"
             ]
         },
         {
@@ -101,7 +121,7 @@
             "outputs": [],
             "source": [
                 "print sorted([\"bb\", \"a\"], key: fn(s) #s end)\n",
-                "print sorted([3, 1, 2], reverse: yes)\n"
+                "print sorted([3, 1, 2], reverse: yes)"
             ]
         },
         {
@@ -109,7 +129,7 @@
             "metadata": {},
             "source": [
                 "- **Docstrings**: a lambda's or class body's first literal string is its\n",
-                "  `__doc__`, and `repr` produces a round-trippable representation:\n"
+                "  `__doc__`, and `repr` produces a round-trippable representation:"
             ]
         },
         {
@@ -117,7 +137,7 @@
             "execution_count": null,
             "metadata": {},
             "outputs": [],
-            "source": ["print repr([1, \"a\", ()])\n"]
+            "source": ["print repr([1, \"a\", ()])"]
         },
         {
             "cell_type": "markdown",
@@ -125,7 +145,7 @@
             "source": [
                 "- **Generators** with `yield`, `range`, `enumerate`, `zip`, `map`, `filter`,\n",
                 "  `sum`, `min`, `max` -- though `yield` is a builtin function you call, and a\n",
-                "  generator function is spelled `gen fn(...)`:\n"
+                "  generator function is spelled `gen fn(...)`:"
             ]
         },
         {
@@ -137,7 +157,7 @@
                 "let count = gen fn(n)\n",
                 "    for i = range(n) do yield i end\n",
                 "end\n",
-                "print [...count(3)]\n"
+                "print [...count(3)]"
             ]
         },
         {
@@ -149,7 +169,7 @@
                 "  syntax when you `use` it, and a property is a duck-typed Ref\n",
                 "  (`__get__`/`__set__`/`__del__`) stored as an ordinary class attribute.\n",
                 "- **Standard library shape**: `core:math`, `core:random` (seedable) and\n",
-                "  `core:sort` mirror the Python modules of the same names:\n"
+                "  `core:sort` mirror the Python modules of the same names:"
             ]
         },
         {
@@ -161,7 +181,7 @@
                 "let math = import \"core:math\"\n",
                 "let random = import \"core:random\"\n",
                 "random.seed(42)\n",
-                "print [math.floor(1.7), random.random() >= 0]\n"
+                "print [math.floor(1.7), random.random() >= 0]"
             ]
         },
         {
@@ -169,7 +189,7 @@
             "metadata": {},
             "source": [
                 "- **Audit hooks** in the spirit of PEP 578: `core:sys` exposes\n",
-                "  `add_audit_hook`, called on property access, JS calls and loop iterations:\n"
+                "  `add_audit_hook`, called on property access, JS calls and loop iterations:"
             ]
         },
         {
@@ -182,7 +202,7 @@
                 "let seen = []\n",
                 "sys.add_audit_hook(fn(event, payload) seen += [event] end)\n",
                 "sys.audit(\"my_event\", 1)\n",
-                "print seen\n"
+                "print seen"
             ]
         },
         {
@@ -200,7 +220,7 @@
                 "  distinct, where Python has only `None`.\n",
                 "- **No bracket indexing and no `len()`.** `xs.0`, `xs.(key)` and `#xs`.\n",
                 "  Dicts split in two: `[k: v]` is a prototype-based object, `%[k: v]` is a\n",
-                "  real map, `%[1, 2]` a set, `[:]` the empty map:\n"
+                "  real map, `%[1, 2]` a set, `[:]` the empty map:"
             ]
         },
         {
@@ -213,7 +233,7 @@
                 "let obj = [name: \"Ada\", age: 36]\n",
                 "let m = %[`a: 1, `b: 2]\n",
                 "let s = %[1, 2, 2, 3]\n",
-                "print [xs.0, obj.name, m.(\"a\"), #xs, #s]\n"
+                "print [xs.0, obj.name, m.(\"a\"), #xs, #s]"
             ]
         },
         {
@@ -221,7 +241,7 @@
             "execution_count": null,
             "metadata": {},
             "outputs": [],
-            "source": ["let empty = [:]\n", "print empty\n"]
+            "source": ["let empty = [:]\n", "print empty"]
         },
         {
             "cell_type": "markdown",
@@ -230,7 +250,7 @@
                 "- **Classes are expressions and JS-constructible.** `let Point = class(Base)\n",
                 "  ... end`, construct with `Point::(3, 4)` (plain JS `new`), `@x` for the\n",
                 "  receiver, `^name` for `super().name`, multiple inheritance searched\n",
-                "  depth-first with patchable parents:\n"
+                "  depth-first with patchable parents:"
             ]
         },
         {
@@ -246,7 +266,7 @@
                 "    let doubled = property(fn() @x * 2 end)\n",
                 "end\n",
                 "let p = Point::(3, 4)\n",
-                "print [p.norm2(), p.doubled, isinstance(p, Point)]\n"
+                "print [p.norm2(), p.doubled, isinstance(p, Point)]"
             ]
         },
         {
@@ -254,7 +274,7 @@
             "metadata": {},
             "source": [
                 "- **Errors can resume** instead of only unwinding, and `throw` requires an\n",
-                "  error value:\n"
+                "  error value:"
             ]
         },
         {
@@ -264,7 +284,7 @@
             "outputs": [],
             "source": [
                 "let answer = try missing_name + 1 catch e = NameError do resume(41) end end\n",
-                "print answer\n"
+                "print answer"
             ]
         },
         {
@@ -273,7 +293,7 @@
             "metadata": {},
             "outputs": [],
             "source": [
-                "try throw ValueError::(\"bad\") catch e = ValueError do print \"caught\" end end\n"
+                "try throw ValueError::(\"bad\") catch e = ValueError do print \"caught\" end end"
             ]
         },
         {
@@ -284,7 +304,7 @@
                 "  shapes: `print \"hi\"`, `xs |?> it % 2 == 0 |*> it * it`, folds with\n",
                 "  `|+>[seed]`. There are no comprehensions in the stock grammar -- but a\n",
                 "  library could add them, which is the deepest difference: **the grammar is\n",
-                "  extensible by programs**, via `core:grammar`, reader macros and `use`:\n"
+                "  extensible by programs**, via `core:grammar`, reader macros and `use`:"
             ]
         },
         {
@@ -297,7 +317,7 @@
                 "g.grammar().shout = \\rule{ kw(\"shout\") \":\" expr }\n",
                 "g.grammar().block_expr += g.before(g.rule_selector(\"strong_block\"), \\rule{ shout })\n",
                 "let answer = shout: 1 + 2\n",
-                "print answer\n"
+                "print answer"
             ]
         },
         {
@@ -305,7 +325,7 @@
             "metadata": {},
             "source": [
                 "- **Homoiconicity**: quote and quasiquote give you the AST as data; Python\n",
-                "  has `ast` as a library, not as syntax:\n"
+                "  has `ast` as a library, not as syntax:"
             ]
         },
         {
@@ -317,7 +337,7 @@
                 "let x = 2\n",
                 "let form = { 1 + $x }\n",
                 "print form()\n",
-                "print `name\n"
+                "print `name"
             ]
         },
         {
@@ -325,7 +345,7 @@
             "metadata": {},
             "source": [
                 "- **Reference parameters** give a callee a pointer to an assignable location,\n",
-                "  something Python deliberately does not offer:\n"
+                "  something Python deliberately does not offer:"
             ]
         },
         {
@@ -337,7 +357,7 @@
                 "let inc = fn(&r) *r += 1 end\n",
                 "let o = [n: 41]\n",
                 "inc(o.n)\n",
-                "print o.n\n"
+                "print o.n"
             ]
         },
         {
@@ -345,7 +365,7 @@
             "metadata": {},
             "source": [
                 "- **Tail calls** are guaranteed not to grow the stack, where CPython raises\n",
-                "  `RecursionError`:\n"
+                "  `RecursionError`:"
             ]
         },
         {
@@ -355,7 +375,7 @@
             "outputs": [],
             "source": [
                 "let loop = fn(n, acc = 0) n == 0 ? acc : loop(n - 1, acc + 1) end\n",
-                "print loop(100000)\n"
+                "print loop(100000)"
             ]
         },
         {
@@ -364,7 +384,7 @@
             "source": [
                 "- **Modules**: `import \"core:math\"` returns the module, `export let` marks an\n",
                 "  export, and `use` additionally applies the module's grammar patches to the\n",
-                "  importer. Destructuring covers both lists and objects:\n"
+                "  importer. Destructuring covers both lists and objects:"
             ]
         },
         {
@@ -372,7 +392,7 @@
             "execution_count": null,
             "metadata": {},
             "outputs": [],
-            "source": ["export let answer = 42\n", "print answer\n"]
+            "source": ["export let answer = 42\n", "print answer"]
         },
         {
             "cell_type": "code",
@@ -382,7 +402,7 @@
             "source": [
                 "let [a, b] = [1, 2]\n",
                 "let [`name:, `age:] = [name: \"Ada\", age: 36]\n",
-                "print [a, b, name, age]\n"
+                "print [a, b, name, age]"
             ]
         },
         {
@@ -394,14 +414,14 @@
                 "let total = 0\n",
                 "for x = [1, 2, 3] do total += x end\n",
                 "print total\n",
-                "print 1 < 2 ? \"yes\" : \"no\"\n"
+                "print 1 < 2 ? \"yes\" : \"no\""
             ]
         },
         {
             "cell_type": "markdown",
             "metadata": {},
             "source": [
-                "See also the [index of comparisons](/repl/?notebook=/docs/differences/index.json).\n"
+                "See also the [index of comparisons](/repl/?notebook=/docs/differences/index.json)."
             ]
         },
         {
@@ -410,7 +430,7 @@
             "source": [
                 "---\n",
                 "\n",
-                "[All differences](/repl/?notebook=/docs/differences/index.json) | [Introduction](/repl/?notebook=/docs/introduction.json) | [Language reference](/docs/) | [JS API](/js/)\n"
+                "[All differences](/repl/?notebook=/docs/differences/index.json) | [Introduction](/repl/?notebook=/docs/introduction.json) | [Language reference](/docs/) | [JS API](/js/)"
             ]
         }
     ],

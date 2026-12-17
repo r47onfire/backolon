@@ -10,8 +10,13 @@
                 "environment, in the style of Jupyter. Code cells run Backolon; markdown\n",
                 "cells hold prose. Everything -- cells, sources, and saved outputs -- is\n",
                 "kept in the URL hash, so a notebook is shareable by copying the address\n",
-                "bar, and exportable as a `.bknb` file.\n",
-                "\n",
+                "bar, and exportable as a `.bknb` file."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## Cells\n",
                 "\n",
                 "- Enter adds a line; Ctrl+Enter runs the cell. Running the last cell\n",
@@ -37,8 +42,13 @@
                 "  stop button, or Ctrl+C (when no text is selected). Long-running cells\n",
                 "  yield to the page periodically, so the notebook stays responsive.\n",
                 "- The traceback verbosity select controls how much of the stack an error\n",
-                "  shows.\n",
-                "\n",
+                "  shows."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## Markdown cells\n",
                 "\n",
                 "Markdown cells render GitHub-flavored markdown: tables, task lists,\n",
@@ -54,8 +64,13 @@
                 "(or Enter on the rendered cell) edits it again, and running a markdown\n",
                 "cell just renders it. If the first cell is markdown with a level-1\n",
                 "heading, that heading becomes the browser tab title, so documentation\n",
-                "notebooks title themselves.\n",
-                "\n",
+                "notebooks title themselves."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## Sharing: the URL hash\n",
                 "\n",
                 "The notebook state lives in the URL hash as a compressed serialization:\n",
@@ -67,8 +82,13 @@
                 "notebook, outputs included; opening it restores the cells with their\n",
                 "saved outputs shown under a \"saved output\" note. Saved output is not\n",
                 "re-run: the environment starts fresh, and cells produce live output\n",
-                "only when run again.\n",
-                "\n",
+                "only when run again."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## Loading from a URL: ?notebook=\n",
                 "\n",
                 "`/repl?notebook=<url>` fetches a notebook file (`.bknb` or `.ipynb`\n",
@@ -85,8 +105,13 @@
                 "hash takes over as usual. If the fetch or parse fails, the notebook\n",
                 "opens with a markdown cell explaining the error, plus a fresh code\n",
                 "cell. Edits made while the notebook is still loading are not clobbered\n",
-                "when it arrives.\n",
-                "\n",
+                "when it arrives."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## .bknb files: import and export\n",
                 "\n",
                 "Export downloads `notebook.bknb`: the same nbformat JSON the hash\n",
@@ -99,8 +124,13 @@
                 "session is not the untouched default. Hand-written notebooks are fine:\n",
                 "cells without a `cell_type` are treated as code, and outputs that do\n",
                 "not match the expected shapes are dropped rather than breaking the\n",
-                "load.\n",
-                "\n",
+                "load."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## Undo and redo\n",
                 "\n",
                 "Notebook undo/redo is browser history. Every notebook state is a\n",
@@ -114,7 +144,7 @@
                 "output\" note appearing -- and only genuinely changed cells are\n",
                 "recreated from the saved state. The kernel environment is not rewound;\n",
                 "this is undo for the notebook document, not time travel for variables,\n",
-                "so re-run cells if the environment and the document disagree.\n"
+                "so re-run cells if the environment and the document disagree."
             ]
         },
         {
@@ -123,7 +153,7 @@
             "source": [
                 "---\n",
                 "\n",
-                "[Introduction](/repl/?notebook=/docs/introduction.json) | [Differences](/repl/?notebook=/docs/differences/index.json) | [Language reference](/docs/) | [JS API](/js/)\n"
+                "[Introduction](/repl/?notebook=/docs/introduction.json) | [Differences](/repl/?notebook=/docs/differences/index.json) | [Language reference](/docs/) | [JS API](/js/)"
             ]
         }
     ],

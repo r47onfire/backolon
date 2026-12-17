@@ -17,8 +17,13 @@
                 "Two of the modules also carry grammar patches, applied with `use`\n",
                 "rather than `import`: `core:oop` (the `class` syntax) and\n",
                 "`core:grammar` (the `\\rule{...}` metagrammar). See\n",
-                "[Extending the grammar](/repl/?notebook=/docs/grammar-extension.json).\n",
-                "\n",
+                "[Extending the grammar](/repl/?notebook=/docs/grammar-extension.json)."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## core:builtins\n",
                 "\n",
                 "In scope in every module. Alongside the language forms, it provides:\n",
@@ -28,7 +33,7 @@
                 "  `use(module)` for grammar patches. `export` declares a module's\n",
                 "  exports; only exported names are visible from outside.\n",
                 "- Host I/O: `print(...data, to: stream)` and `input(prompt, from)`,\n",
-                "  which call the host's hooks (see [Embedding](/repl/?notebook=/docs/embedding.json)).\n",
+                "  which call the host's hooks (see [Embedding](/js/documents/embedding.html)).\n",
                 "- Generators: `gen(fn)` turns a function into a generator function,\n",
                 "  `yield(value)` yields from one, and `yield from(iterable)` yields\n",
                 "  each item. An iterator's `__next__` returns the `Ellipsis` singleton\n",
@@ -48,7 +53,7 @@
                 "- The sequence and numeric helpers written in Backolon itself:\n",
                 "  `range`, `enumerate`, `zip`, `reversed`, `sorted`, `map`, `filter`,\n",
                 "  `all`, `any`, `sum`, `min`, `max`, `abs`, `divmod`, `ord`, `repr`.\n",
-                "  `sorted(iterable, key, reverse)` is merge sort from `core:sort`.\n"
+                "  `sorted(iterable, key, reverse)` is merge sort from `core:sort`."
             ]
         },
         {
@@ -59,7 +64,7 @@
             "source": [
                 "let xs = [3, 1, 2]\n",
                 "[sorted(xs), sum(xs), [...range(1, 4)], [...enumerate(\"ab\")],\n",
-                " repr([1, \"a\"]), bool([]), callable(print), abs(-2), divmod(7, 3)]\n"
+                " repr([1, \"a\"]), bool([]), callable(print), abs(-2), divmod(7, 3)]"
             ]
         },
         {
@@ -69,7 +74,7 @@
                 "This evaluates to\n",
                 "`[[1, 2, 3], 6, [1, 2, 3], [[0, \"a\"], [1, \"b\"]], '[1, \"a\"]', false, true, 2, [2, 1]]`.\n",
                 "Note `bool([])` is false: `false`, `null`, `void`, zero, and empty\n",
-                "containers are falsy. And:\n"
+                "containers are falsy. And:"
             ]
         },
         {
@@ -80,7 +85,7 @@
             "source": [
                 "[map(fn(x) x * 2 end, [1, 2]), filter(fn(x) x > 1 end, [1, 2]),\n",
                 " [...zip([1, 2], \"ab\")], reversed([1, 2]), min([3, 1]), max([3, 1]),\n",
-                " all([yes, 1]), any([no, 0])]\n"
+                " all([yes, 1]), any([no, 0])]"
             ]
         },
         {
@@ -90,8 +95,13 @@
                 "This evaluates to\n",
                 "`[[2, 4], [2], [[1, \"a\"], [2, \"b\"]], [2, 1], 1, 3, true, false]`.\n",
                 "`range`, `enumerate`, and `zip` are generators; spread them with\n",
-                "`[...]` or drive them with `for`.\n",
-                "\n",
+                "`[...]` or drive them with `for`."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## core:math\n",
                 "\n",
                 "The JavaScript `Math` functions under snake_case names, plus constants.\n",
@@ -104,7 +114,7 @@
                 "`imul`, the variadic `hypot`, `max`, and `min`, and the predicates\n",
                 "`is_nan`, `is_finite`, and `is_inf`. Angles are radians. Arguments must\n",
                 "be numbers; a non-number is a `TypeError`. (`abs` is a builtin, not\n",
-                "here.)\n"
+                "here.)"
             ]
         },
         {
@@ -115,7 +125,7 @@
             "source": [
                 "let math = import \"core:math\"\n",
                 "[math.floor(1.7), math.ceil(1.2), math.sqrt(16), math.hypot(3, 4),\n",
-                " math.is_nan(math.nan), math.pi > 3.14, math.max(1, 9, 3)]\n"
+                " math.is_nan(math.nan), math.pi > 3.14, math.max(1, 9, 3)]"
             ]
         },
         {
@@ -123,8 +133,13 @@
             "metadata": {},
             "source": [
                 "This evaluates to `[1, 2, 4, 5, true, true, 9]`. Test for `nan` with\n",
-                "`is_nan`: it compares unequal to everything, including itself.\n",
-                "\n",
+                "`is_nan`: it compares unequal to everything, including itself."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## core:random\n",
                 "\n",
                 "A seedable module-level random source and the usual operations.\n",
@@ -140,7 +155,7 @@
                 "(in place, returns the list), `sample(population, k)` (k distinct\n",
                 "items, population unchanged), `chance(p)` (true with probability p),\n",
                 "and `weighted_choice(items)` (a list of `[item, weight]` pairs, a map,\n",
-                "or a record of weights by name; weight 0 is never chosen).\n"
+                "or a record of weights by name; weight 0 is never chosen)."
             ]
         },
         {
@@ -153,7 +168,7 @@
                 "random.seed 42\n",
                 "let xs = [1, 2, 3, 4]\n",
                 "[random.randint(1, 6), random.choice(\"abc\"), random.sample(xs, 2),\n",
-                " random.shuffle(xs), xs]\n"
+                " random.shuffle(xs), xs]"
             ]
         },
         {
@@ -163,8 +178,13 @@
                 "Seeded, this is reproducible: it evaluates to\n",
                 "`[5, \"b\", [3, 2], [3, 2, 1, 4], [3, 2, 1, 4]]` on every run. Note\n",
                 "`shuffle` mutates `xs` in place -- slice first for a shuffled copy --\n",
-                "while `sample` leaves its population alone.\n",
-                "\n",
+                "while `sample` leaves its population alone."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## core:sort\n",
                 "\n",
                 "Sorting algorithms written in Backolon: `mergesort`, `insertion_sort`,\n",
@@ -175,7 +195,7 @@
                 "the comparison rather than reversing the finished list, so the stable\n",
                 "algorithms (`mergesort`, `insertion_sort`) keep equal items in their\n",
                 "original order in both directions. The builtin `sorted` is\n",
-                "`mergesort`.\n"
+                "`mergesort`."
             ]
         },
         {
@@ -187,20 +207,25 @@
                 "let sort = import \"core:sort\"\n",
                 "[sort.mergesort([3, 1, 2]), sort.quicksort([3, 1, 2], reverse: yes),\n",
                 " sort.insertion_sort([\"bb\", \"a\"], key: fn(s) #s end),\n",
-                " sort.heapsort([3, 1, 2])]\n"
+                " sort.heapsort([3, 1, 2])]"
             ]
         },
         {
             "cell_type": "markdown",
             "metadata": {},
             "source": [
-                "This evaluates to `[[1, 2, 3], [3, 2, 1], [\"a\", \"bb\"], [1, 2, 3]]`.\n",
-                "\n",
+                "This evaluates to `[[1, 2, 3], [3, 2, 1], [\"a\", \"bb\"], [1, 2, 3]]`."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## core:oop\n",
                 "\n",
                 "Classes. Importing gives `super`, `property`, `classmethod`,\n",
                 "`staticmethod`, `isinstance`, and `issubclass`; the `class` syntax\n",
-                "itself is grammar patches, so it needs `use`:\n"
+                "itself is grammar patches, so it needs `use`:"
             ]
         },
         {
@@ -220,7 +245,7 @@
                 "    let norm2 = fn() super().norm2() + @z * @z end\n",
                 "end\n",
                 "let p = Point3::(3, 4, 12)\n",
-                "[p.norm2(), isinstance(p, Point), issubclass(Point3, Point), Point.__doc__]\n"
+                "[p.norm2(), isinstance(p, Point), issubclass(Point3, Point), Point.__doc__]"
             ]
         },
         {
@@ -257,15 +282,25 @@
                 "  shares one function object instead of a bound wrapper per instance.\n",
                 "- `isinstance(obj, cls)` and `issubclass(a, b)` accept a class or a\n",
                 "  list of classes, and work for JavaScript classes too. A class counts\n",
-                "  as a subclass of itself.\n",
-                "\n",
+                "  as a subclass of itself."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## core:grammar\n",
                 "\n",
                 "Script-level grammar patching: `grammar()` rule handles,\n",
                 "`register_reader_macro`, the Nebula combinator factories, and the\n",
                 "`\\rule{...}` metagrammar that `use`ing the module installs. It has its\n",
-                "own guide: [Extending the grammar](/repl/?notebook=/docs/grammar-extension.json).\n",
-                "\n",
+                "own guide: [Extending the grammar](/repl/?notebook=/docs/grammar-extension.json)."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
                 "## core:sys\n",
                 "\n",
                 "Host and implementation information, plus the script side of audit\n",
@@ -283,7 +318,7 @@
                 "  report. Test membership with `in`.\n",
                 "- `add_audit_hook(hook)` and `audit(event, payload)`: register a script\n",
                 "  audit hook, and raise an audit event. See\n",
-                "  [Embedding](embedding.md#audit-hooks) for the event list.\n"
+                "  [Embedding](/repl/?notebook=/docs/differences/embedding.json) for the event list."
             ]
         },
         {
@@ -294,7 +329,7 @@
             "source": [
                 "let sys = import \"core:sys\"\n",
                 "[sys.implementation.name, sys.byteorder, \"backolon\" in sys.features,\n",
-                " sys.modules has \"core:sys\"]\n"
+                " sys.modules has \"core:sys\"]"
             ]
         },
         {
@@ -302,7 +337,9 @@
             "metadata": {},
             "source": [
                 "On a little-endian host this evaluates to\n",
-                "`[\"backolon\", \"little\", true, true]`. Audit hooks from script code:\n"
+                "`[\"backolon\", \"little\", true, true]`. Audit hooks from script code:\n",
+                "\n",
+                "Hooks fire on `loop_check` too, so a hook that records every event would append to `log` while `repr(log)` is still iterating it -- filter to the events you care about:\n"
             ]
         },
         {
@@ -313,9 +350,11 @@
             "source": [
                 "let sys = import \"core:sys\"\n",
                 "let log = []\n",
-                "sys.add_audit_hook(fn(event, payload) log.push [event, payload] end)\n",
+                "sys.add_audit_hook(fn(event, payload)\n",
+                "    if event == \"my_event\" then log.push [event, payload]\n",
+                "end)\n",
                 "sys.audit(\"my_event\", 123)\n",
-                "log\n"
+                "log"
             ]
         },
         {
@@ -323,7 +362,7 @@
             "metadata": {},
             "source": [
                 "This evaluates to `[[\"my_event\", 123]]`. A hook that throws vetoes the\n",
-                "operation that raised the event -- here, `eval`:\n"
+                "operation that raised the event -- here, `eval`:"
             ]
         },
         {
@@ -334,15 +373,15 @@
             "source": [
                 "let sys = import \"core:sys\"\n",
                 "sys.add_audit_hook(fn(event, payload)\n",
-                "    if event == \"eval\" then throw ValueError::() end\n",
+                "    if event == \"eval\" then throw ValueError::()\n",
                 "end)\n",
-                "try eval(\"1 + 1\") catch ValueError do \"blocked\" end\n"
+                "try eval(\"1 + 1\") catch ValueError do \"blocked\" end"
             ]
         },
         {
             "cell_type": "markdown",
             "metadata": {},
-            "source": ["This evaluates to `\"blocked\"`.\n"]
+            "source": ["This evaluates to `\"blocked\"`."]
         },
         {
             "cell_type": "markdown",
@@ -350,7 +389,7 @@
             "source": [
                 "---\n",
                 "\n",
-                "[Introduction](/repl/?notebook=/docs/introduction.json) | [Differences](/repl/?notebook=/docs/differences/index.json) | [Language reference](/docs/) | [JS API](/js/)\n"
+                "[Introduction](/repl/?notebook=/docs/introduction.json) | [Differences](/repl/?notebook=/docs/differences/index.json) | [Language reference](/docs/) | [JS API](/js/)"
             ]
         }
     ],

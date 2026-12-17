@@ -19,7 +19,7 @@
                 "`try` completes with the handler block's value -- or calls\n",
                 "`resume(value)`, and the operation continues as if it had produced\n",
                 "`value`. Only when no handler matches does the error unwind as an\n",
-                "exception.\n"
+                "exception."
             ]
         },
         {
@@ -34,7 +34,7 @@
                 "    throw ValueError::()\n",
                 "catch ValueError\n",
                 "    42\n",
-                "end\n"
+                "end"
             ],
             "outputs": [
                 {
@@ -52,7 +52,7 @@
                 "This evaluates to 42. The catch clause selects by error class; naming\n",
                 "the error (`catch e = NameError`) also binds it in the handler block,\n",
                 "where `e.message` is the message key and `e.offense` is the array of\n",
-                "values that caused the error:\n"
+                "values that caused the error:"
             ]
         },
         {
@@ -80,7 +80,7 @@
             "source": [
                 "This evaluates to `\"missing_name\"`. Handlers are tried in source order,\n",
                 "and a handler for a base class catches subclass errors, so\n",
-                "`catch e = BackolonError` is the ordinary catch-all:\n"
+                "`catch e = BackolonError` is the ordinary catch-all:"
             ]
         },
         {
@@ -88,7 +88,7 @@
             "execution_count": 3,
             "source": [
                 "[try throw(KeyError::()) catch e = BackolonError do \"lookup\" end end,\n",
-                " try 1 catch e = NameError do 2 end else 3 end]\n"
+                " try 1 catch e = NameError do 2 end else 3 end]"
             ],
             "outputs": [
                 {
@@ -105,7 +105,7 @@
             "source": [
                 "This evaluates to `[\"lookup\", 3]`. The `else` block runs only when the\n",
                 "try body succeeds, and its value is the try's value; `finally` runs\n",
-                "either way, including when an error is handled:\n"
+                "either way, including when an error is handled:"
             ]
         },
         {
@@ -149,7 +149,7 @@
                 "handler block runs before any `finally` blocks between the error site\n",
                 "and the `try` unwind. The `finally` blocks still run, on the way out,\n",
                 "once the handler has decided the error is handled (or not at all, if\n",
-                "the handler resumes).\n"
+                "the handler resumes)."
             ]
         },
         {
@@ -189,7 +189,7 @@
                 "proceeds. `resume()` with no argument resumes with `null`. Resuming\n",
                 "works across function boundaries -- the handler can supply the value\n",
                 "for a failure deep inside a call -- and for `throw` itself, where the\n",
-                "resume value is the value of the `throw` call:\n"
+                "resume value is the value of the `throw` call:"
             ]
         },
         {
@@ -237,8 +237,12 @@
                 "machinery. Construct errors with the error classes and `::()`,\n",
                 "optionally with a message key and offense:\n",
                 "`throw KeyError::(\"backolon.eval.no_key\", [map, key])`. Throwing\n",
-                "something that is not a `BaseBackolonError` is a `TypeError`.\n",
-                "\n",
+                "something that is not a `BaseBackolonError` is a `TypeError`."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
                 "## The error hierarchy\n",
                 "\n",
                 "All error classes are builtins, in scope everywhere:\n",
@@ -274,7 +278,7 @@
                 "directly from `BaseBackolonError`. Ordinary error handling can\n",
                 "therefore use `BackolonError` as a catch-all without swallowing\n",
                 "interrupts. Catch `BaseBackolonError` only if you really mean\n",
-                "everything.\n"
+                "everything."
             ]
         },
         {
@@ -315,7 +319,7 @@
                 "From the host, unhandled errors escape as `BaseBackolonError` instances\n",
                 "with `message`, `offense`, `traceback`, and possibly `children` (for\n",
                 "composite errors) and `cause`; see\n",
-                "[Embedding Backolon](embedding.md#running-code).\n"
+                "[Embedding Backolon](/repl/?notebook=/docs/differences/embedding.json)."
             ]
         },
         {
@@ -323,7 +327,7 @@
             "source": [
                 "---\n",
                 "\n",
-                "[Introduction](/repl/?notebook=/docs/introduction.json) | [Differences](/repl/?notebook=/docs/differences/index.json) | [Language reference](/docs/) | [JS API](/js/)\n"
+                "[Introduction](/repl/?notebook=/docs/introduction.json) | [Differences](/repl/?notebook=/docs/differences/index.json) | [Language reference](/docs/) | [JS API](/js/)"
             ]
         }
     ]

@@ -58,19 +58,29 @@ class ReplVM extends BackolonVM {
     }
 }
 
-export const vm = new ReplVM();
+export let vm: ReplVM;
 export let replModule: Module;
 /** Cell sources and results */
 export let inArray: (string | null)[] = [null];
 export let outArray: any[] = [null];
-export const initializeModule = () => {
+/**
+ * Fresh kernel: a new VM, not just a new repl module. Script audit hooks live
+ * in a private field of the VM, imported modules in its cache, and grammar
+ * extensions / mutated builtins hang off its builtin modules, so only a new VM
+ * clears all of that (Jupyter's restart-kernel semantics). Importers read
+ * vm/replModule/In/Out through the live bindings, so swapping them here is
+ * enough; the caller must make sure no cell is still running on the old VM, or
+ * it would write its result into the fresh In/Out when it finishes.
+ */
+export const resetKernel = () => {
+    vm = new ReplVM();
     replModule = vm.createAndCacheModule(new URL("repl:main"), null);
     inArray = [null];
     outArray = [null];
     replModule.reserve("In", inArray);
     replModule.reserve("Out", outArray);
 };
-initializeModule();
+resetKernel();
 
 /** Source of every cell run, by the URL its code ran under, for tracebacks. */
 export const sources = new Map<string, string>();

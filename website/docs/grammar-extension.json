@@ -19,7 +19,7 @@
                 "file parses (module files and `evalText` parse one statement at a time,\n",
                 "so a `use` near the top takes effect from the next statement on), and\n",
                 "they do not affect any other module's parse state. A frozen\n",
-                "(precompiled `.bk.json`) module cannot `use` -- that is a `RuntimeError`.\n"
+                "(precompiled `.bk.json`) module cannot `use` -- that is a `RuntimeError`."
             ]
         },
         {
@@ -30,7 +30,7 @@
                 "let answer = shout: 1\n",
                 "```\n",
                 "\n",
-                "(The `test:///` library above is illustrative -- in a real project it is your own module file.)\n"
+                "(The `test:///` library above is illustrative -- in a real project it is your own module file.)"
             ]
         },
         {
@@ -51,8 +51,12 @@
                 "3. Reader macros (`\\name ...`), registered with `register_reader_macro`.\n",
                 "\n",
                 "The host can also record patches from JavaScript; see\n",
-                "[Embedding Backolon](embedding.md#grammar-patches-from-the-host).\n",
-                "\n",
+                "[Embedding Backolon](/repl/?notebook=/docs/differences/embedding.json)."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
                 "## core:grammar\n",
                 "\n",
                 "Nothing is in scope until imported: `let g = import \"core:grammar\"`.\n",
@@ -93,7 +97,7 @@
                 "`sameline`, `nothing`, `yes`, `try_`, `die` -- each documented in the\n",
                 "[Nebula documentation](https://r47onfire.github.io/nebula/). For\n",
                 "example, a `shout:` form that ignores its expression and evaluates to\n",
-                "42, hooked into `block_expr` before the `strong_block` alternative:\n"
+                "42, hooked into `block_expr` before the `strong_block` alternative:"
             ]
         },
         {
@@ -125,7 +129,7 @@
                 "\n",
                 "A run handler that evaluates its child -- here the last named child,\n",
                 "since condensation leaves only named children (the keyword and blanks\n",
-                "are gone):\n"
+                "are gone):"
             ]
         },
         {
@@ -152,7 +156,7 @@
             "source": [
                 "`answer` is 42.\n",
                 "\n",
-                "The smaller operations, in one go:\n"
+                "The smaller operations, in one go:"
             ]
         },
         {
@@ -187,8 +191,12 @@
                 "is strict; use `override` to replace), `backolon.grammar.no_such_rule`,\n",
                 "`backolon.grammar.no_alternative`,\n",
                 "`backolon.grammar.ambiguous_alternative`, and\n",
-                "`backolon.grammar.last_alternative`.\n",
-                "\n",
+                "`backolon.grammar.last_alternative`."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
                 "## The \\rule{...} metagrammar\n",
                 "\n",
                 "`use`ing `core:grammar` also installs a reader macro, `\\rule{...}`,\n",
@@ -199,7 +207,7 @@
                 "primaries -- a string literal (`lit`), a name (a rule reference),\n",
                 "`kw(\"x\")`/`op(\"x\")`/`lit(\"x\")`/`rule(name)` calls, or a grouped\n",
                 "`( alt )`. There are no run/doc hooks in the metagrammar; an entry\n",
-                "needing those is written as a record with `\\rule{...}` as its `def`.\n"
+                "needing those is written as a record with `\\rule{...}` as its `def`."
             ]
         },
         {
@@ -226,7 +234,7 @@
             "source": [
                 "With no run handler, the default evaluates the last named child, so\n",
                 "`answer` is 3 here (contrast the explicit `run: fn(node) 42 end` above).\n",
-                "Alternation, grouping, and postfix work as expected:\n"
+                "Alternation, grouping, and postfix work as expected:"
             ]
         },
         {
@@ -254,8 +262,12 @@
                 "`answer` is 9. Importing `core:grammar` alone does not install\n",
                 "`\\rule{...}` -- the metagrammar is itself grammar patches recorded on\n",
                 "the `core:grammar` module, so it arrives with `use`, like any other\n",
-                "syntax module.\n",
-                "\n",
+                "syntax module."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
                 "## Reader macros\n",
                 "\n",
                 "`register_reader_macro(name, entry)` registers a TeX-style\n",
@@ -273,7 +285,7 @@
                 "(`backolon.syntax.fatal`, \"unknown reader macro\") highlighted at the\n",
                 "backslash.\n",
                 "\n",
-                "A library module defining `\\twice`:\n"
+                "A library module defining `\\twice`:"
             ]
         },
         {
@@ -295,7 +307,7 @@
         },
         {
             "cell_type": "markdown",
-            "source": ["and a module using it:\n"]
+            "source": ["and a module using it:"]
         },
         {
             "cell_type": "markdown",
@@ -305,7 +317,7 @@
                 "let answer = \\twice 1 + 2\n",
                 "```\n",
                 "\n",
-                "(The `test:///` library above is illustrative -- in a real project it is your own module file.)\n"
+                "(The `test:///` library above is illustrative -- in a real project it is your own module file.)"
             ]
         },
         {
@@ -313,8 +325,12 @@
             "source": [
                 "`answer` is 42. Reader macros need no braces and no particular\n",
                 "following syntax -- the macro's own rule decides. They also work in\n",
-                "quasiquote/template position, since they are ordinary grammar.\n",
-                "\n",
+                "quasiquote/template position, since they are ordinary grammar."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
                 "## How use() composes\n",
                 "\n",
                 "- Patches apply in declaration order, and `use`ing several syntax\n",
@@ -327,7 +343,7 @@
                 "- Because patches are recorded on the module that declares them, a\n",
                 "  syntax module needs no special packaging: any `.bk` file that calls\n",
                 "  `grammar()` or `register_reader_macro` at load time is one, and its\n",
-                "  importers opt in with `use`.\n"
+                "  importers opt in with `use`."
             ]
         },
         {
@@ -335,7 +351,7 @@
             "source": [
                 "---\n",
                 "\n",
-                "[Introduction](/repl/?notebook=/docs/introduction.json) | [Differences](/repl/?notebook=/docs/differences/index.json) | [Language reference](/docs/) | [JS API](/js/)\n"
+                "[Introduction](/repl/?notebook=/docs/introduction.json) | [Differences](/repl/?notebook=/docs/differences/index.json) | [Language reference](/docs/) | [JS API](/js/)"
             ]
         }
     ]
