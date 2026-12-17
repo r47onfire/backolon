@@ -4,6 +4,7 @@ import { callValue } from "../runtime/call";
 import type { Context } from "../runtime/context";
 import type { Env } from "../runtime/env";
 import { Return } from "../runtime/lambda";
+import { ControlExtent, type ControlToken } from "../runtime/signal";
 import type { TaskGen } from "../runtime/vm";
 import { Identifier, prototypeDefaults } from "../utils";
 import { Builtin, NO_ARGS_SIG } from "./builtin_function";
@@ -100,7 +101,7 @@ export class TailCall extends Wrapper {
          * collected -- ends the whole trampoline with the returned value. A
          * forwarding form's TailCall has no token.
          */
-        readonly returnToken?: symbol,
+        readonly returnToken?: ControlToken,
     ) {
         super(ctx);
     }
@@ -109,6 +110,10 @@ export class TailCall extends Wrapper {
         // value now): evaluate the body here, whitelisting MacroWrapper as a
         // lambda body evaluation always has, and catch this invocation's own
         // return. A return for some outer invocation is not ours to catch.
+        // This invocation's extent: a stored `return` goes stale the
+        // moment unwrapping finishes, however it finishes.
+        if (this.returnToken !== undefined)
+            this.returnToken.extent = new ControlExtent();
         try {
             return yield* ctx.task.eval(
                 this.form,
@@ -123,6 +128,9 @@ export class TailCall extends Wrapper {
             )
                 return e.value;
             throw e;
+        } finally {
+            if (this.returnToken?.extent !== undefined)
+                this.returnToken.extent.alive = false;
         }
     }
 }

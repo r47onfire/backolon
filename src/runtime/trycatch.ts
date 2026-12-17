@@ -10,8 +10,7 @@ import type { Identifier } from "../utils";
 import { BLOCK_SIG } from "./block";
 import { callValue } from "./call";
 import type { Context } from "./context";
-import { gensym } from "./env";
-import { Signal } from "./signal";
+import { ControlExtent, ControlToken, Signal } from "./signal";
 import type { TaskGen } from "./vm";
 
 export interface TryCatchHandler {
@@ -24,7 +23,7 @@ export interface TryCatchHandler {
      * handled and the try completes with the block's value. Internal handlers
      * (the `with` form's `__exit__` presentation) have no tag.
      */
-    tag?: symbol;
+    tag?: ControlToken;
     /** The name the error is bound to in the handler block, if any. */
     name?: Identifier;
 }
@@ -37,7 +36,7 @@ export interface TryCatchHandler {
  */
 export class Handled extends Signal {
     constructor(
-        tag: symbol,
+        tag: ControlToken,
         readonly value: any,
     ) {
         super(tag);
@@ -47,7 +46,7 @@ export class Handled extends Signal {
 /** Thrown by a handler block's `resume`: resumes the error site. */
 class Resume extends Signal {
     constructor(
-        tag: symbol,
+        tag: ControlToken,
         readonly value: any,
     ) {
         super(tag);
@@ -99,6 +98,22 @@ export const upgradeError = (e: unknown): BaseBackolonError | Signal =>
             });
 
 /**
+ * Call a non-local exit function (`return`/`break`/`continue`): while its
+ * extent is alive, throw its signal; once the function call or loop it belongs
+ * to has finished, it is a catchable runtime error at the call site instead --
+ * these are not first-class continuations. A handler that resumes makes the
+ * exit call return the resume value.
+ */
+export function* exitControl(
+    ctx: Context,
+    token: ControlToken,
+    makeSignal: () => Signal,
+): TaskGen<any> {
+    if (!token.alive) return yield* handleError(ctx, token.staleError());
+    throw makeSignal();
+}
+
+/**
  * Throws an error into Backolon code, without unwinding the call stack, so that
  * error handlers can decide what happens: a `try` handler block that calls its
  * injected `resume(value)` resumes the error site with that value; a block that
@@ -128,9 +143,14 @@ export function* handleError(
                 true,
             );
         const tag = entry.tag;
-        const resumeTag = gensym("resume");
-        const resume = new Builtin((_c: Context, args: any[]) => {
-            throw new Resume(resumeTag, args[0] ?? null);
+        const resumeTag = new ControlToken("resume", "error handler");
+        resumeTag.extent = new ControlExtent();
+        const resume = new Builtin(function* (c: Context, args: any[]) {
+            return yield* exitControl(
+                c,
+                resumeTag,
+                () => new Resume(resumeTag, args[0] ?? null),
+            );
         }, ARGUMENTS_SIG);
         try {
             const value = yield* runHandlerBlock(rest, entry, error, resume);
@@ -140,6 +160,8 @@ export function* handleError(
         } catch (e) {
             if (e instanceof Resume && e.tag === resumeTag) return e.value;
             throw e;
+        } finally {
+            resumeTag.extent.alive = false;
         }
     }
     throw error;

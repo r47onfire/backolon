@@ -138,3 +138,86 @@ test("tail call through pipe and logical operators", () => {
         evalIn(vm, "let count = fn(n) n > 0 && count(n - 1) end; count(20000)"),
     ).toBeFalse();
 }, 30000);
+
+test("stored return called after the function returned is a runtime error", () => {
+    const vm = makeVM();
+    expect(() =>
+        evalIn(
+            vm,
+            ["let ret", "let f = fn() ret = return", "f()", "ret()"].join(
+                "\n",
+            ),
+        ),
+    ).toThrow("backolon.eval.stale_control");
+    // catchable at the call site, with a traceback
+    expect(
+        evalIn(
+            vm,
+            [
+                "let ret2",
+                "let g = fn() ret2 = return",
+                "g()",
+                "try ret2() catch e = RuntimeError do e.message end end",
+            ].join("\n"),
+        ),
+    ).toBe("backolon.eval.stale_control");
+    // a handler may resume it, making the stale call return the value
+    expect(
+        evalIn(
+            vm,
+            [
+                "let ret3",
+                "let h = fn() ret3 = return",
+                "h()",
+                "try ret3() catch RuntimeError do resume(5) end end",
+            ].join("\n"),
+        ),
+    ).toBe(5);
+});
+
+test("stored break/continue/resume called after their extent ended", () => {
+    const vm = makeVM();
+    expect(() =>
+        evalIn(
+            vm,
+            "let b\nwhile true do b = fn(v) break(v) end; break() end\nb(1)",
+        ),
+    ).toThrow("backolon.eval.stale_control");
+    expect(() =>
+        evalIn(vm, "let c\nfor x = [1] do c = continue end\nc()"),
+    ).toThrow("backolon.eval.stale_control");
+    expect(() =>
+        evalIn(
+            vm,
+            [
+                "let r",
+                "try throw(ValueError::()) catch e = ValueError do r = resume; 1 end end",
+                "r(2)",
+            ].join("\n"),
+        ),
+    ).toThrow("backolon.eval.stale_control");
+    // break from a nested call while the loop is alive still works
+    expect(
+        evalIn(
+            vm,
+            "let b2\nlet f = fn() b2(9) end\nwhile true do b2 = fn(v) break(v) end; f() end",
+        ),
+    ).toBe(9);
+});
+
+test("stored return called while its generator is parked", () => {
+    const vm = makeVM();
+    // through the real task driver, which converts the escaped signal
+    expect(() =>
+        vm.evalStr(
+            [
+                "let ret",
+                "let g = gen(fn() do ret = return; yield 1; 2 end)()",
+                "g.__next__()",
+                "ret()",
+            ].join("\n"),
+            undefined,
+            true,
+        ),
+    ).toThrow("backolon.eval.stale_control");
+});

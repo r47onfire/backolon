@@ -9,7 +9,7 @@ loop that collected its token from a TailCall, or the TailCall's own unwrap)
 catches it and yields the value.
 *extends `Signal`*
 ```ts
-constructor(tag: symbol, value: any): Return
+constructor(tag: ControlToken, value: any): Return
 ```
 **Properties:**
 - `stackTraceLimit: number` — The `Error.stackTraceLimit` property specifies the number of stack frames
@@ -22,7 +22,8 @@ will affect any stack trace captured _after_ the value has been changed.
 If set to a non-number value, or set to a negative number, stack traces will
 not capture any frames.
 - `value: any`
-- `tag: symbol`
+- `traceback: LinkedList<StackTreeNode>` (optional) — Traceback at the throw site, for a signal that escapes its extent.
+- `tag: ControlToken`
 - `name: string`
 - `message: string`
 - `stack: string` (optional)
@@ -73,3 +74,6 @@ function c() {
 a();
 ```
 - `prepareStackTrace(err: Error, stackTraces: CallSite[]): any`
+- `staleError(): RuntimeError | undefined` — If this signal escaped every extent that could catch it (a stored
+`return` called while its generator is parked, say), the runtime error it
+should surface as instead of a raw Javascript stack.

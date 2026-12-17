@@ -32,6 +32,7 @@ import { createRandomModule } from "./stdlib/core/random";
 import { createSortModule } from "./stdlib/core/sort";
 import { createSysModule } from "./stdlib/core/sys";
 import { TaskEvents } from "./taskEvents";
+import { ControlExtent, ControlToken, Signal } from "./signal";
 import { handleError, upgradeError } from "./trycatch";
 
 /**
@@ -471,8 +472,12 @@ export class Task extends EventDispatcher<TaskEvents> {
                     : this.gen.next(value);
         } catch (e) {
             this.done = true;
-            this.emit("error", e as BaseBackolonError);
-            throw e;
+            // A control signal that escaped every extent that could catch
+            // it (a stored `return` called while its generator is parked)
+            // surfaces as a runtime error, not a raw Javascript stack.
+            const error = e instanceof Signal ? (e.staleError() ?? e) : e;
+            this.emit("error", error as BaseBackolonError);
+            throw error;
         }
         if (outcome.done) {
             this.done = true;
@@ -561,12 +566,22 @@ export class Task extends EventDispatcher<TaskEvents> {
         let currentWrappers = wrappers;
         // Weak, so a recursion where the return function handles are not stored
         // don't build up in here and OOM.
-        const returnTokens = new WeakSet<symbol>();
+        let returnTokens = new WeakSet<ControlToken>();
+        // The extent every token this loop collects points at. Ending it
+        // makes all of those invocations' stored `return` functions stale
+        // at once; a fresh extent (and token set) serves whatever this
+        // loop trampolines next, e.g. a macro expansion.
+        let extent = new ControlExtent();
+        const endExtent = () => {
+            extent.alive = false;
+            extent = new ControlExtent();
+            returnTokens = new WeakSet();
+        };
         let lambdaCallerCtx: Context | undefined;
         let tailFunctionName: string | undefined;
         let tailBaseTraceback: Context["traceback"] | undefined;
         const collectedReturn = (e: unknown) =>
-            e instanceof Return && returnTokens.has(e.tag)
+            e instanceof Return && returnTokens.has(e.tag as ControlToken)
                 ? { value: e.value }
                 : undefined;
         formLoop: for (;;) {
@@ -619,12 +634,18 @@ export class Task extends EventDispatcher<TaskEvents> {
                 );
             } catch (e) {
                 const returned = collectedReturn(e);
+                // Either way the invocations this loop trampolined are
+                // over: a collected return ends them, and anything else
+                // unwinds through them.
+                endExtent();
                 if (!returned) {
                     const error = upgradeError(e);
                     // the innermost eval frame to see the error knows the
                     // traceback it was raised with; outer frames must not
                     // overwrite it
                     if (error instanceof BaseBackolonError)
+                        error.traceback ??= currentCtx.traceback;
+                    if (error instanceof Signal)
                         error.traceback ??= currentCtx.traceback;
                     throw error;
                 }
@@ -634,6 +655,7 @@ export class Task extends EventDispatcher<TaskEvents> {
                 try {
                     if (x instanceof TailCall) {
                         if (x.returnToken !== undefined) {
+                            x.returnToken.extent = extent;
                             returnTokens.add(x.returnToken);
                             lambdaCallerCtx ??= currentCtx;
                             if (x.ctx?.traceback) {
@@ -666,6 +688,11 @@ export class Task extends EventDispatcher<TaskEvents> {
                         currentCtx = currentCtx.setEnv(x.env);
                         continue formLoop;
                     }
+                    // Not a tail call: every invocation this loop
+                    // trampolined has finished, so their stored `return`
+                    // functions are stale from here on (a macro expansion
+                    // below is caller code, not function body).
+                    endExtent();
                     if (x instanceof MacroWrapper) x.name ??= tailFunctionName;
                     if (isWrapper(x)) {
                         // the wrapper carries its producing form's context
@@ -710,9 +737,12 @@ export class Task extends EventDispatcher<TaskEvents> {
                     return x;
                 } catch (e) {
                     const returned = collectedReturn(e);
+                    endExtent();
                     if (!returned) {
                         const error = upgradeError(e);
                         if (error instanceof BaseBackolonError)
+                            error.traceback ??= currentCtx.traceback;
+                        if (error instanceof Signal)
                             error.traceback ??= currentCtx.traceback;
                         throw error;
                     }

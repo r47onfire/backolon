@@ -158,8 +158,8 @@ scope -- `break`, `continue`, and a try-handler's `resume` work the same way --
 they are ordinary values, passed around and called like anything else. (They are
 not full first-class continuations; storing a function call's `return` somewhere
 and then calling it after the function has already returned will not magically
-jump back into that invocation as a continuation would; it simply causes the
-Backolon interpreter to die a very horrible death.)
+jump back into that invocation as a continuation would; it just throws an
+error.)
 
 The VM emits audit events (property reads and writes, JavaScript calls, loop
 iterations), and scripts or hosts can register hooks with `sys.add_audit_hook`

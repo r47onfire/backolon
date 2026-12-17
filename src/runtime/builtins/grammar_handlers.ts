@@ -44,8 +44,9 @@ import { Env, gensym } from "../env";
 import { getIterator, iterateAll, lazyIterate, nextItem } from "../iterate";
 import { Lambda, THIS_KEY } from "../lambda";
 import { currentModule, LazyBuiltinModule } from "../modules/module";
-import { Signal } from "../signal";
+import { ControlExtent, ControlToken, Signal } from "../signal";
 import {
+    exitControl,
     Handled,
     handleError,
     runThrownHandler,
@@ -1308,7 +1309,7 @@ export const ifImpl: FormImpl = function* (ctx, node) {
  */
 class Break extends Signal {
     constructor(
-        tag: symbol,
+        tag: ControlToken,
         readonly value: any,
     ) {
         super(tag);
@@ -1322,24 +1323,52 @@ class Continue extends Signal {}
  * shared by all its iterations, so names declared in the body persist across
  * iterations but not past the loop.
  */
-const loopEnv = (ctx: Context, tag: symbol): Env =>
+const loopEnv = (
+    ctx: Context,
+    breakTag: ControlToken,
+    continueTag: ControlToken,
+): Env =>
     new Env(
         [ctx.env],
-        new Map([
+        new Map<Identifier, any>([
             [
                 "break",
-                new Builtin((_ctx: any, arg) => {
-                    throw new Break(tag, arg);
+                new Builtin(function* (ctx: Context, arg) {
+                    return yield* exitControl(
+                        ctx,
+                        breakTag,
+                        () => new Break(breakTag, arg),
+                    );
                 }, ONE_ARG_OPT_SIG),
             ],
             [
                 "continue",
-                new Builtin<any, any>(() => {
-                    throw new Continue(tag);
+                new Builtin<any, any>(function* (
+                    ctx: Context,
+                    ..._args: any[]
+                ) {
+                    return yield* exitControl(
+                        ctx,
+                        continueTag,
+                        () => new Continue(continueTag),
+                    );
                 }, NO_ARGS_SIG),
             ],
         ]),
     );
+
+/**
+ * One loop execution's break/continue tokens, sharing an extent that ends when
+ * the loop does: stored handles called afterwards are stale.
+ */
+const loopTags = () => {
+    const extent = new ControlExtent();
+    const breakTag = new ControlToken("break", "loop");
+    const continueTag = new ControlToken("continue", "loop");
+    breakTag.extent = extent;
+    continueTag.extent = extent;
+    return { extent, breakTag, continueTag };
+};
 
 /**
  * `while cond ... end`: re-evaluates the condition before each iteration; the
@@ -1348,8 +1377,8 @@ const loopEnv = (ctx: Context, tag: symbol): Env =>
  */
 export const whileImpl: FormImpl = function* (ctx, node) {
     const { 0: condNode, 1: body } = node.children!;
-    const tag = gensym("while");
-    const bodyCtx = ctx.setEnv(loopEnv(ctx, tag));
+    const { extent, breakTag, continueTag } = loopTags();
+    const bodyCtx = ctx.setEnv(loopEnv(ctx, breakTag, continueTag));
     let result: any = null;
     let iterations = 0;
     try {
@@ -1358,13 +1387,15 @@ export const whileImpl: FormImpl = function* (ctx, node) {
             try {
                 result = yield* ctx.task.eval(body!, bodyCtx, []);
             } catch (e) {
-                if (e instanceof Continue && e.tag === tag) continue;
+                if (e instanceof Continue && e.tag === continueTag) continue;
                 throw e;
             }
         }
     } catch (e) {
-        if (e instanceof Break && e.tag === tag) return e.value;
+        if (e instanceof Break && e.tag === breakTag) return e.value;
         throw e;
+    } finally {
+        extent.alive = false;
     }
     return result;
 };
@@ -1381,8 +1412,8 @@ export const forImpl: FormImpl = function* (ctx, node) {
     const { 0: pattern, 1: iterableNode } = header!.children!;
     const iterable = yield* ctx.task.eval(iterableNode!, ctx, []);
     const iterator = yield* getIterator(ctx, iterable);
-    const tag = gensym("for");
-    const bodyCtx = ctx.setEnv(loopEnv(ctx, tag));
+    const { extent, breakTag, continueTag } = loopTags();
+    const bodyCtx = ctx.setEnv(loopEnv(ctx, breakTag, continueTag));
     let result: any = null;
     let iterations = 0;
     try {
@@ -1394,13 +1425,15 @@ export const forImpl: FormImpl = function* (ctx, node) {
             try {
                 result = yield* ctx.task.eval(body!, bodyCtx, []);
             } catch (e) {
-                if (e instanceof Continue && e.tag === tag) continue;
+                if (e instanceof Continue && e.tag === continueTag) continue;
                 throw e;
             }
         }
     } catch (e) {
-        if (e instanceof Break && e.tag === tag) return e.value;
+        if (e instanceof Break && e.tag === breakTag) return e.value;
         throw e;
+    } finally {
+        extent.alive = false;
     }
     return result;
 };
@@ -1541,7 +1574,7 @@ export const mapPipeImpl: FormImpl = function* (ctx, node) {
 /** Thrown by a `with` handler when `__exit__` suppresses an error. */
 class Suppress extends Signal {
     constructor(
-        tag: symbol,
+        tag: ControlToken,
         readonly value: any,
     ) {
         super(tag);
@@ -1589,7 +1622,7 @@ export const withImpl: FormImpl = function* (ctx, node) {
     const callExit = function* (c: Context, error: any) {
         return yield* callValue(c, exit, manager, [error], true);
     };
-    const tag = gensym("with");
+    const tag = new ControlToken("exit handler", "with block");
     const presented = new WeakSet<object>();
     const handler: TryCatchHandler = {
         cls: BaseBackolonError as TryCatchHandler["cls"],
@@ -1970,7 +2003,7 @@ export const trycatchImpl: FormImpl = function* (ctx, node) {
     let elseBody: CSTNode<any> | undefined;
     let finallyBody: CSTNode<any> | undefined;
     const handlers: TryCatchHandler[] = [];
-    const tag = gensym("try");
+    const tag = new ControlToken("trycatch resume", "trycatch handler");
     for (let i = 1; i < children.length; i++) {
         const child = children[i]!;
         if (child.type === "trycatch_else") {

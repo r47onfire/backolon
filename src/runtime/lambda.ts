@@ -17,8 +17,9 @@ import {
     prototypeDefaults,
 } from "../utils";
 import type { Context } from "./context";
-import { Env, gensym } from "./env";
-import { Signal } from "./signal";
+import { Env } from "./env";
+import { ControlToken, Signal } from "./signal";
+import { exitControl } from "./trycatch";
 import type { BackolonVM, TaskGen } from "./vm";
 
 /**
@@ -35,7 +36,7 @@ export const THIS_KEY = Symbol("@this");
  */
 export class Return extends Signal {
     constructor(
-        tag: symbol,
+        tag: ControlToken,
         readonly value: any,
     ) {
         super(tag);
@@ -100,12 +101,16 @@ export class Lambda
         if (kwRest !== undefined) bindings.set(kwRest, realArgs[i++]);
         // Every invocation gets a `return` function of its own, tagged with
         // the invocation, that abandons the body with a value.
-        const tag = gensym("return");
+        const tag = new ControlToken("return", "function call");
         if (!this[IS_INTERNAL]) {
             bindings.set(
                 "return",
-                new Builtin((_ctx: Context, args: any[]) => {
-                    throw new Return(tag, args.length > 0 ? args[0] : null);
+                new Builtin(function* (ctx: Context, args: any[]) {
+                    return yield* exitControl(
+                        ctx,
+                        tag,
+                        () => new Return(tag, args.length > 0 ? args[0] : null),
+                    );
                 }, ARGUMENTS_SIG),
             );
         }
