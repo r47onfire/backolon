@@ -64,9 +64,7 @@
                 "| docker | [data](/repl/?notebook=/docs/differences/data.json) | build recipes vs programs with host APIs |\n",
                 "| git | [data](/repl/?notebook=/docs/differences/data.json) | versioned snapshots vs live values and recorded grammar patches |\n",
                 "| graphql | [data](/repl/?notebook=/docs/differences/data.json) | schema-checked selection sets vs member access and pipes |\n",
-                "| powershell | [powershell](/repl/?notebook=/docs/differences/powershell.json) | object pipelines of cmdlets vs value pipes of expressions |\n",
-                "\n",
-                "The language list is the set bundled for syntax highlighting in the docs REPL (`website/repl/prism_shim.ts`): every name there appears above, with JavaScript/TypeScript/JSX/TSX sharing a page, `clike` covered with C, and the data and notation formats grouped in [data](/repl/?notebook=/docs/differences/data.json)."
+                "| powershell | [powershell](/repl/?notebook=/docs/differences/powershell.json) | object pipelines of cmdlets vs value pipes of expressions |"
             ]
         },
         {

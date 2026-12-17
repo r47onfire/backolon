@@ -6,7 +6,7 @@
             "source": [
                 "# Backolon vs Bash\n",
                 "\n",
-                "Bash is a shell: a command language where programs, pipelines and text streams are the values. Backolon is an embeddable scripting language where expressions, objects and ASTs are the values. The pipe is the shared idea, and it means something different in each. PowerShell, the other shell in the bundled set, has its own page: [powershell](/repl/?notebook=/docs/differences/powershell.json)."
+                "Bash is a shell: a command language where programs, pipelines and text streams are the values. Backolon is an embeddable scripting language where expressions, objects and ASTs are the values. The pipe is the shared idea, and it means something different in each. PowerShell, the other shell, has [its own page](/repl/?notebook=/docs/differences/powershell.json)."
             ]
         },
         {
