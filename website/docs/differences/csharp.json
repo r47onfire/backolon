@@ -20,11 +20,11 @@
                 "| Comments | `## line`, `##[[ block ##]]` | `// line`, `/* block */`, `///` doc comments |\n",
                 "| Null / absence | `()` is null; `void` is undefined | `null`; nullable value types `int?`, `?.` and `??` |\n",
                 "| Strings | `\"hi \\\\(name)\"` interpolation, `'single'` too | `\"hi\"`, interpolated `$\"hi {name}\"`, verbatim `@\"...\"` |\n",
-                "| Functions | `let f = fn(x, y = 1) x + y end`; implicit call `f 1` | `int F(int x) => x;`, lambdas `x => x + 1`, local functions |\n",
+                "| Functions | `let f = fn(x, y = 1) x + y`; implicit call `f 1` | `int F(int x) => x;`, lambdas `x => x + 1`, local functions |\n",
                 "| Classes | opt-in: `use import \"core:oop\"`, then `class(Base) ... end`, construct `C::()` | `class Point : Base { ... }`, construct `new Point(3, 4)`; records, structs, interfaces |\n",
                 "| Collections | `[1, 2]` list, `[k: v]` object, `%[k: v]` map, `%[1, 2]` set, `[:]` empty map; `#xs` length; `xs.0`, `xs.(key)` | `List<T>`, `Dictionary<K, V>`, `HashSet<T>`; `xs.Count`, `xs[0]` |\n",
                 "| Equality | `==` value equality (via `__eq__`); `x is pred` is `pred(x)` | `==` overloadable, reference equality for classes by default; `Equals` |\n",
-                "| Errors | `try ... catch e = SomeError do ... end end`; handlers can `resume(v)` | `try`/`catch`/`finally`, `throw`; no resume |\n",
+                "| Errors | `try ... catch e = SomeError ... end`; handlers can `resume(v)` | `try`/`catch`/`finally`, `throw`; no resume |\n",
                 "| Modules | `import \"core:math\"`, `use` also applies grammar patches, `export let` | namespaces and assemblies, `using` directives |"
             ]
         },
@@ -67,7 +67,7 @@
                 }
             ],
             "source": [
-                "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it end\n",
+                "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it\n",
                 "let total = squares([1, 2, 3, 4]) |+>[0] _ + it\n",
                 "print total ## 20"
             ]

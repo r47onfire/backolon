@@ -20,11 +20,11 @@
                 "| Comments | `## line`, `##[[ block ##]]` | `// line`, `/* block */` |\n",
                 "| Null / absence | `()` is null; `void` is undefined | `nullptr`; `std::optional<T>` for absence |\n",
                 "| Strings | `\"hi \\\\(name)\"` interpolation, `'single'` too | `\"hi\"`, `std::string`, `std::format(\"hi {}\", name)` |\n",
-                "| Functions | `let f = fn(x, y = 1) x + y end`; implicit call `f 1` | `int f(int x) { return x; }`, lambdas `[&](int x) { return x; }` |\n",
+                "| Functions | `let f = fn(x, y = 1) x + y`; implicit call `f 1` | `int f(int x) { return x; }`, lambdas `[&](int x) { return x; }` |\n",
                 "| Classes | opt-in: `use import \"core:oop\"`, then `class(Base) ... end`, construct `C::()` | `class Point : public Base { ... };`, construct `Point p(3, 4);` |\n",
                 "| Collections | `[1, 2]` list, `[k: v]` object, `%[k: v]` map, `%[1, 2]` set, `[:]` empty map; `#xs` length; `xs.0`, `xs.(key)` | `std::vector`, `std::map`/`unordered_map`, `std::set`; `xs.size()`, `xs[0]` |\n",
                 "| Equality | `==` value equality (via `__eq__`); `x is pred` is `pred(x)` | `==` overloadable via `operator==`; pointers compare by address |\n",
-                "| Errors | `try ... catch e = SomeError do ... end end`; handlers can `resume(v)` | `try`/`catch`, `throw` any type; RAII destructors on unwind |\n",
+                "| Errors | `try ... catch e = SomeError ... end`; handlers can `resume(v)` | `try`/`catch`, `throw` any type; RAII destructors on unwind |\n",
                 "| Modules | `import \"core:math\"`, `use` also applies grammar patches, `export let` | headers/`#include`, C++20 modules; templates instantiate at compile time |"
             ]
         },
@@ -67,7 +67,7 @@
                 }
             ],
             "source": [
-                "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it end\n",
+                "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it\n",
                 "let total = squares([1, 2, 3, 4]) |+>[0] _ + it\n",
                 "print total ## 20"
             ]

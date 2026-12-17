@@ -20,11 +20,11 @@
                 "| Comments | `## line`, `##[[ block ##]]` | `-- line`, `--[[ block ]]` |\n",
                 "| Null / absence | `()` is null; `void` is undefined | `nil`; assigning `nil` deletes a table key |\n",
                 "| Strings | `\"hi \\\\(name)\"` interpolation, `'single'` too | `\"hi\"`, `'hi'`, long strings `[[...]]`, `..` concatenation |\n",
-                "| Functions | `let f = fn(x, y = 1) x + y end`; implicit call `f 1` | `function f(x) return x end`, anonymous `function(x) return x end` |\n",
+                "| Functions | `let f = fn(x, y = 1) x + y`; implicit call `f 1` | `function f(x) return x end`, anonymous `function(x) return x end` |\n",
                 "| Classes | opt-in: `use import \"core:oop\"`, then `class(Base) ... end`, construct `C::()` | none built in; tables plus metatables (`__index`, `__add`, ...) |\n",
                 "| Collections | `[1, 2]` list, `[k: v]` object, `%[k: v]` map, `%[1, 2]` set, `[:]` empty map; `#xs` length; `xs.0`, `xs.(key)` | one table type for arrays and maps `{1, 2}`, `{k = v}`; `#xs`, `xs[1]` (1-based) |\n",
                 "| Equality | `==` value equality (via `__eq__`); `x is pred` is `pred(x)` | `==` value for scalars, identity for tables; `~=` not-equal |\n",
-                "| Errors | `try ... catch e = SomeError do ... end end`; handlers can `resume(v)` | `error()` and `pcall`/`xpcall`; no try syntax, no resume |\n",
+                "| Errors | `try ... catch e = SomeError ... end`; handlers can `resume(v)` | `error()` and `pcall`/`xpcall`; no try syntax, no resume |\n",
                 "| Modules | `import \"core:math\"`, `use` also applies grammar patches, `export let` | `require` returning a table; metatables for objects |"
             ]
         },
@@ -67,7 +67,7 @@
                 }
             ],
             "source": [
-                "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it end\n",
+                "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it\n",
                 "let total = squares([1, 2, 3, 4]) |+>[0] _ + it\n",
                 "print total ## 20"
             ]

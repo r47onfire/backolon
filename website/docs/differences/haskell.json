@@ -20,11 +20,11 @@
                 "| Comments | `## line`, `##[[ block ##]]` | `-- line`, `{- block -}` (nesting) |\n",
                 "| Null / absence | `()` is null; `void` is undefined | no null; `Maybe a` with `Nothing`/`Just v` |\n",
                 "| Strings | `\"hi \\\\(name)\"` interpolation, `'single'` too | `\"hi\"` is `[Char]`; `Text` in practice, `++` concatenation |\n",
-                "| Functions | `let f = fn(x, y = 1) x + y end`; implicit call `f 1` | `f x = x + 1`, lambdas `\\x -> x + 1`, currying by default |\n",
+                "| Functions | `let f = fn(x, y = 1) x + y`; implicit call `f 1` | `f x = x + 1`, lambdas `\\x -> x + 1`, currying by default |\n",
                 "| Classes | opt-in: `use import \"core:oop\"`, then `class(Base) ... end`, construct `C::()` | typeclasses (`class`/`instance`), algebraic data types; no OOP classes |\n",
                 "| Collections | `[1, 2]` list, `[k: v]` object, `%[k: v]` map, `%[1, 2]` set, `[:]` empty map; `#xs` length; `xs.0`, `xs.(key)` | lists `[1, 2]`, `Data.Map`, `Data.Set`, tuples; `length xs`, `xs !! 0` |\n",
                 "| Equality | `==` value equality (via `__eq__`); `x is pred` is `pred(x)` | `==` via the `Eq` typeclass; no identity test |\n",
-                "| Errors | `try ... catch e = SomeError do ... end end`; handlers can `resume(v)` | `Maybe`/`Either`, exceptions in `IO`; no resume |\n",
+                "| Errors | `try ... catch e = SomeError ... end`; handlers can `resume(v)` | `Maybe`/`Either`, exceptions in `IO`; no resume |\n",
                 "| Modules | `import \"core:math\"`, `use` also applies grammar patches, `export let` | `module`/`import`, qualified imports |"
             ]
         },
@@ -67,7 +67,7 @@
                 }
             ],
             "source": [
-                "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it end\n",
+                "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it\n",
                 "let total = squares([1, 2, 3, 4]) |+>[0] _ + it\n",
                 "print total ## 20"
             ]

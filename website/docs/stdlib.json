@@ -294,11 +294,11 @@
                 "let Point = class\n",
                 "    \"A point.\"\n",
                 "    let __init__ = fn(@x, @y) end\n",
-                "    let norm2 = fn() @x * @x + @y * @y end\n",
+                "    let norm2 = fn() @x * @x + @y * @y\n",
                 "end\n",
                 "let Point3 = class(Point)\n",
-                "    let __init__ = fn(x, y, @z) super().__init__(x, y) end\n",
-                "    let norm2 = fn() super().norm2() + @z * @z end\n",
+                "    let __init__ = fn(x, y, @z) super().__init__(x, y)\n",
+                "    let norm2 = fn() super().norm2() + @z * @z\n",
                 "end\n",
                 "let p = Point3::(3, 4, 12)\n",
                 "[p.norm2(), isinstance(p, Point), issubclass(Point3, Point), Point.__doc__]"
@@ -455,7 +455,11 @@
                 "sys.add_audit_hook(fn(event, payload)\n",
                 "    if event == \"eval\" then throw ValueError::()\n",
                 "end)\n",
-                "try eval(\"1 + 1\") catch ValueError do \"blocked\" end"
+                "try\n",
+                "    eval(\"1 + 1\")\n",
+                "catch ValueError\n",
+                "    \"blocked\"\n",
+                "end"
             ]
         },
         {

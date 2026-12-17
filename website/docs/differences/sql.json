@@ -20,11 +20,11 @@
                 "| Comments | `## line`, `##[[ block ##]]` | `-- line`, `/* block */` |\n",
                 "| Null / absence | `()` is null; `void` is undefined | `NULL` with three-valued logic (`IS NULL`, `COALESCE`) |\n",
                 "| Strings | `\"hi \\\\(name)\"` interpolation, `'single'` too | `'hi'` single-quoted, `\\|\\|` concatenation (standard SQL) |\n",
-                "| Functions | `let f = fn(x, y = 1) x + y end`; implicit call `f 1` | built-in scalar/aggregate functions; user functions are vendor-specific |\n",
+                "| Functions | `let f = fn(x, y = 1) x + y`; implicit call `f 1` | built-in scalar/aggregate functions; user functions are vendor-specific |\n",
                 "| Classes | opt-in: `use import \"core:oop\"`, then `class(Base) ... end`, construct `C::()` | none; tables, views, row types in some dialects |\n",
                 "| Collections | `[1, 2]` list, `[k: v]` object, `%[k: v]` map, `%[1, 2]` set, `[:]` empty map; `#xs` length; `xs.0`, `xs.(key)` | tables/relations, arrays in some dialects; no indexing syntax for rows |\n",
                 "| Equality | `==` value equality (via `__eq__`); `x is pred` is `pred(x)` | `=` (NULL never equals NULL), `IS NOT DISTINCT FROM` |\n",
-                "| Errors | `try ... catch e = SomeError do ... end end`; handlers can `resume(v)` | statement errors, transactions and rollback; no exceptions in core SQL |\n",
+                "| Errors | `try ... catch e = SomeError ... end`; handlers can `resume(v)` | statement errors, transactions and rollback; no exceptions in core SQL |\n",
                 "| Modules | `import \"core:math\"`, `use` also applies grammar patches, `export let` | schemas, catalogs; stored procedures are vendor-specific |"
             ]
         },
@@ -67,7 +67,7 @@
                 }
             ],
             "source": [
-                "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it end\n",
+                "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it\n",
                 "let total = squares([1, 2, 3, 4]) |+>[0] _ + it\n",
                 "print total ## 20"
             ]

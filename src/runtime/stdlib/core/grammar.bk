@@ -48,10 +48,7 @@ grammar().metagrammar_primary = [
             return lit text
         end
         let name = leaf_text names.0
-        let is_call = false
-        for child = node.children
-            if child.text == "(" then is_call = true end
-        end
+        let is_call = any(node.children |*> it.text == "(")
         if !is_call then return rule name
         let arg = #strings > 0 ? macro(strings.0) : leaf_text(names.1)
         if name == "kw" then return kw "keyword", arg
@@ -79,7 +76,7 @@ grammar().metagrammar_postfix = [
         for child = node.children
             if child.text == "?" then combinator = opt(combinator)
             else if child.text == "*" then combinator = rep(false, combinator)
-            else if child.text == "+" then combinator = rep(true, combinator) end
+            else if child.text == "+" then combinator = rep(true, combinator)
         end
         combinator
     end

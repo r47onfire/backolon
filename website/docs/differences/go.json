@@ -20,11 +20,11 @@
                 "| Comments | `## line`, `##[[ block ##]]` | `// line`, `/* block */` |\n",
                 "| Null / absence | `()` is null; `void` is undefined | `nil` for pointers, slices, maps, interfaces, channels |\n",
                 "| Strings | `\"hi \\\\(name)\"` interpolation, `'single'` too | `\"hi\"`, raw backtick strings, `fmt.Sprintf(\"hi %s\", name)` |\n",
-                "| Functions | `let f = fn(x, y = 1) x + y end`; implicit call `f 1` | `func f(x int) int { return x }`, closures `func(x int) int { ... }` |\n",
+                "| Functions | `let f = fn(x, y = 1) x + y`; implicit call `f 1` | `func f(x int) int { return x }`, closures `func(x int) int { ... }` |\n",
                 "| Classes | opt-in: `use import \"core:oop\"`, then `class(Base) ... end`, construct `C::()` | none; `struct` with methods, interfaces satisfied implicitly |\n",
                 "| Collections | `[1, 2]` list, `[k: v]` object, `%[k: v]` map, `%[1, 2]` set, `[:]` empty map; `#xs` length; `xs.0`, `xs.(key)` | slices `[]int{1, 2}`, `map[string]int`, arrays; `len(xs)`, `xs[0]` |\n",
                 "| Equality | `==` value equality (via `__eq__`); `x is pred` is `pred(x)` | `==` for comparable types; slices/maps not comparable |\n",
-                "| Errors | `try ... catch e = SomeError do ... end end`; handlers can `resume(v)` | `error` return values, `if err != nil`; `panic`/`recover` |\n",
+                "| Errors | `try ... catch e = SomeError ... end`; handlers can `resume(v)` | `error` return values, `if err != nil`; `panic`/`recover` |\n",
                 "| Modules | `import \"core:math\"`, `use` also applies grammar patches, `export let` | packages and Go modules, `import` |"
             ]
         },
@@ -67,7 +67,7 @@
                 }
             ],
             "source": [
-                "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it end\n",
+                "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it\n",
                 "let total = squares([1, 2, 3, 4]) |+>[0] _ + it\n",
                 "print total ## 20"
             ]

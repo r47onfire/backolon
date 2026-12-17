@@ -20,11 +20,11 @@
                 "| Comments | `## line`, `##[[ block ##]]` | `# line` (no block comments) |\n",
                 "| Null / absence | `()` is null; `void` is undefined | `None`, a single absence value |\n",
                 "| Strings | `\"hi \\\\(name)\"` interpolation, `'single'` too | `\"hi\"`, `'hi'`, f-strings `f\"hi {name}\"` |\n",
-                "| Functions | `let f = fn(x, y = 1) x + y end`; implicit call `f 1` | `def f(x, y=1): ...`, `lambda x: x`; calls always parenthesized |\n",
+                "| Functions | `let f = fn(x, y = 1) x + y`; implicit call `f 1` | `def f(x, y=1): ...`, `lambda x: x`; calls always parenthesized |\n",
                 "| Classes | opt-in: `use import \"core:oop\"`, then `class(Base) ... end`, construct `C::()` | `class Point(Base): ...`, construct by calling `Point(3, 4)` |\n",
                 "| Collections | `[1, 2]` list, `[k: v]` object, `%[k: v]` map, `%[1, 2]` set, `[:]` empty map; `#xs` length; `xs.0`, `xs.(key)` | `[1, 2]` list, `{\"k\": v}` dict, `{1, 2}` set, `(1, 2)` tuple; `len(xs)`, `xs[0]`, `xs[key]` |\n",
                 "| Equality | `==` value equality (via `__eq__`); `x is pred` is `pred(x)` | `==` value equality, `is` identity |\n",
-                "| Errors | `try ... catch e = SomeError do ... end end`; handlers can `resume(v)` | `try: ... except E as e: ...`, `raise`; no resume |\n",
+                "| Errors | `try ... catch e = SomeError ... end`; handlers can `resume(v)` | `try: ... except E as e: ...`, `raise`; no resume |\n",
                 "| Modules | `import \"core:math\"`, `use` also applies grammar patches, `export let` | `import mod`, `from mod import name`; syntax is fixed |"
             ]
         },
@@ -69,7 +69,7 @@
                 }
             ],
             "source": [
-                "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it end\n",
+                "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it\n",
                 "let total = squares([1, 2, 3, 4]) |+>[0] _ + it\n",
                 "print total ## 20"
             ]
@@ -113,7 +113,7 @@
             ],
             "source": [
                 "let counter = [n: 40]\n",
-                "counter.__add__ = fn(other) @n + other end\n",
+                "counter.__add__ = fn(other) @n + other\n",
                 "print counter + 2"
             ]
         },
@@ -190,7 +190,9 @@
             ],
             "source": [
                 "let count = gen fn(n)\n",
-                "    for i = range(n) do yield i end\n",
+                "    for i = range(n)\n",
+                "        yield i\n",
+                "    end\n",
                 "end\n",
                 "print [...count(3)]"
             ]
@@ -327,8 +329,8 @@
                 "let [`property:, `isinstance:] = use import \"core:oop\"\n",
                 "let Point = class\n",
                 "    let __init__ = fn(@x, @y) end\n",
-                "    let norm2 = fn() @x * @x + @y * @y end\n",
-                "    let doubled = property(fn() @x * 2 end)\n",
+                "    let norm2 = fn() @x * @x + @y * @y\n",
+                "    let doubled = property fn() @x * 2\n",
                 "end\n",
                 "let p = Point::(3, 4)\n",
                 "print [p.norm2(), p.doubled, isinstance(p, Point)]"
@@ -354,7 +356,11 @@
                 }
             ],
             "source": [
-                "let answer = try missing_name + 1 catch e = NameError do resume(41) end end\n",
+                "let answer = try\n",
+                "    missing_name + 1\n",
+                "catch e = NameError\n",
+                "    resume(41)\n",
+                "end\n",
                 "print answer"
             ]
         },
@@ -370,7 +376,11 @@
                 }
             ],
             "source": [
-                "try throw ValueError::(\"bad\") catch e = ValueError do print \"caught\" end end"
+                "try\n",
+                "    throw ValueError::(\"bad\")\n",
+                "catch e = ValueError\n",
+                "    print \"caught\"\n",
+                "end"
             ]
         },
         {
@@ -454,7 +464,7 @@
                 }
             ],
             "source": [
-                "let inc = fn(&r) *r += 1 end\n",
+                "let inc = fn(&r) *r += 1\n",
                 "let o = [n: 41]\n",
                 "inc(o.n)\n",
                 "print o.n"
@@ -480,7 +490,7 @@
                 }
             ],
             "source": [
-                "let loop = fn(n, acc = 0) n == 0 ? acc : loop(n - 1, acc + 1) end\n",
+                "let loop = fn(n, acc = 0) n == 0 ? acc : loop(n - 1, acc + 1)\n",
                 "print loop(100000)"
             ]
         },
@@ -541,7 +551,9 @@
             ],
             "source": [
                 "let total = 0\n",
-                "for x = [1, 2, 3] do total += x end\n",
+                "for x = [1, 2, 3]\n",
+                "    total += x\n",
+                "end\n",
                 "print total\n",
                 "print 1 < 2 ? \"yes\" : \"no\""
             ]

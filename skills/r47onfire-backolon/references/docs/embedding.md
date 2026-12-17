@@ -221,7 +221,7 @@ it for exactly this reason).
 Calling a script function from the host:
 
 ```ts
-await vm.evalText(mod, url, "let double = fn(x) x * 2 end");
+await vm.evalText(mod, url, "let double = fn(x) x * 2");
 vm.call(mod.get("double"), undefined, [21], mod); // 42
 await vm.callAsync(mod.get("double"), undefined, [21], mod); // 42
 ```
@@ -293,7 +293,7 @@ await vm.evalText(mod, url, 'eval("1 + 1")');
 await vm.evalText(
     mod,
     url,
-    "let seen = []\nlet hook = fn(event, payload) seen.push event end",
+    "let seen = []\nlet hook = fn(event, payload) seen.push event",
 );
 vm.addAuditHook(mod.get("hook"));
 vm.emit("eval", ["1 + 1"]);

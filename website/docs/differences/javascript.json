@@ -20,11 +20,11 @@
                 "| Comments | `## line`, `##[[ block ##]]` | `// line`, `/* block */` |\n",
                 "| Null / absence | `()` is null; `void` is undefined | `null` and `undefined`, two distinct values |\n",
                 "| Strings | `\"hi \\\\(name)\"` interpolation, `'single'` too | `\"hi\"`, `'hi'`, template literals `` `hi ${name}` `` |\n",
-                "| Functions | `let f = fn(x, y = 1) x + y end`; implicit call `f 1` | `function f(x) {}`, arrow `const f = (x) => x`; calls always parenthesized |\n",
+                "| Functions | `let f = fn(x, y = 1) x + y`; implicit call `f 1` | `function f(x) {}`, arrow `const f = (x) => x`; calls always parenthesized |\n",
                 "| Classes | opt-in: `use import \"core:oop\"`, then `class(Base) ... end`, construct `C::()` | `class Point extends Base {}`, construct with `new Point()` |\n",
                 "| Collections | `[1, 2]` list, `[k: v]` object, `%[k: v]` map, `%[1, 2]` set, `[:]` empty map; `#xs` length; `xs.0`, `xs.(key)` | `[1, 2]` array, `{k: v}` object, `new Map()`, `new Set()`; `xs.length`, `xs[0]`, `xs[key]` |\n",
                 "| Equality | `==` value equality (via `__eq__`); `x is pred` is `pred(x)` | `===` strict identity/type, `==` coercing; objects compare by identity |\n",
-                "| Errors | `try ... catch e = SomeError do ... end end`; handlers can `resume(v)` | `try { } catch (e) { }`, `throw` any value; no resume |\n",
+                "| Errors | `try ... catch e = SomeError ... end`; handlers can `resume(v)` | `try { } catch (e) { }`, `throw` any value; no resume |\n",
                 "| Modules | `import \"core:math\"`, `use` also applies grammar patches, `export let` | `import` / `export` (ES modules), static and hoisted |"
             ]
         },
@@ -69,7 +69,7 @@
                 }
             ],
             "source": [
-                "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it end\n",
+                "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it\n",
                 "let total = squares([1, 2, 3, 4]) |+>[0] _ + it\n",
                 "print total ## 20"
             ]
@@ -139,7 +139,7 @@
             "source": [
                 "## a comment\n",
                 "let name = \"world\"\n",
-                "let greet = fn(who, punct = \"!\") \"hello \\(who)\\(punct)\" end\n",
+                "let greet = fn(who, punct = \"!\") \"hello \\(who)\\(punct)\"\n",
                 "print greet(name)\n",
                 "print greet(name, punct: \"?\")"
             ]
@@ -155,7 +155,10 @@
                     "text": ["42\n"]
                 }
             ],
-            "source": ["let double = fn(x) x * 2 end\n", "print double 21"]
+            "source": [
+                "let double = fn(x) x * 2\n",
+                "print double 21"
+            ]
         },
         {
             "cell_type": "code",
@@ -226,8 +229,8 @@
                 "let [`property:, `isinstance:] = use import \"core:oop\"\n",
                 "let Point = class\n",
                 "    let __init__ = fn(@x, @y) end\n",
-                "    let norm2 = fn() @x * @x + @y * @y end\n",
-                "    let doubled = property(fn() @x * 2 end)\n",
+                "    let norm2 = fn() @x * @x + @y * @y\n",
+                "    let doubled = property fn() @x * 2\n",
                 "end\n",
                 "let p = Point::(3, 4)\n",
                 "print [p.norm2(), p.doubled, isinstance(p, Point)]"
@@ -246,8 +249,12 @@
             ],
             "source": [
                 "## core:oop already used above\n",
-                "let A = class let who = fn() \"A\" end end\n",
-                "let B = class(A) let who = fn() \"B>\" + ^who() end end\n",
+                "let A = class\n",
+                "    let who = fn() \"A\"\n",
+                "end\n",
+                "let B = class(A)\n",
+                "    let who = fn() \"B>\" + ^who()\n",
+                "end\n",
                 "print B::().who()"
             ]
         },
@@ -276,7 +283,11 @@
                 }
             ],
             "source": [
-                "let answer = try missing_name + 1 catch e = NameError do resume(41) end end\n",
+                "let answer = try\n",
+                "    missing_name + 1\n",
+                "catch e = NameError\n",
+                "    resume(41)\n",
+                "end\n",
                 "print answer"
             ]
         },
@@ -293,7 +304,9 @@
             ],
             "source": [
                 "let count = gen fn(n)\n",
-                "    for i = range(n) do yield i end\n",
+                "    for i = range(n)\n",
+                "        yield i\n",
+                "    end\n",
                 "end\n",
                 "print [...count(3)]"
             ]

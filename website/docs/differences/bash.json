@@ -20,11 +20,11 @@
                 "| Comments | `## line`, `##[[ block ##]]` | `# line` |\n",
                 "| Null / absence | `()` is null; `void` is undefined | no null; empty/unset variables, exit status 0/non-zero |\n",
                 "| Strings | `\"hi \\\\(name)\"` interpolation, `'single'` too | `\"hi $name\"`, `'hi'` literal, everything is a string |\n",
-                "| Functions | `let f = fn(x, y = 1) x + y end`; implicit call `f 1` | `f() { ...; }`, arguments as `$1`, `$@`; returns an exit status |\n",
+                "| Functions | `let f = fn(x, y = 1) x + y`; implicit call `f 1` | `f() { ...; }`, arguments as `$1`, `$@`; returns an exit status |\n",
                 "| Classes | opt-in: `use import \"core:oop\"`, then `class(Base) ... end`, construct `C::()` | none |\n",
                 "| Collections | `[1, 2]` list, `[k: v]` object, `%[k: v]` map, `%[1, 2]` set, `[:]` empty map; `#xs` length; `xs.0`, `xs.(key)` | indexed and associative arrays `xs=(1 2)`, `declare -A`; `${#xs[@]}`, `${xs[0]}` |\n",
                 "| Equality | `==` value equality (via `__eq__`); `x is pred` is `pred(x)` | `[ \"$a\" = \"$b\" ]` strings, `-eq` integers, `[[ ... ]]` patterns |\n",
-                "| Errors | `try ... catch e = SomeError do ... end end`; handlers can `resume(v)` | exit statuses, `set -e`, `trap`; no exceptions |\n",
+                "| Errors | `try ... catch e = SomeError ... end`; handlers can `resume(v)` | exit statuses, `set -e`, `trap`; no exceptions |\n",
                 "| Modules | `import \"core:math\"`, `use` also applies grammar patches, `export let` | `source file.sh`, functions and variables in one namespace |"
             ]
         },
@@ -67,7 +67,7 @@
                 }
             ],
             "source": [
-                "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it end\n",
+                "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it\n",
                 "let total = squares([1, 2, 3, 4]) |+>[0] _ + it\n",
                 "print total ## 20"
             ]

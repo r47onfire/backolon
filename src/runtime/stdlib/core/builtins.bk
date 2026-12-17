@@ -100,7 +100,7 @@ export let all = fn(iterable)
 .func all(iterable)
 ..param {any} iterable - the items to test
 ..returns {boolean} whether all items are truthy"
-    for item = iterable do
+    for item = iterable
         if !item then return no
     end
     yes
@@ -111,7 +111,7 @@ export let any = fn(iterable)
 .func any(iterable)
 ..param {any} iterable - the items to test
 ..returns {boolean} whether any item is truthy"
-    for item = iterable do
+    for item = iterable
         if item then return yes
     end
     no

@@ -20,11 +20,11 @@
                 "| Comments | `## line`, `##[[ block ##]]` | `// line`, `/* block */` (nesting) |\n",
                 "| Null / absence | `()` is null; `void` is undefined | non-null types by default, `String?`, `?.`, `?:`, `!!` |\n",
                 "| Strings | `\"hi \\\\(name)\"` interpolation, `'single'` too | `\"hi $name\"`, raw strings `\"\"\"...\"\"\"` |\n",
-                "| Functions | `let f = fn(x, y = 1) x + y end`; implicit call `f 1` | `fun f(x: Int) = x`, lambdas `{ x -> x + 1 }`, trailing-lambda calls |\n",
+                "| Functions | `let f = fn(x, y = 1) x + y`; implicit call `f 1` | `fun f(x: Int) = x`, lambdas `{ x -> x + 1 }`, trailing-lambda calls |\n",
                 "| Classes | opt-in: `use import \"core:oop\"`, then `class(Base) ... end`, construct `C::()` | `class Point(val x: Int) : Base()`, construct `Point(3, 4)`; data classes, objects |\n",
                 "| Collections | `[1, 2]` list, `[k: v]` object, `%[k: v]` map, `%[1, 2]` set, `[:]` empty map; `#xs` length; `xs.0`, `xs.(key)` | `listOf(1, 2)`, `mapOf(\"k\" to v)`, `setOf(1, 2)`; `xs.size`, `xs[0]` |\n",
                 "| Equality | `==` value equality (via `__eq__`); `x is pred` is `pred(x)` | `==` structural (calls `equals`), `===` referential |\n",
-                "| Errors | `try ... catch e = SomeError do ... end end`; handlers can `resume(v)` | `try`/`catch` as an expression, `throw`; no checked exceptions, no resume |\n",
+                "| Errors | `try ... catch e = SomeError ... end`; handlers can `resume(v)` | `try`/`catch` as an expression, `throw`; no checked exceptions, no resume |\n",
                 "| Modules | `import \"core:math\"`, `use` also applies grammar patches, `export let` | packages and Gradle modules, `import` |"
             ]
         },
@@ -67,7 +67,7 @@
                 }
             ],
             "source": [
-                "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it end\n",
+                "let squares = fn(xs) xs |?> it % 2 == 0 |*> it * it\n",
                 "let total = squares([1, 2, 3, 4]) |+>[0] _ + it\n",
                 "print total ## 20"
             ]
