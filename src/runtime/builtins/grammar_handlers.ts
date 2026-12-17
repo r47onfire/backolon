@@ -1363,11 +1363,11 @@ const loopEnv = (
  */
 const loopTags = () => {
     const extent = new ControlExtent();
-    const breakTag = new ControlToken("break", "loop");
-    const continueTag = new ControlToken("continue", "loop");
-    breakTag.extent = extent;
-    continueTag.extent = extent;
-    return { extent, breakTag, continueTag };
+    return {
+        extent,
+        breakTag: new ControlToken("break", "loop", extent),
+        continueTag: new ControlToken("continue", "loop", extent),
+    };
 };
 
 /**
@@ -1571,7 +1571,13 @@ export const mapPipeImpl: FormImpl = function* (ctx, node) {
     });
 };
 
-/** Thrown by a `with` handler when `__exit__` suppresses an error. */
+/**
+ * Thrown by a `with` handler when `__exit__` suppresses an error. The tag's
+ * extent ends when the body does, like a `try` handler's: a context captured in
+ * the body (a generator created there, stepped afterwards) still carries this
+ * handler, and it must decline then instead of presenting the error to
+ * `__exit__` a second time and throwing `Suppress` to nowhere.
+ */
 class Suppress extends Signal {
     constructor(
         tag: ControlToken,
@@ -1626,8 +1632,10 @@ export const withImpl: FormImpl = function* (ctx, node) {
     const presented = new WeakSet<object>();
     const handler: TryCatchHandler = {
         cls: BaseBackolonError as TryCatchHandler["cls"],
+        tag,
         handler: new Builtin(function* (h_ctx, injected) {
             const error = injected[0] as BaseBackolonError;
+            if (!tag.alive) return yield* handleError(h_ctx, error);
             presented.add(error);
             const verdict = yield* callExit(h_ctx, error);
             if (yield* bool(h_ctx, verdict)) throw new Suppress(tag, verdict);
@@ -1636,7 +1644,11 @@ export const withImpl: FormImpl = function* (ctx, node) {
     };
     let result: any = null;
     try {
-        result = yield* ctx.task.eval(body!, ctx.addHandler(handler), []);
+        try {
+            result = yield* ctx.task.eval(body!, ctx.addHandler(handler), []);
+        } finally {
+            tag.extent.alive = false;
+        }
     } catch (e) {
         if (e instanceof Suppress && e.tag === tag) return e.value;
         if (e instanceof BaseBackolonError) {
@@ -2003,7 +2015,7 @@ export const trycatchImpl: FormImpl = function* (ctx, node) {
     let elseBody: CSTNode<any> | undefined;
     let finallyBody: CSTNode<any> | undefined;
     const handlers: TryCatchHandler[] = [];
-    const tag = new ControlToken("trycatch resume", "trycatch handler");
+    const tag = new ControlToken("try handler", "try block");
     for (let i = 1; i < children.length; i++) {
         const child = children[i]!;
         if (child.type === "trycatch_else") {
@@ -2053,10 +2065,19 @@ export const trycatchImpl: FormImpl = function* (ctx, node) {
     let result: any = null;
     try {
         let completed = false;
+        let thrown: unknown;
+        let didThrow = false;
         try {
             result = yield* ctx.task.eval(body, guarded, []);
             completed = true;
         } catch (e) {
+            thrown = e;
+            didThrow = true;
+        } finally {
+            tag.extent.alive = false;
+        }
+        if (didThrow) {
+            const e = thrown;
             if (e instanceof Handled && e.tag === tag) {
                 result = e.value;
             } else if (!(e instanceof Signal)) {

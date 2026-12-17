@@ -3,10 +3,10 @@ import type { Context } from "./context";
 
 /**
  * The dynamic extent a control token belongs to: one trampoline phase of an
- * eval loop (for `return`), or one loop execution (for `break`/`continue`).
- * When the extent ends, every token pointing at it is marked stale (and using
- * it then throws an error immediately instead of crashing the Backolon
- * interpreter).
+ * eval loop (for `return`), one loop execution (for `break`/`continue`), or one
+ * `try`/`with` body execution (for its handler registration). When the extent
+ * ends, every token pointing at it is marked stale (and using it then throws an
+ * error immediately instead of crashing the Backolon interpreter).
  */
 export class ControlExtent {
     alive = true;
@@ -21,18 +21,15 @@ export class ControlExtent {
  * of a signal escaping to nowhere. These are not first-class continuations.
  */
 export class ControlToken {
-    extent?: ControlExtent;
     constructor(
         /** The Backolon name of the exit function: return/break/continue. */
         readonly name: string,
         /** What has finished when the token is stale, for the message. */
         readonly ownerKind: string,
+        public extent = new ControlExtent(),
     ) {}
     get alive(): boolean {
-        // No extent yet means the body has not started running; the exit
-        // function is only reachable from inside the body, so treat it as
-        // alive and let the signal find its trampoline.
-        return this.extent?.alive ?? true;
+        return this.extent.alive;
     }
     /** The error for calling this token's exit function while stale. */
     staleError(): RuntimeError {

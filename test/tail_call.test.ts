@@ -144,9 +144,7 @@ test("stored return called after the function returned is a runtime error", () =
     expect(() =>
         evalIn(
             vm,
-            ["let ret", "let f = fn() ret = return", "f()", "ret()"].join(
-                "\n",
-            ),
+            ["let ret", "let f = fn() ret = return", "f()", "ret()"].join("\n"),
         ),
     ).toThrow("backolon.eval.stale_control");
     // catchable at the call site, with a traceback

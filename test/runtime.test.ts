@@ -742,6 +742,37 @@ describe("try-catch", () => {
             "backolon.trycatch.invalid_guard",
         );
     });
+    testTest(
+        test,
+        "with handler does not get run after the with block",
+        (vm) => {
+            expect(
+                vm.evalStr(
+                    [
+                        "let log = []",
+                        "let m = [__enter__: fn() 1, __exit__: fn(e) do log += [e]; true end]",
+                        "let g",
+                        "with m do g = gen(fn() do yield 1; missing_name end)() end",
+                        "g.__next__()",
+                        "let caught = try g.__next__() catch e = NameError do 99 end end",
+                        "[caught, #log, log.0]",
+                    ].join("\n"),
+                    classes,
+                ),
+            ).toEqual([99, 1, null]);
+            // Suppression inside the block still works.
+            expect(
+                vm.evalStr(
+                    [
+                        "let log2 = []",
+                        "let m2 = [__enter__: fn() 1, __exit__: fn(e) do log2 += [e]; true end]",
+                        "with m2 do missing_name end",
+                    ].join("\n"),
+                    classes,
+                ),
+            ).toBe(true);
+        },
+    );
     testTest(test, "resume un-resumable error", (vm) => {
         const boom = new Builtin(() => {
             throw new NameError("backolon.variable.nonexistent", ["zzz"]);

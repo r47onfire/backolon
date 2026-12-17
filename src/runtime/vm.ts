@@ -567,10 +567,6 @@ export class Task extends EventDispatcher<TaskEvents> {
         // Weak, so a recursion where the return function handles are not stored
         // don't build up in here and OOM.
         let returnTokens = new WeakSet<ControlToken>();
-        // The extent every token this loop collects points at. Ending it
-        // makes all of those invocations' stored `return` functions stale
-        // at once; a fresh extent (and token set) serves whatever this
-        // loop trampolines next, e.g. a macro expansion.
         let extent = new ControlExtent();
         const endExtent = () => {
             extent.alive = false;

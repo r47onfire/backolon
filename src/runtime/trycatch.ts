@@ -20,10 +20,10 @@ export interface TryCatchHandler {
     /**
      * For a handler registered by a `try` form, the identity of that try
      * execution. If the handler block finishes normally the error counts as
-     * handled and the try completes with the block's value. Internal handlers
-     * (the `with` form's `__exit__` presentation) have no tag.
+     * handled and the try completes with the block's value. The tag's extent
+     * ends when the `try` or `with` body does.
      */
-    tag?: ControlToken;
+    tag: ControlToken;
     /** The name the error is bound to in the handler block, if any. */
     name?: Identifier;
 }
@@ -131,6 +131,7 @@ export function* handleError(
 
     for (let n = ctx.handlers; n; n = n.next) {
         const entry = n.value;
+        if (!entry.tag.alive) continue;
         if (!(error instanceof entry.cls)) continue;
         const rest = ctx.setHandlers(n.next);
         if (entry.tag === undefined)
@@ -144,7 +145,6 @@ export function* handleError(
             );
         const tag = entry.tag;
         const resumeTag = new ControlToken("resume", "error handler");
-        resumeTag.extent = new ControlExtent();
         const resume = new Builtin(function* (c: Context, args: any[]) {
             return yield* exitControl(
                 c,
