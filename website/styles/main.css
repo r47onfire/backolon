@@ -758,7 +758,10 @@ html,
                 display: block;
                 position: relative;
                 counter-increment: line;
-                min-height: 1.5rem;
+                /* em, not rem: must equal one textarea line
+                   (font-size 0.95rem * line-height 1.5), or the
+                   highlight gradually gets misaligned from the cursor */
+                min-height: 1.5em;
                 overflow-wrap: break-word !important;
                 text-wrap: wrap !important;
                 max-width: 100%;
@@ -767,8 +770,10 @@ html,
                     content: counter(line);
                     position: absolute;
                     right: 100%;
-                    margin-right: 1.2rem;
-                    color: var(--text3, #888);
+                    border-right: 2px solid var(--text3);
+                    margin-right: 0.6rem;
+                    padding-right: 0.6rem;
+                    color: var(--text3);
                     text-align: right;
                     user-select: none;
                     font-variant-numeric: tabular-nums;
