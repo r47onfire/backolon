@@ -23,7 +23,7 @@ test("mutual tail recursion", () => {
                 "even(10001)",
             ].join("\n"),
         ),
-    ).toBe(false);
+    ).toBeFalse();
 }, 30000);
 
 test("return in a tail-called function returns from both", () => {
@@ -136,5 +136,5 @@ test("tail call through pipe and logical operators", () => {
     ).toBe(0);
     expect(
         evalIn(vm, "let count = fn(n) n > 0 && count(n - 1) end; count(20000)"),
-    ).toBe(false);
+    ).toBeFalse();
 }, 30000);

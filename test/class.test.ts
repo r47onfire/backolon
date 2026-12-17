@@ -171,7 +171,7 @@ end
         const p = new PointClass(3, 4);
         expect(p.x).toBe(3);
         expect(p.norm2()).toBe(25);
-        expect(p instanceof PointClass).toBe(true);
+        expect(p instanceof PointClass).toBeTrue();
         expect(Object.getPrototypeOf(p)).toBe(PointClass.prototype);
         expect(p.__class__).toBe(PointClass);
         expect(p.constructor).toBe(PointClass);
@@ -179,9 +179,9 @@ end
         const m = p.norm2;
         expect(m()).toBe(25);
         const p3 = new Point3Class(3, 4, 12);
-        expect(p3 instanceof Point3Class).toBe(true);
-        expect(p3 instanceof PointClass).toBe(true);
-        expect(p instanceof Point3Class).toBe(false);
+        expect(p3 instanceof Point3Class).toBeTrue();
+        expect(p3 instanceof PointClass).toBeTrue();
+        expect(p instanceof Point3Class).toBeFalse();
         // A JS subclass of a Backolon class constructs through it.
         class Point4 extends (PointClass as any) {
             w = 4;
@@ -192,12 +192,12 @@ end
         const p4: any = new Point4(1, 2);
         expect(p4.norm2()).toBe(5);
         expect(p4.w).toBe(4);
-        expect(p4 instanceof Point4).toBe(true);
-        expect(p4 instanceof PointClass).toBe(true);
-        expect(p instanceof Point4).toBe(false);
+        expect(p4 instanceof Point4).toBeTrue();
+        expect(p4 instanceof PointClass).toBeTrue();
+        expect(p instanceof Point4).toBeFalse();
         // Calling a class without constructing is an error.
         expect(() => PointClass(3, 4)).toThrow();
-        expect(evalIn(vm, "callable(Point)", { Point: PointClass })).toBe(true);
+        expect(evalIn(vm, "callable(Point)", { Point: PointClass })).toBeTrue();
     });
 
     test("host instanceof works for every Backolon base", async () => {
@@ -213,13 +213,13 @@ let D = class(B, C) end
 `,
         );
         const d = new D();
-        expect(d instanceof D).toBe(true);
-        expect(d instanceof B).toBe(true);
+        expect(d instanceof D).toBeTrue();
+        expect(d instanceof B).toBeTrue();
         // C is not on the first-parent prototype chain; Symbol.hasInstance
         // on the Backolon base answers for the full DFS anyway.
-        expect(d instanceof C).toBe(true);
-        expect(d instanceof A).toBe(true);
-        expect(new B() instanceof C).toBe(false);
+        expect(d instanceof C).toBeTrue();
+        expect(d instanceof A).toBeTrue();
+        expect(new B() instanceof C).toBeFalse();
     });
 
     test("plain JS bases", async () => {
@@ -259,8 +259,8 @@ let w = W::("bob")
         });
         const w = new W("ann");
         expect(w.greet()).toBe("hi ann");
-        expect(w instanceof W).toBe(true);
-        expect(w instanceof Widget).toBe(true);
+        expect(w instanceof W).toBeTrue();
+        expect(w instanceof Widget).toBeTrue();
         // With __init__, super().__init__ constructs the JS base and
         // copies its own properties onto the instance.
         expect(
@@ -318,10 +318,10 @@ let d = D::()
             J2,
         });
         const d = new D();
-        expect(d instanceof J1).toBe(true);
+        expect(d instanceof J1).toBeTrue();
         // A plain JS base cannot be given a Symbol.hasInstance, and
         // the prototype chain follows only the first parent.
-        expect(d instanceof J2).toBe(false);
+        expect(d instanceof J2).toBeFalse();
     });
 
     test("bare @ is this", async () => {
@@ -348,7 +348,7 @@ let c = Counter::()
         ).toEqual([true, true, true, 2, 4, true, true]);
         expect(
             await evalOop(vm, "let o = [x: 5, get: fn() @ end]; o.get() == o"),
-        ).toBe(true);
+        ).toBeTrue();
         await expect(evalOop(vm, "(fn() @ end)()")).rejects.toThrow(
             "backolon.eval.no_this",
         );

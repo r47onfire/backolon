@@ -1,4 +1,5 @@
 import { clamp } from "@r47onfire/game-math";
+import { max } from "lib0/math";
 
 /** Insert item at index (clamped), returning the index used. */
 export const insertAt = <T>(list: T[], index: number, item: T): number => {
@@ -57,4 +58,40 @@ export const codeCellNumbers = (
 ): (number | null)[] => {
     let next = 0;
     return cellTypes.map((type) => (type === "code" ? ++next : null));
+};
+
+/**
+ * Match target cells to current cells by identity key, for undo/redo restore:
+ * returns, per target index, the current index it reuses or null for a cell
+ * that must be recreated. Longest-common-subsequence matching, so inserting or
+ * deleting a cell does not make every cell after it count as changed -- only
+ * genuinely different cells are recreated (and only those get the "saved
+ * output" note).
+ */
+export const matchCells = (
+    current: readonly string[],
+    target: readonly string[],
+): (number | null)[] => {
+    // dp[i][j] = LCS length of current[i..] and target[j..]
+    const dp: number[][] = Array.from({ length: current.length + 1 }, () =>
+        new Array<number>(target.length + 1).fill(0),
+    );
+    for (let i = current.length - 1; i >= 0; i--)
+        for (let j = target.length - 1; j >= 0; j--)
+            dp[i]![j] =
+                current[i] === target[j]
+                    ? dp[i + 1]![j + 1]! + 1
+                    : max(dp[i + 1]![j]!, dp[i]![j + 1]!);
+    const matched: (number | null)[] = new Array(target.length).fill(null);
+    let i = 0;
+    let j = 0;
+    while (i < current.length && j < target.length) {
+        if (current[i] === target[j]) {
+            matched[j] = i;
+            i++;
+            j++;
+        } else if (dp[i + 1]![j]! >= dp[i]![j + 1]!) i++;
+        else j++;
+    }
+    return matched;
 };

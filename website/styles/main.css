@@ -809,7 +809,7 @@ html,
     }
 }
 
-.shared-output-note {
+.saved-output-note {
     color: var(--text2);
     font-style: italic;
     font-size: 0.85rem;

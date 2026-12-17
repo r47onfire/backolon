@@ -134,3 +134,24 @@ export const parseNotebook = (parsed: any): NotebookCell[] | undefined => {
             });
     return undefined;
 };
+
+/**
+ * Identity of a cell for undo/redo diffing: type, source, and outputs.
+ * Execution counts are positional (renumbering rewrites them), so they are
+ * excluded -- a cell that only moved keeps its live output instead of counting
+ * as changed.
+ */
+export const cellIdentityKey = (cell: NotebookCell): string =>
+    JSON.stringify(
+        cell.cell_type === "markdown"
+            ? ["markdown", cell.source]
+            : [
+                  "code",
+                  cell.source,
+                  cell.outputs.map((output) =>
+                      output.output_type === "execute_result"
+                          ? ["execute_result", output.data]
+                          : output,
+                  ),
+              ],
+    );

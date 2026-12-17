@@ -7,6 +7,7 @@ import { highlightLinesToHTML, KeyboardInterrupt } from "../../src";
 import {
     codeCellNumbers,
     insertAt,
+    matchCells,
     moveBy,
     removeAt,
     runRangeIndices,
@@ -24,7 +25,9 @@ import {
 } from "./kernel";
 import { notebookTitle, renderMarkdown } from "./markdown";
 import {
+    cellIdentityKey,
     RICH_ERROR_MIME,
+    serializeNotebook,
     splitLines,
     type CellOutput,
     type CellType,
@@ -348,8 +351,8 @@ export const insertCell = (
     index: number,
     source = "",
     focus = true,
-    shared?: NotebookCell,
-    cellType: CellType = shared?.cell_type ?? "code",
+    saved?: NotebookCell,
+    cellType: CellType = saved?.cell_type ?? "code",
 ): CellEntry => {
     const makeEditor = (type: CellType, value: string) => {
         const editor = (
@@ -369,7 +372,7 @@ export const insertCell = (
         ) as HTMLTextAreaElement;
         editor.value = value;
         editor.addEventListener("input", () => {
-            saveToHash(CELLS);
+            saveToHash(CELLS, true);
             updateNotebookTitle();
         });
         return editor;
@@ -396,14 +399,14 @@ export const insertCell = (
         cellType,
         input: makeEditor(cellType, source),
         rendered,
-        // imported/shared markdown arrives rendered, Jupyter-style;
+        // imported/saved markdown arrives rendered, Jupyter-style;
         // a fresh markdown cell starts in edit mode
-        editing: cellType === "markdown" && !shared,
+        editing: cellType === "markdown" && !saved,
         output,
-        outputs: shared?.cell_type === "code" ? shared.outputs : [],
+        outputs: saved?.cell_type === "code" ? saved.outputs : [],
         executionCount:
-            shared?.cell_type === "code" ? shared.execution_count : null,
-        lastSource: shared && cellType === "code" ? source : null,
+            saved?.cell_type === "code" ? saved.execution_count : null,
+        lastSource: saved && cellType === "code" ? source : null,
         lastResult: undefined,
         running: false,
         requestStop: undefined,
@@ -433,12 +436,18 @@ export const insertCell = (
             <IconButton
                 icon="addAbove"
                 title="Add cell above"
-                onClick={() => insertCell(CELLS.indexOf(entry))}
+                onClick={() => {
+                    insertCell(CELLS.indexOf(entry));
+                    saveToHash(CELLS);
+                }}
             />
             <IconButton
                 icon="addBelow"
                 title="Add cell below"
-                onClick={() => insertCell(CELLS.indexOf(entry) + 1)}
+                onClick={() => {
+                    insertCell(CELLS.indexOf(entry) + 1);
+                    saveToHash(CELLS);
+                }}
             />
             <IconButton
                 icon="trash"
@@ -482,7 +491,7 @@ export const insertCell = (
     renumberCells();
     if (entry.outputs.length > 0) {
         output.append(
-            <div class="shared-output-note">shared output</div>,
+            <div class="saved-output-note">saved output</div>,
             ...renderOutputs(entry.outputs),
         );
     }
@@ -512,10 +521,10 @@ export const insertCell = (
             entry.editing = false;
             refreshCellView(entry);
             updateNotebookTitle();
-            saveToHash(CELLS);
             notebookStateChange.fire();
             if (options?.appendFresh !== false && last(CELLS) === entry)
                 addCell();
+            saveToHash(CELLS);
             return true;
         }
         entry.running = true;
@@ -528,7 +537,6 @@ export const insertCell = (
         entry.executionCount = number;
         entry.lastSource = text;
         renumberCells();
-        saveToHash(CELLS);
         notebookStateChange.fire();
 
         let stop = false;
@@ -605,11 +613,11 @@ export const insertCell = (
                     undefined;
             stopButton.replaceWith(runButton);
             entry.running = false;
-            saveToHash(CELLS);
             notebookStateChange.fire();
         }
         // running the last cell appends a fresh one, notebook-style
         if (options?.appendFresh !== false && last(CELLS) === entry) addCell();
+        saveToHash(CELLS);
         return succeeded;
     };
     // capture phase: code-input's own keydown handler on the textarea
@@ -639,9 +647,9 @@ export const insertCell = (
 export const addCell = (
     source = "",
     focus = true,
-    shared?: NotebookCell,
+    saved?: NotebookCell,
     cellType?: CellType,
-) => insertCell(CELLS.length, source, focus, shared, cellType);
+) => insertCell(CELLS.length, source, focus, saved, cellType);
 
 /**
  * Delete a cell. The notebook always keeps at least one cell: deleting the only
@@ -671,8 +679,8 @@ export const deleteCell = (entry: CellEntry) => {
     focusCell(CELLS[Math.min(index, CELLS.length - 1)]!);
 };
 
-export const duplicateCell = (entry: CellEntry): CellEntry =>
-    insertCell(
+export const duplicateCell = (entry: CellEntry): CellEntry => {
+    const copy = insertCell(
         CELLS.indexOf(entry) + 1,
         entry.input.value,
         true,
@@ -689,6 +697,9 @@ export const duplicateCell = (entry: CellEntry): CellEntry =>
                   outputs: JSON.parse(JSON.stringify(entry.outputs)),
               },
     );
+    saveToHash(CELLS);
+    return copy;
+};
 
 export const moveCell = (entry: CellEntry, direction: -1 | 1) => {
     const index = CELLS.indexOf(entry);
@@ -737,8 +748,10 @@ export const runRange = async (from: number, to: number) => {
             lastRun &&
             last(CELLS) === lastRun &&
             lastRun.input.value.trim() !== ""
-        )
+        ) {
             addCell();
+            saveToHash(CELLS);
+        }
     } finally {
         rangeRunning = false;
         notebookStateChange.fire();
@@ -750,4 +763,44 @@ export const runAllCells = () => runRange(0, CELLS.length - 1);
 /** Interrupt whichever cell is running, if any. */
 export const interruptRunning = () => {
     for (const entry of CELLS) entry.requestStop?.();
+};
+
+/**
+ * Restore a notebook state from history (undo/redo). Cells whose identity
+ * (type/source/outputs) is unchanged are kept live -- same editor, same output
+ * DOM, no "saved output" note appearing -- and only cells that actually changed
+ * are recreated from the saved state, with the note when they carry outputs.
+ * The kernel environment is not rewound; this is cell-state undo, like
+ * Jupyter's, not time travel for variables.
+ */
+export const restoreNotebook = (target: NotebookCell[]) => {
+    if (anyRunning()) interruptRunning();
+    const currentKeys = serializeNotebook(CELLS).cells.map(cellIdentityKey);
+    const matched = matchCells(currentKeys, target.map(cellIdentityKey));
+    const kept = new Set(
+        matched.filter((index): index is number => index !== null),
+    );
+    const previousCurrent = current;
+    const restored: CellEntry[] = target.map((cell, index) => {
+        const reuse = matched[index];
+        return reuse !== null && reuse !== undefined
+            ? CELLS[reuse]!
+            : insertCell(CELLS.length, cell.source.join(""), false, cell);
+    });
+    // drop cells the target does not have (insertCell appended the
+    // recreated ones to CELLS; rebuild the list in target order)
+    for (const [index, entry] of CELLS.entries())
+        if (!kept.has(index) && !restored.includes(entry))
+            entry.element.remove();
+    CELLS.length = 0;
+    CELLS.push(...restored);
+    for (const entry of restored) notebook.append(entry.element);
+    renumberCells();
+    const focus =
+        previousCurrent && restored.includes(previousCurrent)
+            ? previousCurrent
+            : (restored[matched.findIndex((index) => index === null)] ??
+              last(restored));
+    if (focus) focusCell(focus);
+    notebookStateChange.fire();
 };

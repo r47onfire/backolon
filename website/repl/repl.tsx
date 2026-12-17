@@ -12,16 +12,28 @@ import {
     interruptRunning,
     notebook,
     notebookStateChange,
+    restoreNotebook,
     runAllCells,
 } from "./cells";
 import { IconButton } from "./icons";
+import { splitLines, type NotebookCell } from "./nbformat";
 import { initializeModule, sources } from "./kernel";
 import { globalPreferences, updatePreferences } from "./preferences";
 import { ReturnToTop } from "./return-to-top";
 import {
+    isEditableTarget,
+    isMacPlatform,
+    notebookParam,
+    undoRedoAction,
+} from "./history";
+import {
     ExportButton,
+    fetchNotebook,
+    flushHashHistory,
+    initHashHistory,
     loadFromHash,
     ImportButton,
+    noteHashRestored,
     saveNotebook,
     saveToHash,
 } from "./sharing";
@@ -224,18 +236,75 @@ notebook.before(
 );
 document.body.append(<ReturnToTop />);
 
+const mac = isMacPlatform(
+    (navigator as any).userAgentData?.platform ?? navigator.platform ?? "",
+);
 window.addEventListener("keydown", (event) => {
-    if (event.ctrlKey && event.key === "s") {
+    if ((event.ctrlKey || event.metaKey) && event.key === "s") {
         event.preventDefault();
         saveNotebook(CELLS);
+        return;
     }
+    // Notebook undo/redo is browser history. Inside a cell editor,
+    // Cmd/Ctrl+Z stays the editor's text undo; outside one (toolbar,
+    // rendered markdown, cell chrome) it walks notebook history.
+    const action = undoRedoAction(event, mac);
+    if (!action || isEditableTarget(event.target)) return;
+    event.preventDefault();
+    flushHashHistory();
+    if (action === "undo") history.back();
+    else history.forward();
 });
 
-const shared = loadFromHash();
-if (shared?.length) {
-    for (const cell of shared) addCell(cell.source.join(""), false, cell);
+// Back/forward: restore the notebook state in the hash. Unchanged
+// cells keep their live output; only changed cells come back as
+// saved output (see restoreNotebook).
+window.addEventListener("hashchange", () => {
+    const restored = loadFromHash();
+    if (!restored?.length) return;
+    noteHashRestored();
+    restoreNotebook(restored);
+});
+
+const loadCells = (cells: NotebookCell[]) => {
+    for (const cell of cells) addCell(cell.source.join(""), false, cell);
     if (last(CELLS)) focusCell(last(CELLS)!);
+    initHashHistory(CELLS);
+    refreshToolbar();
+};
+
+const fromHash = loadFromHash();
+const notebookUrl = notebookParam(location.search);
+if (fromHash?.length) {
+    loadCells(fromHash);
+} else if (notebookUrl) {
+    const loadingSource = `## Loading notebook from ${notebookUrl} ...`;
+    const loading = addCell(loadingSource, false, {
+        cell_type: "markdown",
+        source: splitLines(loadingSource),
+    });
+    fetchNotebook(notebookUrl)
+        .then((cells) => {
+            // do not clobber edits made while it was loading
+            if (CELLS.length !== 1 || CELLS[0] !== loading) return;
+            clearNotebook();
+            loadCells(cells);
+        })
+        .catch((error) => {
+            if (CELLS.length !== 1 || CELLS[0] !== loading) return;
+            clearNotebook();
+            const errorSource = `# Could not load notebook\n\n\`${notebookUrl}\`: ${String(error?.message ?? error)}`;
+            addCell(errorSource, false, {
+                cell_type: "markdown",
+                source: splitLines(errorSource),
+            });
+            addCell(defaultSource);
+            initHashHistory(CELLS);
+            refreshToolbar();
+            console.error(error);
+        });
 } else {
     addCell(defaultSource);
+    initHashHistory(CELLS);
+    refreshToolbar();
 }
-refreshToolbar();
