@@ -1,8 +1,9 @@
-import { type CSTNode, parseToCST } from "@r47onfire/nebula";
+import type { CSTNode } from "@r47onfire/nebula";
 import { condenseCST } from "@r47onfire/nebula/compile";
 import { keys } from "lib0/object";
 import { readFileSync } from "node:fs";
 import { backolonGrammar } from "../builtins/grammar";
+import { parseBackolon } from "../../parse";
 import type { Documented } from "../../doc";
 import { NativelyCallable } from "../../obj/builtin_function";
 import { Identifier, objectEntries, Writable } from "../../utils";
@@ -26,7 +27,7 @@ export const moduleHelper = <T extends Identifier>(
     docs: Partial<Record<T, string>> = {},
     loadBody?: () => CSTNode<any>,
     exports: Iterable<string> = keys(bindings),
-) => {
+): LazyBuiltinModule => {
     const mod = vm.cacheModule(
         new LazyBuiltinModule(
             vm.builtins ? [vm.builtins] : [],
@@ -77,7 +78,7 @@ export const bkBody = (bkAst: unknown, url: string): (() => CSTNode<any>) => {
     let cached: CSTNode<any> | undefined;
     return () =>
         (cached ??= condenseCST(
-            parseToCST(
+            parseBackolon(
                 readFileSync(bkAst as string, "utf8"),
                 new URL(url),
                 0,

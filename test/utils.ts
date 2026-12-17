@@ -1,5 +1,5 @@
 import { format } from "@r47onfire/lyra";
-import { parseToCST } from "@r47onfire/nebula";
+import type { ParseOptions } from "@r47onfire/nebula";
 import { condenseCST } from "@r47onfire/nebula/compile";
 import type { test } from "bun:test";
 import {
@@ -8,16 +8,16 @@ import {
     BackolonVM,
     BaseBackolonError,
     Builtin,
-    callValue,
     Context,
     english,
     Finder,
     Importer,
     IndexResolver,
     objectEntries,
+    parseBackolon,
     RuntimeError,
     Task,
-    type TaskGen,
+    type TaskGen
 } from "../src";
 import { reprOf } from "../src/obj/repr";
 
@@ -47,8 +47,32 @@ export const main = (vm: BackolonVM, file: string) =>
     vfs(vm, { [MAIN.href]: file });
 
 /** Parse source text the way the module loader does. */
-export const parseSource = (src: string) =>
-    condenseCST(parseToCST(src, MAIN, 0, "exprs", backolonGrammar, "exprs"));
+export const parseSource = (src: string, options?: ParseOptions) =>
+    condenseCST(
+        parseBackolon(
+            src,
+            MAIN,
+            0,
+            "exprs",
+            backolonGrammar,
+            "exprs",
+            "BAD",
+            {},
+            options,
+        ),
+    );
+
+/**
+ * Parse budget for fuzz inputs: well under the default, so a pathological
+ * mutant is a quick syntax error instead of eating the fuzzer's memory, but
+ * above every seed (the largest, a whole stdlib .bk file, parses in about 366k
+ * steps at depth about 623; documentation cells stay under about 42k steps at
+ * depth about 434).
+ */
+export const FUZZ_PARSE_OPTIONS: ParseOptions = {
+    maxSteps: 524288,
+    maxDepth: 1024,
+};
 
 /**
  * A VM for tests: its builtins module defines a `print` that appends to
@@ -95,6 +119,7 @@ export class TestVM extends BackolonVM {
         src: string,
         bindings?: Record<string, any>,
         suppressErrorPrint = false,
+        parseOptions?: ParseOptions,
     ): any {
         try {
             const mod = this.createAndCacheModule(vfsURL("eval.bk"), null);
@@ -103,7 +128,7 @@ export class TestVM extends BackolonVM {
                     mod.bindings.set(name, value);
                 }
             }
-            return this.eval(parseSource(src), mod);
+            return this.eval(parseSource(src, parseOptions), mod);
         } catch (e) {
             if (e instanceof BaseBackolonError && !suppressErrorPrint) {
                 const key = e.message;
@@ -170,7 +195,16 @@ export const evalIn = (
     for (const [name, value] of objectEntries(consts)) mod.const(name, value);
     const task = new Task(vm, "test", 0);
     const form = condenseCST(
-        parseToCST(src, url, 0, "exprs", mod.grammar, "exprs", "BAD", mod.memo),
+        parseBackolon(
+            src,
+            url,
+            0,
+            "exprs",
+            mod.grammar,
+            "exprs",
+            "BAD",
+            mod.memo,
+        ),
     );
     return drive(task.eval(form, new Context(task, mod, null, null), []));
 };
@@ -180,9 +214,18 @@ export const evalIn = (
  * errors (they are the program's fault, not a crash). Anything else escaping is
  * a bug (for the fuzzer).
  */
-export const runSync = (src: string, suppressErrorPrint = false): void => {
+export const runSync = (
+    src: string,
+    suppressErrorPrint = false,
+    parseOptions?: ParseOptions,
+): void => {
     try {
-        makeVMWithBuiltins().evalStr(src, undefined, suppressErrorPrint);
+        makeVMWithBuiltins().evalStr(
+            src,
+            undefined,
+            suppressErrorPrint,
+            parseOptions,
+        );
     } catch (e) {
         if (
             !(e instanceof BaseBackolonError) ||

@@ -1,6 +1,6 @@
-import { parseToCST } from "@r47onfire/nebula";
 import { condenseCST } from "@r47onfire/nebula/compile";
 import { Ellipsis } from "../../obj/no_truth_value";
+import { parseBackolon } from "../../parse";
 import type { Context } from "../context";
 import type { useBuiltin } from "../stdlib";
 import type { TaskGen } from "../vm";
@@ -77,7 +77,7 @@ export function* loadModuleText(
     while (index < text.length) {
         // can't cache-read the grammar and memo since use() might have replaced it
         const statement = condenseCST(
-            parseToCST(
+            parseBackolon(
                 text,
                 url,
                 index,

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { isSymbolBoring, OverflowError, symbolRepr } from "../src";
-import { testTest } from "./utils";
+import { FUZZ_PARSE_OPTIONS, runSync, testTest } from "./utils";
 
 testTest(test, "member access on a primitive does not panic", (vm) => {
     // used to panic: Reflect.has called on the primitive 8
@@ -220,3 +220,25 @@ testTest(
         expect(call("g.regex(/a+/).op")).toBe("literal");
     },
 );
+
+testTest(test, "catastrophic backtracking protection", (vm) => {
+    // "f(fn(x)\n" repeated: each level can be entered through two
+    // histories that rebind the same dynamic names, which used to
+    // multiply memo contexts exponentially (n=9 took seconds, the
+    // fuzzer ate tens of gigabytes). The effective-bindings memo key
+    // makes it linear, and the parse work budget bounds what is left:
+    // at the default budget the depth bound trips, and at the fuzzer
+    // budget even n=10 is a quick syntax error.
+    const repro = (n: number) => "f(fn(x)\n".repeat(n);
+    expect(() => vm.evalStr(repro(50), {}, true)).toThrow(
+        "backolon.syntax.fatal",
+    );
+    expect(() => vm.evalStr(repro(10), {}, true, FUZZ_PARSE_OPTIONS)).toThrow(
+        "backolon.syntax.fatal",
+    );
+    expect(() => vm.evalStr(repro(20), {}, true, FUZZ_PARSE_OPTIONS)).toThrow(
+        "backolon.syntax.fatal",
+    );
+    // the fuzzer entry point swallows it as a program fault
+    expect(() => runSync(repro(50), true, FUZZ_PARSE_OPTIONS)).not.toThrow();
+});

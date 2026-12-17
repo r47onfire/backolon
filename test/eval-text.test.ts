@@ -139,6 +139,14 @@ describe("evalText (REPL cells)", () => {
         ).rejects.toThrow("backolon.syntax.unparsed");
     });
 
+    test("pathological input aborts", async () => {
+        const vm = makeVMWithBuiltins();
+        const mod = vm.createAndCacheModule(new URL("repl:main"), null);
+        await expect(
+            vm.evalText(mod, new URL("repl:cell-1"), "f(fn(x)\n".repeat(50)),
+        ).rejects.toThrow("backolon.syntax.fatal");
+    });
+
     test("let with no binding is a syntax error, not an assignment", async () => {
         const vm = makeVMWithBuiltins();
         const mod = vm.createAndCacheModule(new URL("repl:main"), null);

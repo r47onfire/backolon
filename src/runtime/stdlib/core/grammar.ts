@@ -20,7 +20,6 @@ import {
     op,
     opt,
     param,
-    parseToCST,
     regex,
     rep,
     rule,
@@ -34,10 +33,8 @@ import {
     type GrammarCombinator,
     type GrammarEntry,
 } from "@r47onfire/nebula";
-import { condenseCST } from "@r47onfire/nebula/compile";
 import { last } from "lib0/array";
 import { keys } from "lib0/object";
-import { readFileSync } from "node:fs";
 import { BTypeError } from "../../../errors/classes";
 import {
     Builtin,
@@ -47,14 +44,13 @@ import {
 } from "../../../obj/builtin_function";
 import { Ref } from "../../../obj/ref";
 import { prototypeDefaults } from "../../../utils";
-import { backolonGrammar } from "../../builtins";
 import type { BackolonGrammarHooks } from "../../builtins/hooks";
 import type { Context } from "../../context";
 import { currentModule, Module } from "../../modules/module";
 import { applyGrammarPatches, type PatchOp } from "../../modules/patch";
 import { handleError } from "../../trycatch";
 import type { BackolonVM, TaskGen } from "../../vm";
-import { moduleHelper } from "../moduleHelper";
+import { bkBody, moduleHelper } from "../moduleHelper";
 // @ts-expect-error
 import grammarAst from "./grammar.bk";
 
@@ -675,19 +671,4 @@ export const createGrammarModule = (vm: BackolonVM) =>
         grammarCST,
     );
 
-// BUNDLE is declared in core/builtins.ts (and provided by build script)
-let cachedGrammarCST: CSTNode<any> | undefined;
-const grammarCST: () => CSTNode<any> =
-    typeof BUNDLE !== "undefined" && BUNDLE
-        ? (grammarAst as () => CSTNode<any>)
-        : () =>
-              (cachedGrammarCST ??= condenseCST(
-                  parseToCST(
-                      readFileSync(grammarAst as unknown as string, "utf8"),
-                      new URL("core:grammar/grammar.bk"),
-                      0,
-                      "exprs",
-                      backolonGrammar,
-                      "exprs",
-                  ),
-              ));
+const grammarCST: () => CSTNode<any> = bkBody(grammarAst, "core:grammar");

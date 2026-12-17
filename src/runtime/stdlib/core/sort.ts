@@ -8,4 +8,4 @@ import sortAst from "./sort.bk";
  * written in Backolon in sort.bk. This file is only the shim that embeds it.
  */
 export const createSortModule = (vm: BackolonVM) =>
-    moduleHelper(vm, "core:sort", {}, {}, bkBody(sortAst, "core:sort/sort.bk"));
+    moduleHelper(vm, "core:sort", {}, {}, bkBody(sortAst, "core:sort"));

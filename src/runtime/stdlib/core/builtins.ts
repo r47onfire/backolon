@@ -1,4 +1,4 @@
-import { CSTNode, parseToCST } from "@r47onfire/nebula";
+import { CSTNode } from "@r47onfire/nebula";
 import { condenseCST } from "@r47onfire/nebula/compile";
 import { isArray } from "lib0/array";
 import {
@@ -37,6 +37,7 @@ import { bool } from "../../../obj/protocol";
 import { AttrRef, NameRef, Ref } from "../../../obj/ref";
 import { reprOf } from "../../../obj/repr";
 import { LetWrapper, MacroWrapper, RefWrapper } from "../../../obj/wrapper";
+import { parseBackolon } from "../../../parse";
 import {
     identifierNameHelper,
     instanceofBypassingSymbolHasInstance,
@@ -581,7 +582,7 @@ export const evalBuiltin = new Builtin(
         if (typeof source === "string") {
             const mod = currentModule(ctx);
             const form = condenseCST(
-                parseToCST(
+                parseBackolon(
                     source,
                     mod?.id ?? new URL("eval:"),
                     0,
@@ -675,7 +676,7 @@ export const helpBuiltin = new Builtin(
 ..returns {string} the documentation text`,
 );
 
-const builtinsCST = bkBody(builtinsAst, "core:builtins/builtins.bk");
+const builtinsCST = bkBody(builtinsAst, "core:builtins");
 
 export const createBuiltinsModule = (vm: BackolonVM) => {
     const builtins = moduleHelper(

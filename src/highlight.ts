@@ -1,5 +1,7 @@
-import { parseToCST, type CSTNode, type Grammar } from "@r47onfire/nebula";
+import type { CSTNode, Grammar } from "@r47onfire/nebula";
 import { last } from "lib0/array";
+import { BSyntaxError } from "./errors";
+import { parseBackolon } from "./parse";
 import { backolonGrammar } from "./runtime/builtins/grammar";
 
 /** A span of source with a highlight tag from the grammar's tag combinators. */
@@ -21,14 +23,21 @@ export const highlightSpans = (
     source: string,
     grammar: Grammar<keyof typeof backolonGrammar> = backolonGrammar,
 ): HighlightSpan[] => {
-    const cst = parseToCST(
-        source + "\n0", // dummy value to ensure trailing comments get consumed
-        new URL("highlight:"),
-        0,
-        "exprs",
-        grammar,
-        "exprs",
-    );
+    let cst: CSTNode<keyof typeof backolonGrammar>;
+    try {
+        cst = parseBackolon(
+            source + "\n0", // dummy value to ensure trailing comments get consumed
+            new URL("highlight:"),
+            0,
+            "exprs",
+            grammar,
+            "exprs",
+        );
+    } catch (e) {
+        // Too complex to parse is too complex to highlight.
+        if (e instanceof BSyntaxError) return [];
+        throw e;
+    }
     const spans: HighlightSpan[] = [];
     const walk = (node: CSTNode<keyof typeof backolonGrammar>) => {
         if (node.tag && node.span.begin < source.length)
