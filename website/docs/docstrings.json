@@ -1,0 +1,349 @@
+{
+    "nbformat": 4,
+    "nbformat_minor": 5,
+    "metadata": {
+        "language_info": {
+            "name": "backolon"
+        }
+    },
+    "cells": [
+        {
+            "cell_type": "markdown",
+            "source": [
+                "# Docstrings\n",
+                "\n",
+                "A docstring is a string that documents a function, class, value, or grammar\n",
+                "rule. It is not just prose: after the summary, a small tree of **tags**\n",
+                "records the signature, parameters, return value, errors, and more, in a\n",
+                "form tools can parse."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## Where docstrings live\n",
+                "\n",
+                "For a function, a string literal as the first expression of the body is its\n",
+                "docstring. The same goes for a class body. It is stored as `__doc__`, and\n",
+                "`help(thing)` returns it (for a module or class, `help` returns a member\n",
+                "listing headed by the docstring). A docstring with interpolation is not a\n",
+                "docstring at all -- it must be a plain literal, so its text is known without\n",
+                "running anything."
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 1,
+            "source": [
+                "let clamp = fn(x, lo = 0, hi = 1)\n",
+                "    \"Clamp ''x'' into the range ''[lo, hi]''.\n",
+                ".func clamp(x, [lo=0], [hi=1])\n",
+                "..param {number} x - the value to clamp\n",
+                "..param {number} [lo=0] - the lower bound\n",
+                "..param {number} [hi=1] - the upper bound\n",
+                "..returns {number} the clamped value\n",
+                "..pure\"\n",
+                "    if x < lo then lo else if x > hi then hi else x end\n",
+                "end\n",
+                "[clamp(2), clamp(-1), clamp(0.5)]"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 1,
+                    "data": {
+                        "text/plain": ["[1, 0, 0.5]"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 2,
+            "source": ["print help clamp"],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": [
+                        "Clamp ''x'' into the range ''[lo, hi]''.\n",
+                        ".func clamp(x, [lo=0], [hi=1])\n",
+                        "..param {number} x - the value to clamp\n",
+                        "..param {number} [lo=0] - the lower bound\n",
+                        "..param {number} [hi=1] - the upper bound\n",
+                        "..returns {number} the clamped value\n",
+                        "..pure\n"
+                    ]
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## Summary and inline markup\n",
+                "\n",
+                "Everything before the first tag line is the summary: plain paragraphs, one\n",
+                "per line (a blank line is an empty paragraph, so write each paragraph as a\n",
+                "single long line). The same markup works in the summary and in tag\n",
+                "descriptions:\n",
+                "\n",
+                "* `''code''` -- inline code, wiki-style. A single `'` is a literal\n",
+                "  apostrophe, and a backtick is literal too (backticks mark macro\n",
+                "  parameters, as in \\`name).\n",
+                "* `**bold**` and `*italic*`, nestable, including inside code.\n",
+                "* `[[name]]` -- a reference to another documented thing, rendered as a\n",
+                "  link. `[[display#path]]` shows `display` but links to the full dotted\n",
+                "  anchor `path`, for example `[[while#core:builtins.__grammar__.while]]`.\n",
+                "  References only link when written explicitly; a bare word that happens to\n",
+                "  name something is just text.\n",
+                "* `[display](url)` -- an external link. The display is normal markup (not\n",
+                "  code-styled like a reference); parentheses in the URL may nest if balanced.\n",
+                "* A backslash escapes the next character, making it literal.\n",
+                "* Lines starting with `* ` are a bulleted list; lines starting with\n",
+                "  `1. ` (any number) are a numbered list. Each item is one line.\n",
+                "\n",
+                "In this notebook's markdown cells the markup above is shown literally; in a\n",
+                "rendered docstring -- the language reference pages -- it is formatted."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## The tag tree\n",
+                "\n",
+                "A tag line starts with one or more dots, then the tag name, then its\n",
+                "content: `.func clamp(x)`. The number of dots is the nesting level.\n",
+                "One dot is a top-level tag describing the thing itself; two dots nest under\n",
+                "the most recent one-dot tag; three dots nest under the most recent two-dot\n",
+                "tag, and so on. You may go down any number of levels at once (fewer dots),\n",
+                "but up only one level at a time (more dots) -- skipping a level is a parse\n",
+                "error, because there would be nothing for the tag to nest under.\n",
+                "\n",
+                "Lines after a tag line that do not start with a dot belong to that tag, as\n",
+                "its description, until the next tag line. Untagged lines before any tag are\n",
+                "the summary. The usual shape is one top-level tag per thing -- one `.func`\n",
+                "per overload, one `.class`, one `.value` -- with everything about it\n",
+                "nested underneath. Grammar rules are the exception: being on a rule already\n",
+                "says what is documented, so rule docstrings carry organizing tags instead\n",
+                "(see the grammar-rule section below)."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## Functions and macros\n",
+                "\n",
+                "* `.func name(params)` -- one overload of a function. The rest of the line\n",
+                "  is the signature, written as it is called; optional parameters are shown\n",
+                "  in brackets, as in `.func clamp(x, [lo=0], [hi=1])` above. Repeat\n",
+                "  `.func` for each overload, each with its own nested tags.\n",
+                "* `.macro name(params)` -- the same, for a macro (a function with\n",
+                "  backtick parameters, or a grammar form).\n",
+                "* `..param {type} name - description` -- one parameter. See the next\n",
+                "  section for the details.\n",
+                "* `..returns {type} description` -- the return value. The type is\n",
+                "  optional; a leading `- ` before the description is optional too.\n",
+                "* `..throws [[ErrorName]] - when it happens` -- an error the function can\n",
+                "  raise. The first word is the error type; write it as a `[[reference]]`\n",
+                "  so it links.\n",
+                "* `..pure` -- a flag with no content: the function has no side effects and\n",
+                "  its result depends only on its arguments.\n",
+                "* `...option {type} name - description` -- nested under a `..param`, one\n",
+                "  named `.option` that parameter accepts.\n",
+                "* `..injected name(args) - description` -- a name the form injects into\n",
+                "  its body, like `break` and `continue` in a loop or `resume` in a\n",
+                "  `catch` handler. Mostly for grammar forms.\n",
+                "* `..receives {type} description` -- for a parameter that is a variable\n",
+                "  name (a macro parameter), the value that variable is assigned."
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 3,
+            "source": [
+                "let total = fn(...xs)\n",
+                "    \"Add up every argument.\n",
+                ".func total(...xs)\n",
+                "..param {number[]} ...xs - the numbers to add\n",
+                "..returns {number} their sum\n",
+                "..pure\"\n",
+                "    let acc = 0\n",
+                "    for x in xs do acc = acc + x end\n",
+                "    acc\n",
+                "end\n",
+                "total(1, 2, 3, 4)"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 3,
+                    "data": {
+                        "text/plain": ["10"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## Parameters in detail\n",
+                "\n",
+                "`..param`, `...option`, `..injected`, and `..prop` all share one\n",
+                "shape: an optional `{type}`, a name, and an optional ` - description`.\n",
+                "\n",
+                "* The type goes in braces: `{number}`, `{string | [[URL]]}`,\n",
+                "  `{number[]}`. It is free-form text, parsed as inline markup, so\n",
+                "  `[[references]]` inside it link. There is no type checker reading it\n",
+                "  (yet -- see the last section), so write what is true.\n",
+                "* An optional parameter wraps name and default in brackets:\n",
+                "  `[lo=0]`, `[prompt=undefined]`. The default is shown as code.\n",
+                "* Prefixes on the name record how the parameter is passed, matching the\n",
+                "  syntax in the parameter list itself: `...xs` is a rest parameter,\n",
+                "  \\`form is a macro (lazy) parameter, `^body` is a block parameter, and\n",
+                "  `&target` is a reference parameter. They can combine, as in\n",
+                "  `...^blocks`.\n",
+                "* The description may continue on following lines; they are parsed as\n",
+                "  paragraphs and lists, like the summary."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## Classes and values\n",
+                "\n",
+                "* `.class` -- a flag with no content, marking the docstring as a class's.\n",
+                "  Constructor parameters nest under it as `..param`, exactly like a\n",
+                "  function's.\n",
+                "* `..extends BaseName` -- the base class, written as a plain name; it is\n",
+                "  stored as a reference, so it links without `[[...]]`.\n",
+                "* `..prop {type} name - description` -- a property instances have,\n",
+                "  including computed ones from `property`.\n",
+                "* `.value` or `.value {type}` -- a plain value that is neither function\n",
+                "  nor class, such as a singleton. Its `..prop`s nest under it, and a\n",
+                "  top-level `.throws` can sit beside it for operations on the value that\n",
+                "  raise (the builtins document `Ellipsis` and `NotImplemented` this\n",
+                "  way)."
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 4,
+            "source": [
+                "let [`property:] = use import \"core:oop\"\n",
+                "\"class syntax installed\""
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 4,
+                    "data": {
+                        "text/plain": ["\"class syntax installed\""]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 5,
+            "source": [
+                "let Vec = class\n",
+                "    \"A 2-D vector.\n",
+                ".class\n",
+                "..param {number} x - the x component\n",
+                "..param {number} y - the y component\n",
+                "..prop {number} len2 - the squared length\"\n",
+                "    let __init__ = fn(@x, @y) end\n",
+                "    let len2 = property fn() @x * @x + @y * @y\n",
+                "end\n",
+                "let v = Vec::(3, 4)\n",
+                "[v.x, v.y, v.len2]"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 5,
+                    "data": {
+                        "text/plain": ["[3, 4, 25]"]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 6,
+            "source": ["print help Vec"],
+            "outputs": [
+                {
+                    "output_type": "stream",
+                    "name": "stdout",
+                    "text": [
+                        "class Vec\n",
+                        "A 2-D vector.\n",
+                        ".class\n",
+                        "..param {number} x - the x component\n",
+                        "..param {number} y - the y component\n",
+                        "..prop {number} len2 - the squared length\n",
+                        "  \"__init__\"\n",
+                        "  \"len2\"\n"
+                    ]
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## Grammar-rule tags\n",
+                "\n",
+                "Docstrings on grammar rules (written in the grammar itself, or attached\n",
+                "when a module registers a rule) organize the language reference. They need\n",
+                "no `.func`-style tag:\n",
+                "\n",
+                "* `.parent rule_name` -- the rule this one nests under in the reference's\n",
+                "  semantic tree. A plain name, stored as a reference.\n",
+                "* `.operator unary` or `.operator binary` -- this rule is an operator.\n",
+                "  Its precedence parent and associativity nest under it, one level deeper:\n",
+                "  `..parent pipe`, `..associativity left` (one of `left`, `right`,\n",
+                "  `none`, `chain`, `strongRight`).\n",
+                "* `.protocol name` -- the `__dunder__` protocol method this form\n",
+                "  relates to, such as `.protocol call` or `.protocol get`.\n",
+                "* `.renamedto rule_name` -- this rule's documentation is redirected to\n",
+                "  another rule's entry (for spelling variants of one form).\n",
+                "* `.renamingtrampoline` -- a flag: this rule only renames other rules\n",
+                "  into itself, so it gets no entry of its own.\n",
+                "* `.injected` (above) also appears here, for names a form injects into\n",
+                "  its body.\n",
+                "\n",
+                "For example, the cascade operator's docstring ends with:\n",
+                "\n",
+                "```\n",
+                ".operator binary\n",
+                "..associativity chain\n",
+                "..parent pipe\n",
+                "```"
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "## Why the tags are structured\n",
+                "\n",
+                "The summary is for humans, but the tag tree is machine-readable metadata:\n",
+                "parameter names, flags, and defaults; types; what a function returns and\n",
+                "throws; whether it is `.pure`. Today that feeds the rendered reference and\n",
+                "`help`. The intent is for it to carry further -- conveying exactly this\n",
+                "kind of metadata to future tooling, such as a WebAssembly compiler, which\n",
+                "could use declared types and purity when deciding what to compile and how.\n",
+                "That JIT does not exist yet, and there's also no automated tool that verifies\n",
+                "the claims, so for now it's just the honor system ;)"
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "---\n",
+                "\n",
+                "[Introduction](/repl/?notebook=/docs/introduction.json) | [Standard library](/repl/?notebook=/docs/stdlib.json) | [Grammar extension](/repl/?notebook=/docs/grammar-extension.json) | [Differences](/repl/?notebook=/docs/differences/index.json) | [Language reference](/docs/) | [JS API](/js/)"
+            ]
+        }
+    ]
+}

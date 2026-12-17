@@ -473,7 +473,7 @@
             "source": [
                 "---\n",
                 "\n",
-                "[Introduction](/repl/?notebook=/docs/introduction.json) | [Differences](/repl/?notebook=/docs/differences/index.json) | [Language reference](/docs/) | [JS API](/js/)"
+                "[Introduction](/repl/?notebook=/docs/introduction.json) | [Docstrings](/repl/?notebook=/docs/docstrings.json) | [Differences](/repl/?notebook=/docs/differences/index.json) | [Language reference](/docs/) | [JS API](/js/)"
             ]
         }
     ],

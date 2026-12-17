@@ -738,6 +738,7 @@
                 "- [Differences from other languages](/repl/?notebook=/docs/differences/index.json)\n",
                 "- [Grammar extension guide](/repl/?notebook=/docs/grammar-extension.json)\n",
                 "- [Standard library tour](/repl/?notebook=/docs/stdlib.json)\n",
+                "- [Docstrings and their tags](/repl/?notebook=/docs/docstrings.json)\n",
                 "- [Embedding Backolon in JavaScript](/js/documents/embedding.html) (JS API guide)\n",
                 "- [Language reference](/docs/)"
             ]
