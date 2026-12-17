@@ -19,6 +19,7 @@ import { BackolonAuditEvents } from "./audit";
 import { callValue } from "./call";
 import { Context } from "./context";
 import { Env } from "./env";
+import { recordFuzzCoverage } from "./fuzz-coverage";
 import { Yielded } from "./generator";
 import { Return } from "./lambda";
 import { Importer } from "./modules/importer";
@@ -581,6 +582,13 @@ export class Task extends EventDispatcher<TaskEvents> {
                 ? { value: e.value }
                 : undefined;
         formLoop: for (;;) {
+            // Fuzzer build only (see fuzz-coverage.ts); the define is
+            // unset in every other build, so this never runs there.
+            if (
+                typeof BACKOLON_FUZZ_COVERAGE !== "undefined" &&
+                BACKOLON_FUZZ_COVERAGE
+            )
+                recordFuzzCoverage(currentForm);
             let x: any;
             try {
                 const rule =

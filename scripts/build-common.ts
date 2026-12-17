@@ -29,11 +29,11 @@ const stdlibFallbackFix = {
 
 export async function build(options: BuildConfig) {
     (options.plugins ??= []).unshift(stdlibFallbackFix);
+    (options.define ??= {}).BUNDLE ??= "true";
     await Bun.build({
         sourcemap: true,
         target: "browser",
         format: "esm",
-        define: { BUNDLE: "true" },
         ...options,
     });
 }

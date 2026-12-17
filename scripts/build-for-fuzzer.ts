@@ -7,11 +7,12 @@ await build({
     minify: false,
     format: "cjs",
     entrypoints: ["test/fuzz/fuzzer_main.ts"],
-    // jsfuzz's istanbul hookRequire only instruments requires of .js files
-    // and not .cjs -- weird...
     naming: "[name].js",
     outdir: "dist/",
     plugins: [plugin],
+    // Record coverage of Backolon-written stdlib code (see
+    // src/runtime/fuzz-coverage.ts) in jsfuzz's __coverage__.
+    define: { BACKOLON_FUZZ_COVERAGE: "true" },
 });
 await Bun.write("dist/package.json", JSON.stringify({ type: "commonjs" }));
 // Manually instrument the code since Bun doesn't have any hookRequire
