@@ -93,9 +93,11 @@ let restartingKernel = false;
 const restartKernel = async () => {
     if (restartingKernel) return;
     if (
-        anyRunning() &&
         !confirm(
-            "A cell is running. Interrupt it and restart the kernel?\n\nCells and outputs will be kept; all variables will be cleared.",
+            (anyRunning()
+                ? "A cell is running. Interrupt it and restart the kernel?\n\n"
+                : "") +
+                "Cells and outputs will be kept; all variables will be cleared.",
         )
     )
         return;
