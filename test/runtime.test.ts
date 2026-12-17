@@ -995,9 +995,6 @@ describe("homoiconicity", () => {
                 ["1 1"],
             );
         });
-        testTest(test.todo, "concatenation of blocks", (vm) => {
-            expectEval(vm, "eval `(1 +) + `(2)", 3, []);
-        });
     });
     testTest(test, "implicit keys", (vm) => {
         expectEval(vm, "let x = 1; let y = 2; [`x:, `y:]", { x: 1, y: 2 }, []);

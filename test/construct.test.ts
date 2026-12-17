@@ -9,37 +9,6 @@ function Legacy(this: any, n: string) {
     this.n = n;
 }
 
-test.todo("lambda::()", () => {
-    const vm = makeBareVM();
-    const C = evalIn(vm, "fn(v) @v = v");
-    const p = evalIn(vm, "C::(42)", { C });
-    expect(p.v).toBe(42);
-    expect(Reflect.getPrototypeOf(p)).toBe(C.prototype);
-    expect(p).not.toBe(C);
-});
-test.todo("member::()", () => {
-    const vm = makeBareVM();
-    expect(evalIn(vm, "let o = [C: fn(v) @v = v]\nlet p = o.C::(7)\np.v")).toBe(
-        7,
-    );
-    // a construct call is a postfix form, so a member chain just
-    // reads the constructed object -- no parentheses to omit
-    expect(evalIn(vm, "let C = fn() @v = 3\nC::().v")).toBe(3);
-});
-test.todo("constructor defaults", () => {
-    const vm = makeBareVM();
-    expect(evalIn(vm, "let C = fn(v = 5) @v = v\nlet p = C::()\np.v")).toBe(5);
-    expect(evalIn(vm, "let C = fn(v = 5) @v = v\nlet p = C::(9)\np.v")).toBe(9);
-});
-test.todo("builtin as constructor", () => {
-    const vm = makeBareVM();
-    const gadget = new Builtin(function (this: any, _ctx: any, x: any) {
-        this.tag = x;
-    }, ONE_ARG_SIG);
-    const made = evalIn(vm, 'gadget::("g")', { gadget });
-    expect(made.tag).toBe("g");
-    expect(made).not.toBe(gadget);
-});
 test("normal JS class", () => {
     const vm = makeBareVM();
     const w = evalIn(vm, 'Widget::("w")', { Widget });
