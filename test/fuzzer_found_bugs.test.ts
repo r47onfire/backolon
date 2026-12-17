@@ -196,3 +196,27 @@ testTest(
         expect(vm.evalStr("arrow()", { arrow }, true)).toBe(1);
     },
 );
+
+testTest(
+    test,
+    "core:grammar regex() without a RegExp is a TypeError, not a panic",
+    (vm) => {
+        // The fuzzer crash: g.regex() reached Nebula's factory, which
+        // dereferences pattern.source; the raw Javascript throw became a
+        // panic. A non-RegExp silently built a broken literal instead.
+        const call = (expr: string) =>
+            vm.evalStr(`let g = import "core:grammar"\n${expr}`, {}, true);
+        expect(() => call("g.regex()")).toThrow(
+            "backolon.call.missing_argument",
+        );
+        expect(() => call("g.regex(1)")).toThrow("backolon.grammar.bad_regex");
+        expect(() => call('g.regex("x")')).toThrow(
+            "backolon.grammar.bad_regex",
+        );
+        // Catchable, and a real pattern still builds a combinator.
+        expect(call("try g.regex() catch e = TypeError do 42 end end")).toBe(
+            42,
+        );
+        expect(call("g.regex(/a+/).op")).toBe("literal");
+    },
+);

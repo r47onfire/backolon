@@ -547,10 +547,29 @@ const selectorBuiltin = (kind: "rule" | "kind" | "payload", doc: string) =>
         doc,
     );
 
-/** Every Nebula combinator factory, exposed as a module member. */
+/**
+ * Every Nebula combinator factory, exposed as a module member.
+ *
+ * Regex() is special since it has to process the regex, and it would crash if
+ * called with null/undefined, so it is wrapped with some error checking.
+ */
 export const COMBINATORS = {
     lit,
-    regex,
+    regex: new Builtin(
+        function* (ctx, pattern): TaskGen<any> {
+            if (!(pattern instanceof RegExp))
+                return yield* handleError(
+                    ctx,
+                    new BTypeError("backolon.grammar.bad_regex", [pattern]),
+                );
+            return regex(pattern);
+        },
+        {
+            head: ["pattern"],
+            tail: [],
+            byName: { pattern: { kind: "normal" } },
+        } as Signature<["pattern"], never, [], never>,
+    ),
     kw,
     op,
     ignored,
