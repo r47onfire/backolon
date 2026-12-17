@@ -1,6 +1,6 @@
 # Backolon
 
-Backolon is a tiny, homoiconic scripting language designed to be embedded in
+Backolon is a simple, homoiconic scripting language designed to be embedded in
 JavaScript/TypeScript applications. <!-- It is the scripting language of
 [Aelith](https://github.com/r47onfire/aelith), a game built on a custom engine,
 but it works anywhere you need user scripts with syntax you can grow. -->
@@ -27,7 +27,7 @@ print "Hello, World!"
 ## Fizzbuzz
 let fizzbuzz = fn(n) n % 15 == 0 ? "fizzbuzz" : n % 5 == 0 ? "buzz" : n % 3 == 0 ? "fizz" : "\(n)"
 let i = 1
-while i <= 15 do
+while i <= 15
     print fizzbuzz(i)
     i += 1
 end
@@ -44,7 +44,7 @@ form() ## -> 3
 
 Most embeddable languages give you a fixed syntax and a foreign-function
 interface. Backolon additionally gives you the grammar: because the syntax is
-manipulateable at runtime, a library can ship new syntax alongside its functions
+manipulable at runtime, a library can ship new syntax alongside its functions
 that make it more ergonomic or intuitive to use, instead of kludging their way
 through the stock grammar. It is a good fit for game scripting, configuration
 with a little logic in it, and DSLs that need to stay readable.
@@ -80,6 +80,19 @@ await vm.waitForAll();
 There is also a Bun/esbuild plugin (`@r47onfire/backolon/plugin`) that loads
 `.bk` files as precompiled, frozen AST modules, so shipped scripts don't pay the
 parse cost at load time.
+
+## Building from source
+
+Backolon depends on [Nebula][nebula], which is a git submodule, so clone
+recursively (or run `git submodule update --init` in an existing clone) before
+installing:
+
+```sh
+git clone --recurse-submodules https://github.com/r47onfire/backolon.git
+cd backolon
+bun install
+bun test
+```
 
 ## Learn more
 
@@ -125,7 +138,7 @@ parameters (`&`; the parameter gets a pointer to the assignable location
 described by the argument expression). Rest and keyword-rest splats,
 per-parameter option lists, and defaults are also supported.
 
-Outside of a paremeter list, quote (`` ` ``) turns a form into data: a name
+Outside of a parameter list, quote (`` ` ``) turns a form into data: a name
 quotes to its text, a literal to its value, and anything compound to a block. A
 `{...}` template is a quasiquote: `$name` splices a value in, so code can be
 assembled from pieces and handed to anything that evaluates forms.

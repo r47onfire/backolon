@@ -21,11 +21,11 @@ evaluate code.
 ### Async handling
 
 Backolon's approach to async handling is a little weird to be able to do what it
-does. Normally, in Javascript, async operations must be `await`ed, in order to
+does. Normally, in JavaScript, async operations must be `await`ed, in order to
 get the value. Any use of `await` also forces its enclosing function
 [(and then anything that calls that function in turn recursively all the way up)](https://journal.stuffwithstuff.com/2015/02/01/what-color-is-your-function/#a-colorful-allegory)
 to be `async` - but some things don't really need to be async to work. Awaiting
-also forces the Javascript interpreter to task-switch, which has a significant
+also forces the JavaScript interpreter to task-switch, which has a significant
 performance penalty if it's being done thousands of times per frame.
 
 Instead, Backolon replaces `await` with `yield` - all Backolon functions are
@@ -37,7 +37,7 @@ it's an expression, right?). {@link backolon!Task | Task} takes care of this
 automatically.
 
 The consequence is when combined with some ES6 class wackery, Backolon function
-objects can genuinely be called by Javascript as if they were a normal function.
+objects can genuinely be called by JavaScript as if they were a normal function.
 (They will throw an error if they go async in a sync context, though.)
 
 ### Modules

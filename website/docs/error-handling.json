@@ -319,7 +319,7 @@
                 "From the host, unhandled errors escape as `BaseBackolonError` instances\n",
                 "with `message`, `offense`, `traceback`, and possibly `children` (for\n",
                 "composite errors) and `cause`; see\n",
-                "[Embedding Backolon](/repl/?notebook=/docs/differences/embedding.json)."
+                "[Embedding Backolon](/js/documents/embedding.html)."
             ]
         },
         {

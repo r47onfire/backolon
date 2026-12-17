@@ -6,16 +6,9 @@
         - `singleton` - base for all singleton types. The `__init_subclass__`
           constructs the instance and then sets the class `__instance__` to it;
           then it overrides `__new__` to always just return the `__instance__`
-    - `classmethod`
-    - `staticmethod`
-    - `property`
     - `NoneType` - unit type (metaclass=`singleton`)
         - `NoneHole` - has the hole absorption methods (also subclass of
           `types.Wrapper`)
-    - `NotImplementedType` - sentinel to say an overloaded method doesn't apply
-      (metaclass=`singleton`)
-    - `Ellipsis` - sentinel to say a method didn't return anything at all (not
-      even `None`) (metaclass=`singleton`)
     - `EmptyType` - placeholder to signify to argument machinery that default
       value is to be used (metaclass=`singleton`)
     - `DoneType` - sentinel at the end of iterators (metaclass=`singleton`)
@@ -29,36 +22,19 @@
             - `str` - wraps JS `String`
             - `tuple` - wraps JS `Array`, but immutable
                 - `list` - mutable tuple
-            - `bytes` - wraps JS `UInt8Array`
-                - `bytearray` - mutable bytes
-                    - `memoryview` - wraps JS `DataView`
+            - `bytearray` - mutable bytes
+                - `memoryview` - wraps JS `DataView`
             - `collections.Stack` - wraps a game-math `LinkedList`
         - `types.KeyedContainer` - abstract class (can't be instantiated)
             - `frozendict` - like a normal dict, but without mutation methods
                 - `dict`
-                    - `types.Env` - has `__parents__`, a tuple of other Envs
-                        - `types.Module` - `__parents__` is empty; also contains
-                          `__file__` as both attribute and key
             - `frozenset` - like `frozendict[T, True]`
                 - `set`
-    - `types.Function` - created by the fn statement; contains `__body__` (a
-      `types.Block`), `__signature__` (a `types.Signature`) `__doc__`, and
-      `__name__` (both `str`s)
     - `types.BoundFunction` - bound member access
-    - `types.BuiltinFunction` - members TBD; `__signature__` (a
-      `types.Signature`) `__doc__`, and `__name__` (both `str`s)
-    - `types.Wrapper` - abstract class (can't be instantiated)
-        - `types.KeywordArg` - wraps a value passed as a keyword argument
-        - `types.SplatArg` - wraps an iterable splatted into a call's arguments
-        - `types.OptionArg` - wraps a value passed as a command-line-style
-          option
-        - `types.ReferenceWrapper` - wraps a reference so it can be passed
-          around as a value
-        - `types.MacroWrapper` - wraps a value passed to a macro unevaluated
-        - the empty argument is the `EmptyType` singleton, not a wrapper
-    - `types.Signature`
-    - `types.Block` - has `__call__` method, `__code__` (a `types.Code`), and
-      `__closure__` (a `types.Env`)
+    - `types.KeywordArg` - wraps a value passed as a keyword argument
+    - `types.SplatArg` - wraps an iterable splatted into a call's arguments
+    - `types.OptionArg` - wraps a value passed as a command-line-style option
+    - the empty argument is the `EmptyType` singleton, not a wrapper
     - `types.Code` - wraps a parse tree CST node - readonly struct
     - `types.Location` - a source span: the file it came from, plus start and
       end line/column
@@ -80,24 +56,11 @@
       live in props and be passed around
     - `ffi.Promise` - wraps a JS `Promise`, so async host functions can be
       awaited from JEB code
-- Docstring parsing
-    - `doc.Doc` - a parsed docstring: a summary, the body as `doc.DocNode`s, and
-      the metadata tags (`param`, `returns`, `throws`, ...)
-    - `doc.DocNode` - one node of a parsed docstring body: a paragraph, a
-      header, or inline markup
 - (Backolon) IO
     - `io.Response` - (subclass of `bytes`) the result of a fetch: status,
       headers, and the body
     - `io.Storage` - a localStorage store, dict-like
     - `io.Database` - an IndexedDB database
-- (Backolon) Parsing mechanism
-    - `parse.Grammar` - a compiled grammar that parses text into CSTs
-    - `parse.Rule`
-    - `parse.Combinator`
-        - (all of Backolon's combinators)
-- (Backolon) Import system
-    - `import.Finder` - finds a module by name, like Python importlib's finders
-    - `import.Loader` - loads a found module into a `types.Module` and runs it
 - TODO: (Backolon) game standard library
     - `units.Quantity` (`float` subclass) - wraps hyperspace `Quantity` (though
       you have to create a `units.UnitSystem` manually and activate it with a

@@ -11,7 +11,7 @@ export function applyDefaults(preferences: REPLPreferences): REPLPreferences {
     preferences.errorVerbosity ??= StackEntryKind.MACRO_EXPANSION_RESULT;
     return preferences;
 }
-export let globalPreferences: REPLPreferences = updatePreferences();
+export let globalPreferences: REPLPreferences;
 export function updatePreferences(
     updateCB?: (preferences: REPLPreferences) => REPLPreferences,
 ): REPLPreferences {
@@ -24,3 +24,6 @@ export function updatePreferences(
     preferenceChanged.fire();
     return globalPreferences;
 }
+
+// initialize
+updatePreferences();

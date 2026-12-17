@@ -51,7 +51,7 @@
                 "3. Reader macros (`\\name ...`), registered with `register_reader_macro`.\n",
                 "\n",
                 "The host can also record patches from JavaScript; see\n",
-                "[Embedding Backolon](/repl/?notebook=/docs/differences/embedding.json)."
+                "[Embedding Backolon](/js/documents/embedding.html)."
             ]
         },
         {

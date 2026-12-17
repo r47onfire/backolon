@@ -374,7 +374,7 @@
                 "  report. Test membership with `in`.\n",
                 "- `add_audit_hook(hook)` and `audit(event, payload)`: register a script\n",
                 "  audit hook, and raise an audit event. See\n",
-                "  [Embedding](/repl/?notebook=/docs/differences/embedding.json) for the event list."
+                "  [Embedding](/js/documents/embedding.html) for the event list."
             ]
         },
         {
