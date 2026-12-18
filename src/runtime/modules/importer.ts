@@ -47,7 +47,7 @@ export class Importer {
         path: URL,
         asMain: boolean,
     ): TaskGen<Module> {
-        for (let resolved of this.resolver.resolve(path)) {
+        for (const resolved of this.resolver.resolve(path)) {
             let m = ctx.task.vm.getModule(resolved);
             if (m) {
                 if (m instanceof LazyBuiltinModule && !m.loaded && !m.parent) {
@@ -85,7 +85,7 @@ export class Importer {
                 return m;
             }
             if (yield* this.#get(ctx, resolved, "stat")) {
-                for (let loader of this.loaders) {
+                for (const loader of this.loaders) {
                     const g = loader.match(resolved);
                     if (g) {
                         m = ctx.task.vm.createAndCacheModule(resolved, parent);
@@ -113,7 +113,7 @@ export class Importer {
         path: URL,
         method: T,
     ): TaskGen<any> {
-        for (let finder of this.finders) {
+        for (const finder of this.finders) {
             const f = finder.match(path);
             if (f) return yield* f[method](ctx, path) as any;
         }

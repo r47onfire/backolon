@@ -90,7 +90,7 @@ const renderBody = (doc: Doc, refs: RefIndex) =>
 
 /** Dumb meta tag renderer */
 function renderSingleMeta(meta: DocMetadata, refs: RefIndex): string {
-    let head = [`<strong class="tag-name">${e(meta.tag)}</strong>`];
+    const head = [`<strong class="tag-name">${e(meta.tag)}</strong>`];
     if (typeof meta.name === "string" && meta.name)
         head[0] += " " + renderNode(meta.name, refs);
     else if (isArray(meta.name) && meta.name[0] === "r")

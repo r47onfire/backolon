@@ -109,7 +109,7 @@ export const instanceofBypassingSymbolHasInstance = <T>(
  * a `Symbol` and not a `symbol`. It being boxed causes an error!
  */
 const unboxSymbol = (s: symbol): symbol =>
-    typeof s === "symbol" ? s : (s as unknown as Symbol).valueOf();
+    typeof s === "symbol" ? s : (s as unknown as symbol).valueOf();
 export const isSymbolBoring = (s: symbol) =>
     Symbol.keyFor(unboxSymbol(s)) !== undefined;
 export const symbolRepr = (sym: symbol) => {

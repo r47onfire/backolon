@@ -220,7 +220,7 @@ export class Env implements Subscriptable, Container {
     *#runWatchers(ctx: Context, name: Identifier) {
         const w = this.#watchers?.get(name);
         if (w) {
-            for (let watcher of w) {
+            for (const watcher of w) {
                 yield* callValue(ctx.setEnv(this), watcher, undefined, []);
             }
         }

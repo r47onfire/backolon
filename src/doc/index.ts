@@ -133,7 +133,7 @@ export const paramTag: DocMetadataParser = firstLineRegex(
         };
         const names = keys(options) as any as (keyof typeof options)[];
         for (; names.some((k) => fullName.startsWith(k));) {
-            for (let k of names) {
+            for (const k of names) {
                 if (fullName.startsWith(k)) {
                     flags.push(options[k]);
                     fullName = fullName.slice(k.length);

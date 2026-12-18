@@ -199,7 +199,7 @@ export class Block extends NativelyCallable<typeof BLOCK_SIG, any> {
                 let item = injected[i];
                 for (;;) {
                     if (item instanceof Map) {
-                        for (let { 0: key, 1: value } of item.entries())
+                        for (const { 0: key, 1: value } of item.entries())
                             newscope.set(key, value);
                         break;
                     } else if (typeof item === "object" && item !== null) {

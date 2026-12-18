@@ -18,7 +18,9 @@
     --sqrt3: 1.73205081;
 }
 
-*, *::before, *::after {
+*,
+*::before,
+*::after {
     box-sizing: border-box;
 }
 
