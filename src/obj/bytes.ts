@@ -1,4 +1,6 @@
+import { min } from "lib0/math";
 import { Documented } from "../doc";
+import { OverflowError } from "../errors/classes";
 import { prototypeDefaults } from "../utils";
 import { Builtin, NO_ARGS_SIG, ONE_ARG_SIG } from "./builtin_function";
 
@@ -20,6 +22,13 @@ export class Bytes extends Uint8Array implements Documented {
 .class
 ..param {string | iterable | number} [source] - text, byte values, or a length`;
     constructor(source?: string | number | Iterable<number> | ArrayBufferLike) {
+        // capped like string repetition: bytes::(huge) is one operation
+        // no loop audit can see inside, and it allocates the full length
+        if (
+            (typeof source === "number" && source > 2 ** 27) ||
+            (typeof source === "string" && source.length > 2 ** 27)
+        )
+            throw new OverflowError("backolon.operator.result_too_big");
         if (typeof source === "string") super(new TextEncoder().encode(source));
         else if (typeof source === "number") super(source);
         else if (source === undefined) super(0);
@@ -41,19 +50,23 @@ export class Bytes extends Uint8Array implements Documented {
     declare __doc__: string;
     static {
         prototypeDefaults(this, {
-            __repr__: new Builtin(function* (this: Bytes) {
+            __repr__: new Builtin(function* (this: Bytes, ctx) {
+                if (this.length >= 16384)
+                    ctx.task.vm.emit("allocation_check", this.length * 6);
                 // efficient encoding of huge byte arrays by putting the strings in rope mode
                 const parts: string[] = [];
                 for (let start = 0; start < this.length; start += 8192) {
                     const chunk: string[] = [];
-                    const end = Math.min(start + 8192, this.length);
+                    const end = min(start + 8192, this.length);
                     for (let i = start; i < end; i++)
                         chunk.push(HEX[this[i]!]!);
                     parts.push(chunk.join(", "));
                 }
                 return `bytes([${parts.join(", ")}])`;
             }, NO_ARGS_SIG),
-            __str__: new Builtin(function* (this: Bytes) {
+            __str__: new Builtin(function* (this: Bytes, ctx) {
+                if (this.length >= 65536)
+                    ctx.task.vm.emit("allocation_check", this.length);
                 return new TextDecoder().decode(this);
             }, NO_ARGS_SIG),
             __len__: new Builtin(function* (this: Bytes) {

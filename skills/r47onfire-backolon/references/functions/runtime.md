@@ -2,6 +2,18 @@
 
 ## runtime
 
+### `chargeAllocation`
+Tell audit hooks about a large allocation before it happens, so a host (the
+fuzzer harness) can bound total memory. Small allocations are not reported:
+they cannot OOM anything between loop_check audits, and reporting them would
+tax every program. The size is an estimate.
+```ts
+chargeAllocation(ctx: any, bytes: number): void
+```
+**Parameters:**
+- `ctx: any`
+- `bytes: number`
+
 ### `makeValueForm`
 A synthetic form (type `value`) that evaluates to a fixed value: how the
 result of an unquote is embedded in a template's form.

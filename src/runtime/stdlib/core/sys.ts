@@ -11,7 +11,7 @@ export const addAuditHookBuiltin = new Builtin(
     },
     ONE_ARG_SIG,
     `Register a function as an audit hook.
-The hook is called synchronously, as ''hook(event, payload)'', on every audit event: operations that reach outside the sandbox, such as reading or writing a host object's properties (''object_get_prop'', ''object_set_prop'', ''object_del_prop''), calling or constructing JavaScript functions (''call_js_function'', ''construct_js_function''), loop iterations (''loop_check''; payload is the iteration count), and tail calls (''tail_call_check''; payload is the depth within the current tail-call chain, so a hook can bound tail recursion the way ''loop_check'' bounds loops).
+The hook is called synchronously, as ''hook(event, payload)'', on every audit event: operations that reach outside the sandbox, such as reading or writing a host object's properties (''object_get_prop'', ''object_set_prop'', ''object_del_prop''), calling or constructing JavaScript functions (''call_js_function'', ''construct_js_function''), loop iterations (''loop_check''; payload is the iteration count), and tail calls (''tail_call_check''; payload is the depth within the current tail-call chain, so a hook can bound tail recursion the way ''loop_check'' bounds loops), and large allocations (''allocation_check''; payload is the estimated size in bytes of a result about to be allocated, so a hook can bound total memory).
 Registering a hook is itself audited (the ''add_audit_hook'' event).
 Hooks are not re-entered while they run.
 .func add_audit_hook(hook)

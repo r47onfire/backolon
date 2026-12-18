@@ -339,6 +339,7 @@ events may be registered by index signature.
 - `object_del_prop: [key: PropertyKey, o: any]`
 - `loop_check: number`
 - `tail_call_check: number`
+- `allocation_check: number`
 - `eval: [source: any]`
 
 ### `ArgForms`

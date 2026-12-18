@@ -3,6 +3,7 @@ import { isSymbolBoring, OverflowError, symbolRepr } from "../src";
 import {
     FUZZ_PARSE_OPTIONS,
     installFuzzStepLimit,
+    makeVMWithBuiltins,
     runSync,
     testTest,
 } from "./utils";
@@ -319,3 +320,31 @@ testTest(
         ).not.toThrow();
     },
 );
+
+test("fuzz allocation budget stops retained-allocation OOMs, not a crash", () => {
+    for (const src of [
+        // each repeat is under the per-operation cap; retaining them
+        // in a loop is what OOMed the fuzzer with no crash artifact
+        'let keep = []\nfor i = range(100)\n    keep += ["x" * 10000000]\nend',
+        // materializing a huge iterable
+        "sorted(range(100000000))",
+        // repr of a huge value
+        'repr("x" * 100000000)',
+    ]) {
+        const vm = makeVMWithBuiltins();
+        installFuzzStepLimit(vm);
+        expect(() => vm.evalStr(src, {}, true)).toThrow(
+            "backolon.eval.step_limit",
+        );
+    }
+    const vm = makeVMWithBuiltins();
+    installFuzzStepLimit(vm);
+    // one huge host construction, no loop to audit (host-exposed ctor)
+    expect(() =>
+        vm.evalStr("Uint8Array::(100000000)", { Uint8Array }, true),
+    ).toThrow("backolon.eval.step_limit");
+    // bytes construction is capped in the language itself
+    expect(() => vm.evalStr("bytes::(200000000)", {}, true)).toThrow(
+        "backolon.operator.result_too_big",
+    );
+});

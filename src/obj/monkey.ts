@@ -9,6 +9,7 @@ import {
     OverflowError,
     ValueError,
 } from "../errors/classes";
+import { chargeAllocation } from "../runtime/audit";
 import { callValue } from "../runtime/call";
 import type { Context } from "../runtime/context";
 import { handleError } from "../runtime/trycatch";
@@ -344,6 +345,7 @@ String.prototype.__add__ = new Builtin(function* (this: string, ctx, other) {
                 ctx,
                 new OverflowError("backolon.operator.result_too_big"),
             );
+        chargeAllocation(ctx, this.length + other.length);
         return this + other;
     }
     return NotImplemented;
@@ -373,6 +375,7 @@ String.prototype.__mul__ = new Builtin(function* (this: string, ctx, other) {
                 ctx,
                 new OverflowError("backolon.operator.result_too_big"),
             );
+        chargeAllocation(ctx, this.length * count);
         return this.repeat(count);
     }
     return NotImplemented;
@@ -428,6 +431,7 @@ Array.prototype.__add__ = new Builtin(function* (this: unknown[], ctx, other) {
                 ctx,
                 new OverflowError("backolon.operator.result_too_big"),
             );
+        chargeAllocation(ctx, (this.length + other.length) * 8);
         return [...this, ...other];
     }
     return NotImplemented;
@@ -441,6 +445,7 @@ Array.prototype.__mul__ = new Builtin(function* (this: unknown[], ctx, other) {
                 ctx,
                 new OverflowError("backolon.operator.result_too_big"),
             );
+        chargeAllocation(ctx, this.length * count * 8);
         const out: unknown[] = [];
         for (let n = 0; n < count; n++) out.push(...this);
         return out;
@@ -831,6 +836,7 @@ const defaultStr = new Builtin(function* (this: unknown) {
 objectMethod("__str__", defaultStr);
 
 Array.prototype.__repr__ = new Builtin(function* (this: unknown[], ctx) {
+    chargeAllocation(ctx, this.length * 16);
     return (
         (yield* delegateToRepr(ctx, this)) ?? `[${yield* joinReprs(ctx, this)}]`
     );
@@ -842,6 +848,7 @@ Map.prototype.__repr__ = new Builtin(function* (
 ) {
     const delegated = yield* delegateToRepr(ctx, this);
     if (delegated !== undefined) return delegated;
+    chargeAllocation(ctx, this.size * 32);
     if (this.size === 0) return "%[:]";
     const parts: string[] = [];
     for (const [key, value] of this)
@@ -850,13 +857,15 @@ Map.prototype.__repr__ = new Builtin(function* (
 }, NO_ARGS_SIG);
 
 Set.prototype.__repr__ = new Builtin(function* (this: Set<unknown>, ctx) {
+    chargeAllocation(ctx, this.size * 16);
     return (
         (yield* delegateToRepr(ctx, this)) ??
         `%[${yield* joinReprs(ctx, [...this])}]`
     );
 }, NO_ARGS_SIG);
 
-String.prototype.__repr__ = new Builtin(function* (this: string) {
+String.prototype.__repr__ = new Builtin(function* (this: string, ctx) {
+    chargeAllocation(ctx, this.length);
     return JSON.stringify(String(this));
 }, NO_ARGS_SIG);
 String.prototype.__boring__ = true;

@@ -17,5 +17,16 @@ export interface BackolonAuditEvents {
     object_del_prop: [key: PropertyKey, o: any];
     loop_check: number;
     tail_call_check: number;
+    allocation_check: number;
     eval: [source: any];
 }
+
+/**
+ * Tell audit hooks about a large allocation before it happens, so a host (the
+ * fuzzer harness) can bound total memory. Small allocations are not reported:
+ * they cannot OOM anything between loop_check audits, and reporting them would
+ * tax every program. The size is an estimate.
+ */
+export const chargeAllocation = (ctx: any, bytes: number): void => {
+    if (bytes >= 65536) ctx.task.vm.emit("allocation_check", bytes);
+};

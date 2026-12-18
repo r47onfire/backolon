@@ -86,6 +86,31 @@ export const FUZZ_STEP_LIMIT = 8192;
  * Count loop_check and tail_call_check audit events and throw once past the
  * limit ({@link FUZZ_STEP_LIMIT}). Jsfuzz does not count it as a crash.
  */
+/**
+ * Total estimated bytes a fuzz input may allocate in large chunks
+ * (allocation_check audit events) before the harness stops it. Per-operation
+ * caps alone do not bound a loop that retains a capped result every iteration;
+ * this bounds the sum. Seeds allocate far less.
+ */
+export const FUZZ_ALLOCATION_LIMIT = 64 * 1024 * 1024;
+
+// Host constructors whose first numeric argument is a length: constructing
+// one huge is a single allocation no loop audit can see inside.
+const LENGTH_CONSTRUCTORS = new Map<unknown, number>([
+    [ArrayBuffer, 1],
+    [Int8Array, 1],
+    [Uint8Array, 1],
+    [Uint8ClampedArray, 1],
+    [Int16Array, 2],
+    [Uint16Array, 2],
+    [Int32Array, 4],
+    [Uint32Array, 4],
+    [Float32Array, 4],
+    [Float64Array, 8],
+    [BigInt64Array, 8],
+    [BigUint64Array, 8],
+]);
+
 export const installFuzzStepLimit = (vm: BackolonVM): void => {
     let steps = 0;
     const check = () => {
@@ -96,6 +121,22 @@ export const installFuzzStepLimit = (vm: BackolonVM): void => {
     };
     vm.on("loop_check", check);
     vm.on("tail_call_check", check);
+    let allocated = 0;
+    const charge = (bytes: number) => {
+        allocated += bytes;
+        if (allocated > FUZZ_ALLOCATION_LIMIT)
+            throw new RuntimeError("backolon.eval.step_limit", [
+                FUZZ_ALLOCATION_LIMIT,
+            ]);
+    };
+    vm.on("allocation_check", charge);
+    vm.on("construct_js_function", ([ctor, args]) => {
+        const unit = LENGTH_CONSTRUCTORS.get(ctor);
+        if (unit !== undefined && typeof args[0] === "number")
+            charge(args[0] * unit);
+        else if ((ctor as unknown) === Array && typeof args[0] === "number")
+            charge(args[0] * 8);
+    });
 };
 
 /**

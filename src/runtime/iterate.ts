@@ -1,5 +1,6 @@
 import { BTypeError } from "../errors/classes";
 import { Ellipsis, NotImplemented } from "../obj/no_truth_value";
+import { chargeAllocation } from "./audit";
 import { callValue } from "./call";
 import type { Context } from "./context";
 import { BackolonGenerator, Yielded } from "./generator";
@@ -63,6 +64,9 @@ export function* iterateAll(
         const item = yield* nextItem(ctx, iterator);
         if (item === Ellipsis) return out;
         out.push(item);
+        // materializing a huge iterable allocates between loop_checks;
+        // report it in chunks so an allocation budget can stop it
+        if (out.length % 65536 === 0) chargeAllocation(ctx, 65536 * 32);
     }
 }
 
