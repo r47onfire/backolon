@@ -1667,7 +1667,7 @@ export const withImpl: FormImpl = function* (ctx, node) {
             return yield* handleError(h_ctx, error);
         }, BLOCK_SIG),
     };
-    let result: any = null;
+    let result: any;
     try {
         try {
             result = yield* ctx.task.eval(body!, ctx.addHandler(handler), []);

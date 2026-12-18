@@ -11,7 +11,7 @@ const stdlibFallbackFix = {
     name: "stdlib-fallback-fix",
     setup(build: any) {
         build.onLoad(
-            { filter: /(core\/[^\/]+|moduleHelper)\.ts$/ },
+            { filter: /(core\/[^/]+|moduleHelper)\.ts$/ },
             async (args: any) => {
                 return {
                     contents: (await Bun.file(args.path).text())

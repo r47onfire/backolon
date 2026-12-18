@@ -109,12 +109,12 @@ describe("evalText (REPL cells)", () => {
         ).toBe("f");
     });
 
-    test("a runaway loop can be interrupted", () => {
+    test("a runaway loop can be interrupted", async () => {
         const vm = makeVMWithBuiltins();
         const mod = vm.createAndCacheModule(new URL("repl:main"), null);
         let stop = false;
         setTimeout(() => (stop = true), 50);
-        expect(
+        await expect(
             vm.evalText(mod, new URL("repl:cell-1"), "while true", () => stop),
         ).rejects.toThrow();
     });

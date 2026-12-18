@@ -535,7 +535,7 @@ export const parseInline = (s: string): DocNode[] => {
             continue;
         }
         // plain text to next delimiter
-        const next = s.slice(i).search(/(\*\*|[*\[\\]|'')/);
+        const next = s.slice(i).search(/(\*\*|[*[\\]|'')/);
         const end = next === -1 ? s.length : i + max(next, 1);
         pushText(s.slice(i, end));
         i = end;

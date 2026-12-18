@@ -176,7 +176,7 @@ describe("call/callAsync", () => {
 
     test("callAsync() rejects with an evaluation error", async () => {
         const vm = makeVMWithBuiltins();
-        expect(vm.evalAsync(unknownForm, new Env())).rejects.toThrow(
+        await expect(vm.evalAsync(unknownForm, new Env())).rejects.toThrow(
             "backolon.eval.unknown_cst_type",
         );
     });
