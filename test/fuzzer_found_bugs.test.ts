@@ -50,6 +50,22 @@ testTest(test, "mul repetition result is capped, not an OOM", (vm) => {
         new OverflowError("backolon.operator.result_too_big"),
     );
 });
+testTest(
+    test,
+    "sequence growth is capped by element cost, not just count",
+    (vm) => {
+        expect(() => vm.evalStr("[1] * 33554432", {}, true)).toThrow(
+            "backolon.operator.result_too_big",
+        );
+        expect(() =>
+            vm.evalStr("let s = [1] * 16777216\ns + s", {}, true),
+        ).toThrow("backolon.operator.result_too_big");
+        expect(() =>
+            vm.evalStr('let s = "x"\nwhile true\n    s = s + s\nend', {}, true),
+        ).toThrow("backolon.operator.result_too_big");
+        expect(vm.evalStr("#([1] * 1000) + #(`a * 1000)")).toBe(2000);
+    },
+);
 test("symbol repr helpers accept a boxed symbol (sloppy-mode this)", () => {
     // In the CommonJS fuzzer bundle, Symbol.prototype.__repr__/__boring__
     // run sloppy-mode, so `this` arrives boxed and Symbol.keyFor throws.

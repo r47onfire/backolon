@@ -2,6 +2,12 @@ import { Documented } from "../doc";
 import { prototypeDefaults } from "../utils";
 import { Builtin, NO_ARGS_SIG, ONE_ARG_SIG } from "./builtin_function";
 
+// Lookup table to make bytes repr use less memory when strings are in rope mode.
+const HEX = Array.from(
+    { length: 256 },
+    (_, byte) => `0x${byte.toString(16).padStart(2, "0")}`,
+);
+
 /**
  * `bytes`: an immutable-ish byte string, a Uint8Array subclass. Construct with
  * `bytes::("text")` (UTF-8), `bytes::([104, 105])`, `bytes::(iterable)`, or
@@ -36,10 +42,16 @@ export class Bytes extends Uint8Array implements Documented {
     static {
         prototypeDefaults(this, {
             __repr__: new Builtin(function* (this: Bytes) {
-                const hex = [...this].map(
-                    (byte) => `0x${byte.toString(16).padStart(2, "0")}`,
-                );
-                return `bytes([${hex.join(", ")}])`;
+                // efficient encoding of huge byte arrays by putting the strings in rope mode
+                const parts: string[] = [];
+                for (let start = 0; start < this.length; start += 8192) {
+                    const chunk: string[] = [];
+                    const end = Math.min(start + 8192, this.length);
+                    for (let i = start; i < end; i++)
+                        chunk.push(HEX[this[i]!]!);
+                    parts.push(chunk.join(", "));
+                }
+                return `bytes([${parts.join(", ")}])`;
             }, NO_ARGS_SIG),
             __str__: new Builtin(function* (this: Bytes) {
                 return new TextDecoder().decode(this);

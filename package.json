@@ -26,7 +26,7 @@
         "dev:serve": "python3 -m http.server -d docs",
         "dev:watch": "bun nodemon -e js,json,ts,tsx,css,md,html,bk -i docs -w src -w website -w scripts -w guides --exec \"bun run build:website\"",
         "manualfuzz": "bun run build-for-fuzzer && bun run test/fuzz/manualfuzz.ts",
-        "test": "BUN_JSC_useTailCalls=0 bun test",
+        "test": "BUN_JSC_useTailCalls=0 bun test --only-failures",
         "test:watch": "bun run test --watch",
         "prepare": "bun run build --minify",
         "clean-dist": "rm -rf dist/*",

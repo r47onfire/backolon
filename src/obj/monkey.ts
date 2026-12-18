@@ -329,8 +329,21 @@ Reflect.setPrototypeOf(BigInt.prototype, Number.prototype);
 // every numeric method delegates to Number's with the value converted
 Reflect.setPrototypeOf(Boolean.prototype, Number.prototype);
 
+const MAX_STRING_RESULT = 2 ** 27;
+const MAX_ARRAY_RESULT = 2 ** 24;
+const repeatTooBig = (max: number, length: number, count: number): boolean =>
+    length > 0 && count > max / length;
+
 String.prototype.__add__ = new Builtin(function* (this: string, ctx, other) {
     if (typeof other === "string") {
+        // capped like repetition below: doubling a string in a loop
+        // otherwise allocates exponentially between loop_check audits
+        // and dies as a host RangeError ("Out of memory") panic
+        if (this.length + other.length > MAX_STRING_RESULT)
+            return yield* handleError(
+                ctx,
+                new OverflowError("backolon.operator.result_too_big"),
+            );
         return this + other;
     }
     return NotImplemented;
@@ -352,15 +365,10 @@ const repeatCount = (other: unknown): number | undefined => {
     return undefined;
 };
 
-/** Should be big enough... */
-const MAX_REPEAT_RESULT = 2 ** 27;
-const repeatTooBig = (length: number, count: number): boolean =>
-    length > 0 && count > MAX_REPEAT_RESULT / length;
-
 String.prototype.__mul__ = new Builtin(function* (this: string, ctx, other) {
     const count = repeatCount(other);
     if (count !== undefined) {
-        if (repeatTooBig(this.length, count))
+        if (repeatTooBig(MAX_STRING_RESULT, this.length, count))
             return yield* handleError(
                 ctx,
                 new OverflowError("backolon.operator.result_too_big"),
@@ -415,6 +423,11 @@ String.prototype.__contains__ = new Builtin(function* (
 
 Array.prototype.__add__ = new Builtin(function* (this: unknown[], ctx, other) {
     if (isArray(other)) {
+        if (this.length + other.length > MAX_ARRAY_RESULT)
+            return yield* handleError(
+                ctx,
+                new OverflowError("backolon.operator.result_too_big"),
+            );
         return [...this, ...other];
     }
     return NotImplemented;
@@ -423,7 +436,7 @@ Array.prototype.__add__ = new Builtin(function* (this: unknown[], ctx, other) {
 Array.prototype.__mul__ = new Builtin(function* (this: unknown[], ctx, other) {
     const count = repeatCount(other);
     if (count !== undefined) {
-        if (repeatTooBig(this.length, count))
+        if (repeatTooBig(MAX_ARRAY_RESULT, this.length, count))
             return yield* handleError(
                 ctx,
                 new OverflowError("backolon.operator.result_too_big"),

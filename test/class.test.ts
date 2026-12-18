@@ -855,7 +855,7 @@ let g = fn(...^bs) bs.(0)() + bs.(1)() end
     });
 });
 
-describe("destructuring into this/super and parameter patterns", () => {
+describe("destructure into this/super/parameter", () => {
     test("let [@x, @y] and let [`@x:, `@y:] inside a method", async () => {
         const vm = makeVMWithBuiltins();
         expect(
