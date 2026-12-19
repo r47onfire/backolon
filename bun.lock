@@ -118,7 +118,7 @@
 
     "@lumino/coreutils": ["@lumino/coreutils@2.2.3", "", { "dependencies": { "@lumino/algorithm": "^2.0.5" } }, "sha512-YxmayMeq8VJCPqo1okpsA3oOoz0eZeG5qedOLmopm+N/GwQT7S34QPPts49omVUwTJ0Xo8fGzOsxnS/LwnVl1Q=="],
 
-    "@r47onfire/game-math": ["@r47onfire/game-math@github:r47onfire/game-math#f75e03b", { "dependencies": { "lib0": "^0.2.121" }, "hasInstallScript": true }, "r47onfire-game-math-f75e03b", "sha512-eLgx4QcuhiTFanCb1rcWAIQJAgIH88dKcelhLm2C+O5S7FigbcqWkRrf/cICAh4crnLmgckqXRiB2HBcez3zXA=="],
+    "@r47onfire/game-math": ["@r47onfire/game-math@github:r47onfire/game-math#3877e12", { "dependencies": { "lib0": "^0.2.121" }, "hasInstallScript": true }, "r47onfire-game-math-3877e12", "sha512-YpLzJKGY3tOGlrUclcHqKyNsr7sC6uno1yKm4GWVana/s6/gI1R3cFFc0RhDFV2pIoa8arrmZjgq1cohMl/ElQ=="],
 
     "@r47onfire/lyra": ["@r47onfire/lyra@file:lyra", { "dependencies": { "@r47onfire/game-math": "github:r47onfire/game-math" }, "devDependencies": { "@skillit/typedoc": "^2.0.4", "@types/bun": "^1.4.5", "typedoc": "^0.28.20" }, "hasInstallScript": true }],
 
