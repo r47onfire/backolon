@@ -1,8 +1,14 @@
+import { autopropertyDeep, type NestedCatalog } from "@r47onfire/lyra";
 import { CSTNode } from "@r47onfire/nebula";
+import { last } from "lib0/array";
 import type { Module } from "../runtime/modules/module";
 import { Identifier } from "../utils";
 
-export type BackolonErrorArgs = {
+/**
+ * Message key -> offense tuple. An interface (not a type alias) so host
+ * programs can add their own keys by declaration merging.
+ */
+export interface BackolonErrorArgs {
     "backolon.variable.nonexistent": [name: string];
     "backolon.variable.readonly": [name: string];
     "backolon.variable.unshadowable": [name: string];
@@ -99,22 +105,34 @@ export type BackolonErrorArgs = {
     "backolon.class.no_deleter": [];
     "backolon.vars.no_vars": [obj: any];
     "backolon.eval.bad_source": [source: any];
-};
+}
 
 export type BackolonErrorMessageKey = keyof BackolonErrorArgs;
 
-export const english = ((flat: Record<BackolonErrorMessageKey, string>) => {
-    const root: Record<string, any> = {};
-    for (const [key, text] of Object.entries(flat)) {
+type BackolonKey = Extract<BackolonErrorMessageKey, `backolon.${string}`>;
+
+/**
+ * The English message strings, nested by key. Authored flat so every key is
+ * checked against BackolonErrorArgs (missing/excess messages are type errors),
+ * then nested through autopropertyDeep. Host programs merge their own catalogs
+ * (e.g. Nova's "nova.*" keys) into this tree with mergeNamespace from Lyra.
+ */
+export const english = ((
+    flat: Record<BackolonKey, string>,
+): NestedCatalog<BackolonKey> => {
+    const root = autopropertyDeep<Record<string, any>>();
+    const keys = Object.keys(flat) as BackolonKey[];
+    for (let i = 0; i < keys.length; i++) {
+        const key = keys[i]!;
         const parts = key.split(".");
         let node = root;
-        for (const part of parts.slice(0, -1)) node = node[part] ??= {};
-        const leaf = parts.at(-1)!;
-        if (node[leaf] !== undefined)
+        for (let j = 0; j < parts.length - 1; j++) node = node[parts[j]!];
+        const leaf = last(parts);
+        if (Object.hasOwn(node, leaf))
             throw new Error(`message key conflict at ${key}`);
-        node[leaf] = text;
+        node[leaf] = flat[key];
     }
-    return root;
+    return root as NestedCatalog<BackolonKey>;
 })({
     "backolon.variable.nonexistent": "variable {0} not found",
     "backolon.variable.readonly": "{0} is a constant",

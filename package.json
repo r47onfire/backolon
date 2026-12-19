@@ -42,7 +42,6 @@
     "devDependencies": {
         "@gitlab-org/jsfuzz": "gitlab:gitlab-org/security-products/analyzers/fuzzers/jsfuzz",
         "@jupyterlab/nbformat": "^4.7.0",
-        "@r47onfire/lyra": "github:r47onfire/lyra",
         "@skillit/typedoc": "^2.0.4",
         "@types/bun": "^1.5.0",
         "@types/istanbul-lib-instrument": "^1.7.8",
@@ -65,6 +64,7 @@
     "type": "module",
     "dependencies": {
         "@r47onfire/game-math": "github:r47onfire/game-math",
+        "@r47onfire/lyra": "file:lyra",
         "@r47onfire/nebula": "file:nebula",
         "lib0": "^0.2.121",
         "sloink": "github:dragoncoder047/sloink"

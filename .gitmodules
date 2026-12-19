@@ -1,3 +1,6 @@
 [submodule "nebula"]
 	path = nebula
 	url = https://github.com/r47onfire/nebula
+[submodule "lyra"]
+	path = lyra
+	url = https://github.com/r47onfire/lyra

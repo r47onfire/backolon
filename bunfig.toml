@@ -6,7 +6,7 @@ pathIgnorePatterns = ["nebula/**"]
 tabWidth = 4
 proseWrap = "always"
 jsdoc = true
-ignorePatterns = ["skills/**", "nebula/**"]
+ignorePatterns = ["**/skills/**", "nebula/**", "lyra/**"]
 [[fmt.overrides]]
 files = ["test/grammar.test.ts", "test/docs.test.ts"]
 options = { printWidth = 100000000 }
