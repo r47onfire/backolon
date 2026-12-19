@@ -44,7 +44,7 @@
         "@jupyterlab/nbformat": "^4.7.0",
         "@r47onfire/lyra": "github:r47onfire/lyra",
         "@skillit/typedoc": "^2.0.4",
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "@types/istanbul-lib-instrument": "^1.7.8",
         "@types/node": "^26.6.12",
         "@types/prismjs": "^1.26.6",
