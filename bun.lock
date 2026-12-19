@@ -118,7 +118,7 @@
 
     "@lumino/coreutils": ["@lumino/coreutils@2.2.3", "", { "dependencies": { "@lumino/algorithm": "^2.0.5" } }, "sha512-YxmayMeq8VJCPqo1okpsA3oOoz0eZeG5qedOLmopm+N/GwQT7S34QPPts49omVUwTJ0Xo8fGzOsxnS/LwnVl1Q=="],
 
-    "@r47onfire/game-math": ["@r47onfire/game-math@github:r47onfire/game-math#f91fe01", { "dependencies": { "lib0": "^0.2.121" }, "hasInstallScript": true }, "r47onfire-game-math-f91fe01", "sha512-e6ajCANuONZ5XIK+EswLXkIK/WA/FjznkyojH4nLEiGz4/4rKiduYboGb3BUlNMG9Jyg85GWWNaHjT9ebHgbRA=="],
+    "@r47onfire/game-math": ["@r47onfire/game-math@github:r47onfire/game-math#f75e03b", { "dependencies": { "lib0": "^0.2.121" }, "hasInstallScript": true }, "r47onfire-game-math-f75e03b", "sha512-eLgx4QcuhiTFanCb1rcWAIQJAgIH88dKcelhLm2C+O5S7FigbcqWkRrf/cICAh4crnLmgckqXRiB2HBcez3zXA=="],
 
     "@r47onfire/lyra": ["@r47onfire/lyra@file:lyra", { "dependencies": { "@r47onfire/game-math": "github:r47onfire/game-math" }, "devDependencies": { "@skillit/typedoc": "^2.0.4", "@types/bun": "^1.4.5", "typedoc": "^0.28.20" }, "hasInstallScript": true }],
 
@@ -405,8 +405,6 @@
     "@babel/helper-compilation-targets/semver": ["semver@6.3.2", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ=="],
 
     "@gitlab-org/jsfuzz/istanbul-lib-instrument": ["istanbul-lib-instrument@3.3.0", "", { "dependencies": { "@babel/generator": "^7.4.0", "@babel/parser": "^7.4.3", "@babel/template": "^7.4.0", "@babel/traverse": "^7.4.3", "@babel/types": "^7.4.0", "istanbul-lib-coverage": "^2.0.5", "semver": "^6.0.0" } }, "sha512-5nnIN4vo5xQZHdXno/YDXJ0G+I3dAm4XgzfSVTPLQpj/zAV2dV6Juy0yaf10/zrJOJeHoN3fraFe+XRq2bFVZA=="],
-
-    "@r47onfire/lyra/@r47onfire/game-math": ["@r47onfire/game-math@github:r47onfire/game-math#1f0f15b", { "dependencies": { "lib0": "^0.2.121" }, "hasInstallScript": true }, "r47onfire-game-math-1f0f15b", "sha512-o7vvxfP9LMhRETCY8wmLYxGLkRrOPQ8BYj70ZI/ou5cH0Aj3bbMqtGLRg10xcSvYkZ+um3cDGo2lPTrsyht3Vw=="],
 
     "dom-serializer/domelementtype": ["domelementtype@3.0.0", "", {}, "sha512-umCQid3jKbDmVjx8jGaW7uUykm4DEUeyV21hPxNMo2nV955DhUThwqyOIDtreepP31hl84X7G5U9ZfsWvIB3Pg=="],
 
