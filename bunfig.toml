@@ -1,10 +1,12 @@
 [run]
 bun = true
+[test]
+pathIgnorePatterns = ["nebula/**"]
 [fmt]
 tabWidth = 4
 proseWrap = "always"
 jsdoc = true
-ignorePatterns = ["jeb/**", "skills/**", "nebula/**"]
+ignorePatterns = ["skills/**", "nebula/**"]
 [[fmt.overrides]]
 files = ["test/grammar.test.ts", "test/docs.test.ts"]
 options = { printWidth = 100000000 }
