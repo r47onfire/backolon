@@ -60,26 +60,22 @@ export const moduleHelper = <T extends Identifier>(
     return mod;
 };
 
-// Provided by build script
-declare global {
-    const BUNDLE: boolean | undefined;
-}
-
 /**
  * The loadBody thunk for a module written in Backolon: pass the `.bk` import
  * and the module's URL. Bundled, the .bk plugin already turned the file into a
  * frozen CST and its lazy export is the thunk; unbundled, the import is the
  * file's path, parsed here at most once per process (parsing per VM wastes a
- * LOT of time, especially in tests that create a new VM per test).
+ * LOT of time, especially in tests that create a new VM per test). The two
+ * shapes are told apart by type, so a consumer bundling Backolon from
+ * node_modules needs no build-time define to select the bundled path.
  */
 export const bkBody = (bkAst: unknown, url: string): (() => CSTNode<any>) => {
-    if (typeof BUNDLE !== "undefined" && BUNDLE)
-        return bkAst as () => CSTNode<any>;
+    if (typeof bkAst !== "string") return bkAst as () => CSTNode<any>;
     let cached: CSTNode<any> | undefined;
     return () =>
         (cached ??= condenseCST(
             parseBackolon(
-                readFileSync(bkAst as string, "utf8"),
+                readFileSync(bkAst, "utf8"),
                 new URL(url),
                 0,
                 "exprs",

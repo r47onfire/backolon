@@ -1,6 +1,6 @@
+import { version } from "../../../../package.json";
 import { Builtin, ONE_ARG_SIG } from "../../../obj/builtin_function";
 import type { Callable } from "../../../obj/protocol";
-import { getVersion } from "../../version.macro" with { type: "macro" };
 import type { BackolonVM } from "../../vm";
 import { moduleHelper } from "../moduleHelper";
 
@@ -43,9 +43,6 @@ See [[add_audit_hook]].
 ..returns {undefined}`,
 );
 
-/** The version of this Backolon implementation. */
-const VERSION = getVersion();
-
 const byteorder =
     new Uint8Array(new Uint16Array([0x0102]).buffer)[0] === 0x02
         ? "little"
@@ -66,7 +63,7 @@ export const createSysModule = (vm: BackolonVM) => {
             audit: raiseAuditEventBuiltin,
             implementation: Object.freeze({
                 name: "backolon",
-                version: VERSION,
+                version,
             }),
             platform: host.platform,
             byteorder,
