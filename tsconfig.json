@@ -18,5 +18,5 @@
         "jsxImportSource": "vanilla"
     },
     "include": ["./**/*.ts", "./**/*.tsx"],
-    "exclude": ["v1/**"]
+    "exclude": ["lyra", "nebula"]
 }

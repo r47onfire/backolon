@@ -110,9 +110,7 @@ export type BackolonErrorMessageKey = keyof BackolonErrorArgs;
 
 type BackolonKey = Extract<BackolonErrorMessageKey, `backolon.${string}`>;
 
-/**
- * The English message strings, nested by key category.
- */
+/** The English message strings, nested by key category. */
 export const english: NestedCatalog<BackolonKey> = {
     backolon: {
         variable: {
