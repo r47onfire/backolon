@@ -122,7 +122,7 @@
 
     "@r47onfire/lyra": ["@r47onfire/lyra@github:r47onfire/lyra#279e150", { "dependencies": { "@r47onfire/game-math": "github:r47onfire/game-math" }, "hasInstallScript": true }, "r47onfire-lyra-279e150", "sha512-nmP/x49qZMww2LKRLgHczn3dkcsbbwVhHKZJ+gtQ0t+kNMELFUWCRGP7PjKCU8UvwJmxfVAwq2mO1WtMOYyk5w=="],
 
-    "@r47onfire/nebula": ["@r47onfire/nebula@file:nebula", { "dependencies": { "@r47onfire/game-math": "github:r47onfire/game-math", "fflate": "^0.8.3", "lib0": "^0.2.120" }, "devDependencies": { "@skillit/typedoc": "^2.0.4", "@types/bun": "^1.4.5", "@types/node": "^26.6.11", "nodemon": "^3.1.14", "typedoc": "^0.28.20" }, "hasInstallScript": true }],
+    "@r47onfire/nebula": ["@r47onfire/nebula@file:nebula", { "dependencies": { "@r47onfire/game-math": "github:r47onfire/game-math", "fflate": "^0.8.4", "lib0": "^0.2.121" }, "devDependencies": { "@skillit/typedoc": "^2.0.4", "@types/bun": "^1.5.0", "@types/node": "^26.6.12", "nodemon": "^3.1.14", "typedoc": "^0.28.20" }, "hasInstallScript": true }],
 
     "@shikijs/engine-oniguruma": ["@shikijs/engine-oniguruma@3.23.0", "", { "dependencies": { "@shikijs/types": "3.23.0", "@shikijs/vscode-textmate": "^10.0.2" } }, "sha512-1nWINwKXxKKLqPibT5f4pAFLej9oZzQTsby8942OTlsJzOBZ0MWKiwzMsd+jhzu8YPCHAswGnnN1YtQfirL35g=="],
 
