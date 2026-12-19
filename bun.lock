@@ -118,7 +118,7 @@
 
     "@lumino/coreutils": ["@lumino/coreutils@2.2.3", "", { "dependencies": { "@lumino/algorithm": "^2.0.5" } }, "sha512-YxmayMeq8VJCPqo1okpsA3oOoz0eZeG5qedOLmopm+N/GwQT7S34QPPts49omVUwTJ0Xo8fGzOsxnS/LwnVl1Q=="],
 
-    "@r47onfire/game-math": ["@r47onfire/game-math@github:r47onfire/game-math#68f45da", { "dependencies": { "lib0": "^0.2.117" } }, "r47onfire-game-math-68f45da", "sha512-Gf9PtDO/lAScjaLfaQGPVuWxjGJeai1vp46HXLSJmE15MQUWyBRjG/ejZ/kcAMwAzmJqe3vwB7esEBwTU6diHQ=="],
+    "@r47onfire/game-math": ["@r47onfire/game-math@github:r47onfire/game-math#f91fe01", { "dependencies": { "lib0": "^0.2.121" }, "hasInstallScript": true }, "r47onfire-game-math-f91fe01", "sha512-e6ajCANuONZ5XIK+EswLXkIK/WA/FjznkyojH4nLEiGz4/4rKiduYboGb3BUlNMG9Jyg85GWWNaHjT9ebHgbRA=="],
 
     "@r47onfire/lyra": ["@r47onfire/lyra@github:r47onfire/lyra#279e150", { "dependencies": { "@r47onfire/game-math": "github:r47onfire/game-math" }, "hasInstallScript": true }, "r47onfire-lyra-279e150", "sha512-nmP/x49qZMww2LKRLgHczn3dkcsbbwVhHKZJ+gtQ0t+kNMELFUWCRGP7PjKCU8UvwJmxfVAwq2mO1WtMOYyk5w=="],
 
