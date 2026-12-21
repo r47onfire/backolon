@@ -258,7 +258,7 @@ export const evalIn = (
     const mod = vm.createAndCacheModule(url, null);
     for (const [name, value] of objectEntries(variables)) mod.add(name, value);
     for (const [name, value] of objectEntries(consts)) mod.const(name, value);
-    const task = new Task(vm, "test", 0);
+    const task = vm.createTask("test", 0);
     const form = condenseCST(
         parseBackolon(
             src,

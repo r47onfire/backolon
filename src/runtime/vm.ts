@@ -61,12 +61,32 @@ export abstract class BackolonVM extends EventDispatcher<
         createSortModule(this);
         createOopModule(this);
         // Force the builtins module to be loaded.
-        const task = new Task(this, "__builtins__", 0);
+        const task = this.createTask("__builtins__", 0);
         task.gen = this.builtins.ensureLoaded(
             new Context(task, this.builtins, null, null),
         );
         task.step();
         while (!task.done) task.sync();
+    }
+    /**
+     * Create a task on this VM. Every task the VM starts -- the builtins load
+     * in this constructor, module loads, {@link startThread},
+     * {@link addTaskRaw}, and the ad-hoc tasks behind {@link eval},
+     * {@link call}, and {@link evalText} -- is made through here, so a subclass
+     * can override it to return a {@link Task} subclass whose `eval` inspects
+     * (or transforms, or rejects) every value evaluation produces: the
+     * sandboxing hook. For example, a task that looks at evaluations and refuses
+     * to hand back host objects.
+     *
+     * Beware: this is called from the BackolonVM constructor (to load the
+     * builtins module), before a subclass's field initializers have run, so an
+     * override must not rely on subclass instance state being initialized yet
+     * -- initialize lazily (`this.count ??= 0`, with the field declared
+     * `declare` so its definition does not wipe the lazily-recorded value
+     * afterwards) or keep the state on the task.
+     */
+    createTask(id: string, priority: number): Task {
+        return new Task(this, id, priority);
     }
     modules: Record<string, Module> = {};
     /** Script audit hooks, in registration order (see addAuditHook). */
@@ -138,7 +158,7 @@ export abstract class BackolonVM extends EventDispatcher<
             const t2 = this.#tasks.find((t) => t.id === id);
             if (t2) return t2;
         }
-        const t = new Task(this, id, priority);
+        const t = this.createTask(id, priority);
         t.gen = t.eval(
             form,
             new Context(t, this.#scopedEnv(env, module), null, null),
@@ -158,7 +178,7 @@ export abstract class BackolonVM extends EventDispatcher<
      * has no file behind it but still needs a URL to be a module at.
      */
     startThread(url: URL, source?: string): Task {
-        const task = new Task(this, url.href, 0);
+        const task = this.createTask(url.href, 0);
         task.gen = this.#mainTask(task, url, source);
         this.#tasks.push(task);
         insertionSort(this.#tasks, (t1, t2) => t2.priority - t1.priority);
@@ -235,7 +255,7 @@ export abstract class BackolonVM extends EventDispatcher<
         env: Env,
         module?: Module,
     ): any {
-        const task = new Task(this, "__call__", 0);
+        const task = this.createTask("__call__", 0);
         const ctx = new Context(task, this.#scopedEnv(env, module), null, null);
         task.gen = (function* () {
             return yield* callValue(ctx, f, thisArg, args, true);
@@ -256,7 +276,7 @@ export abstract class BackolonVM extends EventDispatcher<
         env: Env,
         module?: Module,
     ): Promise<any> {
-        const task = new Task(this, "__call__", 0);
+        const task = this.createTask("__call__", 0);
         const ctx = new Context(task, this.#scopedEnv(env, module), null, null);
         task.gen = (function* () {
             return yield* callValue(ctx, f, thisArg, args, true);
@@ -282,7 +302,7 @@ export abstract class BackolonVM extends EventDispatcher<
         // the parse memo is keyed by position in one text; a new cell is a
         // new text, so yesterday's memo would serve stale statements
         module.memo = {};
-        const task = new Task(this, url.href, 0);
+        const task = this.createTask(url.href, 0);
         // cooperative: the task yields to the host periodically, so a
         // `while true` cell cannot freeze the page, and shouldStop can
         // interrupt it with a KeyboardInterrupt at the next yield
@@ -304,7 +324,7 @@ export abstract class BackolonVM extends EventDispatcher<
     }
     /** A throwaway task evaluating one form, for {@link eval}/{@link evalAsync}. */
     #callTask(form: CSTNode<any>, env: Env, module?: Module): Task {
-        const task = new Task(this, "__call__", 0);
+        const task = this.createTask("__call__", 0);
         task.gen = task.eval(
             form,
             new Context(task, this.#scopedEnv(env, module), null, null),

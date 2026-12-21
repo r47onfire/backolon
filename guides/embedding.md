@@ -142,6 +142,55 @@ Notes on the hooks:
   JavaScript environment; `core:sys` takes its platform information from here,
   which matters on hosts with no `process` global, such as a browser.
 
+### Sandboxing with createTask
+
+Every task the VM starts -- the builtins load, module loads, threads, and the
+ad-hoc tasks behind `eval`/`call`/`evalText` -- is created through the
+overridable `createTask(id, priority)` hook. Override it to return a {@link
+backolon!Task | Task} subclass whose `eval` inspects every value evaluation
+produces, to count evaluations, transform results, or reject values a sandboxed
+script must not get hold of:
+
+```ts
+import { BackolonVM, Task } from "@r47onfire/backolon";
+import { issubclass } from "@r47onfire/game-math";
+
+const banned = [
+    Function,
+    async function () {}.constructor,
+    function* () {}.constructor,
+    async function* () {}.constructor,
+    Object.getPrototypeOf,
+    Reflect.getPrototypeOf,
+    Object.setPrototypeOf,
+    Reflect.setPrototypeOf,
+    Proxy,
+];
+
+class SandboxTask extends Task {
+    override *eval(form, ctx, wrappers) {
+        const value = yield* super.eval(form, ctx, wrappers);
+        if (banned.some((val) => value === val || issubclass(value, val)))
+            throw new Error("nope");
+        return value;
+    }
+}
+
+class SandboxVM extends BackolonVM {
+    override createTask(id: string, priority: number) {
+        return new SandboxTask(this, id, priority);
+    }
+    // printhook/inputhook as above
+}
+```
+
+One caveat: `createTask` is called from the `BackolonVM` constructor (to load
+the builtins module), before a subclass's field initializers have run. An
+override must not rely on subclass instance state being initialized yet --
+initialize lazily (`this.count ??= 0`, with the field declared `declare` so its
+definition does not wipe the recorded value afterwards) or keep the state on the
+task itself.
+
 ## Running code
 
 The usual entry points, from highest to lowest level:
