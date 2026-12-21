@@ -70,13 +70,12 @@ export abstract class BackolonVM extends EventDispatcher<
     }
     /**
      * Create a task on this VM. Every task the VM starts -- the builtins load
-     * in this constructor, module loads, {@link startThread},
-     * {@link addTaskRaw}, and the ad-hoc tasks behind {@link eval},
-     * {@link call}, and {@link evalText} -- is made through here, so a subclass
-     * can override it to return a {@link Task} subclass whose `eval` inspects
-     * (or transforms, or rejects) every value evaluation produces: the
-     * sandboxing hook. For example, a task that looks at evaluations and refuses
-     * to hand back host objects.
+     * in this constructor, module loads, {@link startThread}, {@link addTaskRaw},
+     * and the ad-hoc tasks behind {@link eval}, {@link call}, and {@link evalText}
+     * -- is made through here, so a subclass can override it to return a
+     * {@link Task} subclass whose `eval` inspects (or transforms, or rejects)
+     * every value evaluation produces: the sandboxing hook. For example, a task
+     * that looks at evaluations and refuses to hand back host objects.
      *
      * Beware: this is called from the BackolonVM constructor (to load the
      * builtins module), before a subclass's field initializers have run, so an
