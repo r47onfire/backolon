@@ -48,7 +48,7 @@
         "@types/node": "^26.6.12",
         "@types/prismjs": "^1.26.6",
         "@webcoder49/code-input": "^2.10.1",
-        "dompurify": "^3.5.1",
+        "dompurify": "^3.5.2",
         "istanbul-lib-instrument": "^6.0.3",
         "linkedom": "^0.18.15",
         "marked": "^18.4.2",
