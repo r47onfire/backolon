@@ -58,8 +58,9 @@ const ALL_TAGS: Record<string, DocMetadataParser>
 ## errors
 
 ### `english`
+The English message strings, nested by key category.
 ```ts
-const english: Record<string, any>
+const english: NestedCatalog<BackolonKey>
 ```
 
 ## obj

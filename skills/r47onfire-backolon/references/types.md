@@ -64,6 +64,101 @@ Readonly<{ leaf: false; count: number; children: StackTreeNode[]; hash: number }
 ```
 
 ### `BackolonErrorArgs`
+Message key -&gt; offense tuple. An interface (not a type alias) so host
+programs can add their own keys by declaration merging.
+**Properties:**
+- `backolon.variable.nonexistent: [name: string]`
+- `backolon.variable.readonly: [name: string]`
+- `backolon.variable.unshadowable: [name: string]`
+- `backolon.variable.invalid_assignment: [target: any]`
+- `backolon.variable.invalid_declaration: [target: any]`
+- `backolon.variable.destructure_mismatch: [value: any]`
+- `backolon.operator.binary.incompatible_types: [op: string, left: any, right: any]`
+- `backolon.operator.divide_by_zero: [left: any, right: any]`
+- `backolon.operator.result_too_big: []`
+- `backolon.operator.unary.wrong_type: [op: string, obj: any]`
+- `backolon.operator.compare.wrong_type: [op: string, left: any, right: any]`
+- `backolon.operator.compare.unorderable: [left: any, right: any]`
+- `backolon.call.not_callable: [obj: any]`
+- `backolon.call.not_constructible: [obj: any]`
+- `backolon.call.implemented_by_self: [obj: any, parents: any[]]`
+- `backolon.call.duplicate_argument: [name: Identifier]`
+- `backolon.call.lazy_computed: [name: Identifier]`
+- `backolon.call.missing_argument: [name: Identifier]`
+- `backolon.call.too_many_arguments: []`
+- `backolon.call.unknown_keyword: [name: Identifier]`
+- `backolon.call.no_such_option: [name: Identifier, options: Identifier[]]`
+- `backolon.call.kw_splat.not_a_mapping: [obj: any]`
+- `backolon.call.kw_splat.lazy_computed: [obj: any]`
+- `backolon.call.bad_parameter: [node: CSTNode<any>]`
+- `backolon.block.not_a_mapping: [obj: any]`
+- `backolon.trycatch.invalid_guard: [guard: any]`
+- `backolon.trycatch.resume_without_site: [error: any]`
+- `backolon.always.not_a_name: [form: CSTNode<any>]`
+- `backolon.eval.unknown_cst_type: [node: CSTNode<any>]`
+- `backolon.eval.cst_type_not_runnable: [node: CSTNode<any>]`
+- `backolon.eval.not_a_cst_node: [obj: any]`
+- `backolon.eval.async: []`
+- `backolon.eval.yield_outside_generator: []`
+- `backolon.generator.not_a_function: [obj: any]`
+- `backolon.eval.not_iterable: [obj: any]`
+- `backolon.eval.no_this: []`
+- `backolon.eval.no_super: []`
+- `backolon.eval.stale_control: [name: string, ownerKind: string]`
+- `backolon.eval.no_attribute: [obj: any, name: string]`
+- `backolon.eval.no_key: [obj: any, key: any]`
+- `backolon.eval.index_out_of_range: [obj: any, index: any]`
+- `backolon.throw.not_an_error: [obj: any]`
+- `backolon.macro.not_a_form: [obj: any]`
+- `backolon.del.not_a_reference: [obj: any]`
+- `backolon.eval.not_exported: [module: string, name: string]`
+- `backolon.export.invalid: [obj: any]`
+- `backolon.export.not_module_level: [name: string]`
+- `backolon.eval.no_length: [obj: any]`
+- `backolon.eval.bad_length: [obj: any, bad: any]`
+- `backolon.eval.not_a_boolean: [obj: any, bad: any]`
+- `backolon.eval.mixed_list_and_map: []`
+- `backolon.eval.quasiquote.too_many_unquotes: [node: CSTNode<any>]`
+- `backolon.eval.quasiquote.bad_splice: [obj: any]`
+- `backolon.eval.panic: [e: any]`
+- `backolon.eval.recursion_limit: []`
+- `backolon.eval.step_limit: [limit: number]`
+- `backolon.syntax.unparsed: [node: CSTNode<any>]`
+- `backolon.syntax.fatal: [message: string, node: CSTNode<any>]`
+- `backolon.eval.ellipsis_truthiness: []`
+- `backolon.eval.not_implemented_truthiness: []`
+- `backolon.eval.not_deletable: [obj: any]`
+- `backolon.string.unknown_escape: [esc: any]`
+- `backolon.regex.invalid: [pattern: string, flags: string, reason: string]`
+- `backolon.import.main_cycle: []`
+- `backolon.import.circular: [culprits: Module[]]`
+- `backolon.import.unresolvable: [url: URL]`
+- `backolon.import.not_found: [url: URL]`
+- `backolon.import.specifier_type: [spec: any]`
+- `backolon.import.use_type: [obj: any]`
+- `backolon.import.frozen: []`
+- `backolon.grammar.rule_exists: [name: string]`
+- `backolon.grammar.not_an_entry: [value: any]`
+- `backolon.grammar.no_such_rule: [name: string]`
+- `backolon.grammar.no_alternative: [rule: string, selector: string]`
+- `backolon.grammar.ambiguous_alternative: [rule: string, selector: string]`
+- `backolon.grammar.last_alternative: [rule: string]`
+- `backolon.grammar.bad_reader_macro_name: [name: string]`
+- `backolon.grammar.bad_regex: [pattern: any]`
+- `backolon.grammar.bad_rule: [obj: any]`
+- `backolon.repr.not_a_string: [obj: any]`
+- `backolon.class.not_callable: [name: string]`
+- `backolon.class.bad_new: [name: string]`
+- `backolon.class.no_init: [name: string]`
+- `backolon.class.bad_base: [base: any]`
+- `backolon.class.bad_super: [args: any]`
+- `backolon.class.super_no_class: [obj: any]`
+- `backolon.class.not_a_class: [a: any, b: any]`
+- `backolon.class.no_getter: []`
+- `backolon.class.no_setter: []`
+- `backolon.class.no_deleter: []`
+- `backolon.vars.no_vars: [obj: any]`
+- `backolon.eval.bad_source: [source: any]`
 
 ### `BackolonErrorMessageKey`
 ```ts
@@ -278,108 +373,5 @@ implementations format their elements by calling `repr()` back, so shared
 and cyclic structure gets datum labels.
 
 ### `Mathable`
-**Properties:**
-- `__radd__: Callable<Signature<["arg"], never, [], never>, any>`
-- `__rsub__: Callable<Signature<["arg"], never, [], never>, any>`
-- `__rmul__: Callable<Signature<["arg"], never, [], never>, any>`
-- `__rdiv__: Callable<Signature<["arg"], never, [], never>, any>`
-- `__rmatmul__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
-- `__rpow__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
-- `__rmod__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
-- `__rand__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
-- `__ror__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
-- `__rxor__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
-- `__rshl__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
-- `__rshr__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
-- `__add__: Callable<Signature<["arg"], never, [], never>, any>`
-- `__sub__: Callable<Signature<["arg"], never, [], never>, any>`
-- `__mul__: Callable<Signature<["arg"], never, [], never>, any>`
-- `__div__: Callable<Signature<["arg"], never, [], never>, any>`
-- `__matmul__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
-- `__pow__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
-- `__mod__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
-- `__and__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
-- `__or__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
-- `__xor__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
-- `__shl__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
-- `__shr__: Callable<Signature<["arg"], never, [], never>, any>` (optional)
-
-### `Invertable`
-**Properties:**
-- `__invert__: Callable<Signature<[], never, [], never>, any>`
-
-### `Comparable`
-**Properties:**
-- `__lt__: Callable<Signature<["arg"], never, [], never>, boolean | NotImplementedType>` (optional)
-- `__gt__: Callable<Signature<["arg"], never, [], never>, boolean | NotImplementedType>` (optional)
-- `__le__: Callable<Signature<["arg"], never, [], never>, boolean | NotImplementedType>` (optional)
-- `__ge__: Callable<Signature<["arg"], never, [], never>, boolean | NotImplementedType>` (optional)
-- `__eq__: Callable<Signature<["arg"], never, [], never>, boolean | NotImplementedType>` (optional)
-- `__ne__: Callable<Signature<["arg"], never, [], never>, boolean | NotImplementedType>` (optional)
-
-### `ComparisonOp`
-```ts
-"lt" | "gt" | "le" | "ge" | "eq" | "ne"
-```
-
-## runtime
-
-### `BackolonAuditEvents`
-Map of the audit events a BackolonVM can emit through its event
-dispatcher, from event name to payload type. These events mark operations
-that are potentially unsafe or reach outside the sandbox (host-language
-interop), so an embedding application can hook, log, or veto them. Additional
-events may be registered by index signature.
-**Properties:**
-- `add_audit_hook: void`
-- `construct_js_function: [f: NewableFunction, args: any[]]`
-- `call_js_function: [f: Function, args: any[]]`
-- `object_get_prop: [key: PropertyKey, o: any]`
-- `object_set_prop: [key: PropertyKey, o: any, value: any]`
-- `object_del_prop: [key: PropertyKey, o: any]`
-- `loop_check: number`
-- `tail_call_check: number`
-- `allocation_check: number`
-- `eval: [source: any]`
-
-### `ArgForms`
-The argument forms a call's parameters were bound from, by parameter name. A
-rest parameter's entry is the forms its items came from, in order, with
-undefined for items that arrived as computed values (a splat's items); a
-parameter filled entirely from computed values has no entry.
-```ts
-ReadonlyMap<Identifier, CSTNode<any> | readonly (CSTNode<any> | undefined)[] | undefined>
-```
-
-### `TaskEvents`
-Map of the lifecycle events that a Task can emit.
-**Properties:**
-- `finish: any`
-- `error: BaseBackolonError`
-
-### `TaskGen`
-A unit of Backolon evaluation: JS-yields promise parks for the task driver to
-await, and Yielded wrappers for a generator consumer.
-```ts
-Generator<PromiseLike<any> | Yielded, T, any>
-```
-
-## runtime/builtins
-
-### `CapturedTarget`
-A resolved assignment target: a single reference, or a tree of them shaped
-like a destructuring pattern (a list for a list pattern, an object by key for
-a map pattern).
-```ts
-Ref | CapturedTarget[] | { [key: string]: CapturedTarget }
-```
-
-### `BackolonGrammarHooks`
-**Properties:**
-- `doc: string` (optional) — Documentation for this grammar rule, in the docstring format
-parseDoc parses: summary paragraphs, then `.parent` / `.operator`
-tags organizing the rule for the docs. Surface forms are derived from the
-definition itself, not restated here. This is what `help`, completion
-popups, and the website's syntax reference read.
 
 <!-- truncated -->

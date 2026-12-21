@@ -10,6 +10,7 @@ homoiconic scripting language
 
 ## See Also
 
+- **r47onfire-lyra** (`node_modules/@r47onfire/lyra/skills/r47onfire-lyra`) — A game-oriented string substitution library: dotted-key catalogs with redirects, pipe filters with template arguments, and Inform-style random text. Also: strings, templates, substitution, i18n, localization, games.
 - **r47onfire-nebula** (`node_modules/@r47onfire/nebula/skills/r47onfire-nebula`) — Packrat parser engine with left-recursion support, producing a round-trippable CST. Also: parser, packrat, peg, grammar, left-recursion, cst.
 - **edit-me** (`node_modules/@r47onfire/nebula/skills/edit-me`) — API reference for edit_me
 

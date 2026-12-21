@@ -10,7 +10,6 @@ await build({
         chunk: "[dir]/[hash].[ext]",
     },
     minify: process.argv.includes("--minify"),
-    external: ["node:fs", "node:path"],
     plugins: [plugin],
     target: "node",
 });

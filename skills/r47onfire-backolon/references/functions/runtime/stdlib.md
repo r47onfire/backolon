@@ -92,12 +92,18 @@ moduleHelper<T>(vm: BackolonVM, modName: string, bindings: Record<T, any>, docs:
 
 ### `bkBody`
 The loadBody thunk for a module written in Backolon: pass the `.bk` import
-and the module's URL. Bundled, the .bk plugin already turned the file into a
-frozen CST and its lazy export is the thunk; unbundled, the import is the
+and the module's URL.
+
+This is the unbundled implementation, used when Backolon runs from source
+(tests, a consumer importing the package source): the `.bk` import is the
 file's path, parsed here at most once per process (parsing per VM wastes a
-LOT of time, especially in tests that create a new VM per test). The two
-shapes are told apart by type, so a consumer bundling Backolon from
-node_modules needs no build-time define to select the bundled path.
+LOT of time, especially in tests that create a new VM per test).
+
+When bundling, the Backolon plugin -- which a consumer bundling Backolon
+already needs for the `.bk` imports themselves -- redirects this module to
+`bkBody.bundled.ts`, where the `.bk` import is already a frozen-CST thunk.
+That keeps `node:fs` out of bundles entirely, with no build-time define for
+the consumer to set.
 ```ts
 bkBody(bkAst: unknown, url: string): () => CSTNode<any>
 ```

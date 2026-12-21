@@ -3,7 +3,7 @@ import { condenseCST } from "@r47onfire/nebula/compile";
 import { BunPlugin } from "bun";
 import { deflateSync, strToU8 } from "fflate";
 import { readFileSync } from "fs";
-import { relative } from "path";
+import { dirname, join, relative } from "path";
 import { NamespaceResolver, sloink } from "sloink";
 import { backolonGrammar } from "../runtime";
 
@@ -15,6 +15,21 @@ import { backolonGrammar } from "../runtime";
 const plugin: BunPlugin = {
     name: "esbuild-plugin-backolon",
     setup(build) {
+        // Bundled, each .bk import is already a frozen-CST thunk, so bkBody
+        // needs neither node:fs nor the parser: redirect moduleHelper's
+        // ./bkBody import to the bundled implementation sitting next to it.
+        // (Unbundled, bkBody.ts reads and parses the .bk path instead.)
+        build.onResolve({ filter: /^\.\/bkBody$/ }, (args) => {
+            if (
+                !args.importer
+                    .replaceAll("\\", "/")
+                    .endsWith("src/runtime/stdlib/moduleHelper.ts")
+            )
+                return undefined;
+            return {
+                path: join(dirname(args.importer), "bkBody.bundled.ts"),
+            };
+        });
         build.onLoad({ filter: /\.bk$/ }, (args) => {
             const javascript = convertAST(args.path);
             return {
