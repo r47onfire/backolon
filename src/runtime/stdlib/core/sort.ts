@@ -1,5 +1,6 @@
 import type { BackolonVM } from "../../vm";
-import { bkBody, moduleHelper } from "../moduleHelper";
+import { bkBody } from "../bkBody";
+import { moduleHelper } from "../moduleHelper";
 // @ts-expect-error
 import sortAst from "./sort.bk";
 
@@ -8,4 +9,10 @@ import sortAst from "./sort.bk";
  * written in Backolon in sort.bk. This file is only the shim that embeds it.
  */
 export const createSortModule = (vm: BackolonVM) =>
-    moduleHelper(vm, "core:sort", {}, {}, bkBody(sortAst, "core:sort"));
+    moduleHelper(
+        vm,
+        "core:sort",
+        {},
+        {},
+        typeof sortAst !== "string" ? sortAst : bkBody(sortAst, "core:sort"),
+    );

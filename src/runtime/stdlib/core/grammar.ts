@@ -50,7 +50,8 @@ import { currentModule, Module } from "../../modules/module";
 import { applyGrammarPatches, type PatchOp } from "../../modules/patch";
 import { handleError } from "../../trycatch";
 import type { BackolonVM, TaskGen } from "../../vm";
-import { bkBody, moduleHelper } from "../moduleHelper";
+import { bkBody } from "../bkBody";
+import { moduleHelper } from "../moduleHelper";
 // @ts-expect-error
 import grammarAst from "./grammar.bk";
 
@@ -671,4 +672,7 @@ export const createGrammarModule = (vm: BackolonVM) =>
         grammarCST,
     );
 
-const grammarCST: () => CSTNode<any> = bkBody(grammarAst, "core:grammar");
+const grammarCST: () => CSTNode<any> =
+    typeof grammarAst !== "string"
+        ? grammarAst
+        : bkBody(grammarAst, "core:grammar");

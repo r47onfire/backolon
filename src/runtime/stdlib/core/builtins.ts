@@ -59,7 +59,8 @@ import { Lambda } from "../../lambda";
 import { currentModule, Module } from "../../modules/module";
 import { handleError } from "../../trycatch";
 import type { BackolonVM, TaskGen } from "../../vm";
-import { bkBody, moduleHelper } from "../moduleHelper";
+import { bkBody } from "../bkBody";
+import { moduleHelper } from "../moduleHelper";
 // @ts-expect-error
 import builtinsAst from "./builtins.bk";
 
@@ -676,7 +677,10 @@ export const helpBuiltin = new Builtin(
 ..returns {string} the documentation text`,
 );
 
-const builtinsCST = bkBody(builtinsAst, "core:builtins");
+const builtinsCST =
+    typeof builtinsAst !== "string"
+        ? builtinsAst
+        : bkBody(builtinsAst, "core:builtins");
 
 export const createBuiltinsModule = (vm: BackolonVM) => {
     const builtins = moduleHelper(
