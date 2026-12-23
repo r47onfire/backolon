@@ -24,14 +24,16 @@
         "build:website": "bun run clean-docs && bun run build --minify && bun typedoc && bun run scripts/build-website.ts",
         "dev": "bun run --parallel \"dev:*\"",
         "dev:serve": "python3 -m http.server -d docs",
-        "dev:watch": "bun --watch scripts/dev-watch.ts",
+        "dev:watch-jsdocs": "bun nodemon -e js,json,ts,tsx,css,md,html,bk -i docs -w src -w website -w scripts -w guides --exec \"bun run clean-jsdocs && bun typedoc\"",
+        "dev:watch-website": "bun run scripts/build-website.ts --watch",
         "manualfuzz": "bun run build-for-fuzzer && bun run test/fuzz/manualfuzz.ts",
         "test": "BUN_JSC_useTailCalls=0 bun test --only-failures",
         "test:watch": "bun run test --watch",
         "prepare": "bun run build --minify",
         "clean-dist": "rm -rf dist/*",
         "clean-docs": "rm -rf docs/*",
-        "seed-fuzz": "bun run scripts/seed-fuzz.ts"
+        "seed-fuzz": "bun run scripts/seed-fuzz.ts",
+        "clean-jsdocs": "rm -rf docs/js"
     },
     "license": "AGPL-3.0-only",
     "repository": {

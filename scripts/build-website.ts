@@ -7,6 +7,7 @@ import { highlightToHTML } from "../src/highlight";
 import { compileAllBackolonDocs } from "./doc-extract";
 
 await build({
+    watch: process.argv.includes("--watch"),
     splitting: true,
     minify: true,
     entrypoints: [
