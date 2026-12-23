@@ -140,6 +140,54 @@ Notes on the hooks:
   JavaScript environment; `core:sys` takes its platform information from here,
   which matters on hosts with no `process` global, such as a browser.
 
+### Sandboxing with createTask
+
+Every task the VM starts -- the builtins load, module loads, threads, and the
+ad-hoc tasks behind `eval`/`call`/`evalText` -- is created through the
+overridable `createTask(id, priority)` hook. Override it to return a `backolon!Task | Task` subclass whose `eval` inspects every value evaluation
+produces, to count evaluations, transform results, or reject values a sandboxed
+script must not get hold of:
+
+```ts
+import { BackolonVM, Task } from "@r47onfire/backolon";
+import { issubclass } from "@r47onfire/game-math";
+
+const banned = [
+    Function,
+    async function () {}.constructor,
+    function* () {}.constructor,
+    async function* () {}.constructor,
+    Object.getPrototypeOf,
+    Reflect.getPrototypeOf,
+    Object.setPrototypeOf,
+    Reflect.setPrototypeOf,
+    Proxy,
+];
+
+class SandboxTask extends Task {
+    override *eval(form, ctx, wrappers) {
+        const value = yield* super.eval(form, ctx, wrappers);
+        if (banned.some((val) => value === val || issubclass(value, val)))
+            throw new Error("nope");
+        return value;
+    }
+}
+
+class SandboxVM extends BackolonVM {
+    override createTask(id: string, priority: number) {
+        return new SandboxTask(this, id, priority);
+    }
+    // printhook/inputhook as above
+}
+```
+
+One caveat: `createTask` is called from the `BackolonVM` constructor (to load
+the builtins module), before a subclass's field initializers have run. An
+override must not rely on subclass instance state being initialized yet --
+initialize lazily (`this.count ??= 0`, with the field declared `declare` so its
+definition does not wipe the recorded value afterwards) or keep the state on the
+task itself.
+
 ## Running code
 
 The usual entry points, from highest to lowest level:
@@ -305,56 +353,5 @@ vm.emit("eval", ["1 + 1"]);
 
 A module records grammar patches in `mod.patches`, a list of `@r47onfire/nebula!PatchOp | PatchOp`s (Nebula's patch operations over Backolon's
 grammar entries). Importing the module only records them; a script applies them
-to its own module with `use`, which changes how the rest of that file parses.
-From JavaScript, build the ops with Nebula's combinator factories and
-`makeFormFunc` for run handlers, push them on a module, and cache it where
-scripts can import it:
-
-```ts
-import { donate, lookahead, op, rule } from "@r47onfire/nebula";
-import { makeFormFunc, Module, type PatchOp } from "@r47onfire/backolon";
-
-// A >< average operator, as a new precedence level above term.
-const avgOps: PatchOp[] = [
-    {
-        op: "addRule",
-        name: "avg",
-        entry: {
-            def: op("operator", "><"),
-            run: makeFormFunc(function* (ctx, node) {
-                const { 0: leftNode, 1: rightNode } = node.children!;
-                const left = yield* ctx.task.eval(leftNode!, ctx, []);
-                const right = yield* ctx.task.eval(rightNode!, ctx, []);
-                return (left + right) / 2;
-            }),
-        },
-    },
-    {
-        op: "insertAbove",
-        above: "term",
-        name: "avg_level",
-        entry: {
-            def: rule(
-                "binary_op",
-                rule("term"),
-                donate(rule("avg")),
-                rule("avg_level"),
-                rule("term"),
-                lookahead(false, rule("assign_op")),
-            ),
-        },
-    },
-];
-const avg = new Module([vm.builtins], new URL("app:///avg.bk"), null);
-avg.patches.push(...avgOps);
-vm.cacheModule(avg);
-
-const url2 = new URL("app:///uses-avg.bk");
-const mod2 = vm.createAndCacheModule(url2, null);
-await vm.evalText(mod2, url2, 'use import "app:///avg.bk"\n2 >< 4');
-// 3
-```
-
-Scripts do the same thing from inside the language with `core:grammar`, which
 
 <!-- truncated -->

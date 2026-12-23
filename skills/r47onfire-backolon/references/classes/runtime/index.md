@@ -47,6 +47,10 @@ SIGNATURE.
 
 NOTE: This is a subclass of CallableClass so `typeof someCallable ===
 "function"`. |
+| [Handled](handled.md) | Thrown (as a plain Javascript error) when a `try` handler block finishes
+normally: the error is handled, so the operation that raised it is abandoned
+and the `try` it belongs to (identified by the tag) completes with the
+block's value. |
 | [BackolonVM](backolon-vm.md) | The Backolon VM, storing the module cache and handling task scheduling and
 audit events. |
 | [Task](task.md) |  |

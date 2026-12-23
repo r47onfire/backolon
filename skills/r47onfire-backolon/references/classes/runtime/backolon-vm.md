@@ -14,6 +14,20 @@ constructor(importer: Importer): BackolonVM
 - `importer: Importer`
 - `modules: Record<string, Module>`
 **Methods:**
+- `createTask(id: string, priority: number): Task` — Create a task on this VM. Every task the VM starts -- the builtins load
+in this constructor, module loads, startThread, addTaskRaw,
+and the ad-hoc tasks behind eval, call, and evalText
+-- is made through here, so a subclass can override it to return a
+Task subclass whose `eval` inspects (or transforms, or rejects)
+every value evaluation produces: the sandboxing hook. For example, a task
+that looks at evaluations and refuses to hand back host objects.
+
+Beware: this is called from the BackolonVM constructor (to load the
+builtins module), before a subclass's field initializers have run, so an
+override must not rely on subclass instance state being initialized yet
+-- initialize lazily (`this.count ??= 0`, with the field declared
+`declare` so its definition does not wipe the lazily-recorded value
+afterwards) or keep the state on the task.
 - `addAuditHook(hook: Callable<any, any>): void` — Register a script callable as an audit hook. It will be called
 (synchronously) on every audit event. A hook that throws an error
 prevents the operation that raised the event. Hooks are turned off while

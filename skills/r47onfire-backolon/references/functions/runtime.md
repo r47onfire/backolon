@@ -141,3 +141,61 @@ gensym(s: string): symbol
 **Parameters:**
 - `s: string` — default: `"$gensym"`
 **Returns:** `symbol`
+
+### `exitControl`
+Call a non-local exit function (`return`/`break`/`continue`): while its
+extent is alive, throw its signal; once the function call or loop it belongs
+to has finished, it is a catchable runtime error at the call site instead --
+these are not first-class continuations. A handler that resumes makes the
+exit call return the resume value.
+```ts
+exitControl(ctx: Context, token: ControlToken, makeSignal: () => Signal): TaskGen<any>
+```
+**Parameters:**
+- `ctx: Context`
+- `token: ControlToken`
+- `makeSignal: () => Signal`
+**Returns:** `TaskGen<any>`
+
+### `handleError`
+Throws an error into Backolon code, without unwinding the call stack, so that
+error handlers can decide what happens: a `try` handler block that calls its
+injected `resume(value)` resumes the error site with that value; a block that
+finishes any other way has handled the error, and the `try` completes with
+the block's value instead.
+
+If nothing handles the error, _then_ the error is thrown as a Javascript
+error.
+```ts
+handleError(ctx: Context, error: BaseBackolonError): TaskGen<any>
+```
+**Parameters:**
+- `ctx: Context`
+- `error: BaseBackolonError`
+**Returns:** `TaskGen<any>`
+
+### `runThrownHandler`
+Run a `try` handler for an error that reached the `try` as a thrown
+Javascript error rather than through `handleError`. Since the Javascript
+error has already unwound the stack, the injected `resume` just throws an
+error of its own.
+```ts
+runThrownHandler(ctx: Context, entry: TryCatchHandler, error: BaseBackolonError): TaskGen<any>
+```
+**Parameters:**
+- `ctx: Context`
+- `entry: TryCatchHandler`
+- `error: BaseBackolonError`
+**Returns:** `TaskGen<any>`
+
+### `upgradeError`
+Upgrade a foreign throw -- a raw Javascript error out of a host function, a
+builtin, or an audit hook -- to a `backolon.eval.panic` error. Backolon
+errors pass through unchanged, and so do the internal control-flow
+Signals, which are not actually errors.
+```ts
+upgradeError(e: unknown): BaseBackolonError<keyof BackolonErrorArgs> | Signal
+```
+**Parameters:**
+- `e: unknown`
+**Returns:** `BaseBackolonError<keyof BackolonErrorArgs> | Signal`
