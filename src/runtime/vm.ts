@@ -75,6 +75,8 @@ export abstract class BackolonVM extends EventDispatcher<
             this.platform.host,
             this.platform.runtime,
             this.platform.os,
+            // SteamOS is Linux; scripts testing for either should match.
+            ...(this.platform.os === "steamos" ? ["linux"] : []),
             this.platform.architecture,
         ].filter((name) => name !== "unknown"),
     );

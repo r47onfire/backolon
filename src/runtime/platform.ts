@@ -3,6 +3,7 @@ const proc = g.process as
     | {
           platform?: string;
           arch?: string;
+          env?: Record<string, string | undefined>;
           versions?: Record<string, string | undefined>;
       }
     | undefined;
@@ -79,7 +80,7 @@ const versionPattern: Record<string, RegExp> = {
     brave: /chrom(?:e|ium)\/([\d.]+)/i,
     firefox: /firefox\/([\d.]+)/i,
     edge: /edg\/([\d.]+)/i,
-    safari: /version\/([\d.]+)i/,
+    safari: /version\/([\d.]+)/i,
     opera: /op(?:era|r)\/([\d.]+)/i,
 };
 const version =
@@ -106,48 +107,64 @@ const osFromPlatform = (platform: string | undefined) =>
                 )
               ? "unix"
               : "unknown";
-const os =
-    host === "deno"
-        ? osFromPlatform(g.Deno?.build?.os)
-        : proc?.platform
-          ? osFromPlatform(proc.platform)
-          : /win/i.test(ua)
-            ? "windows"
-            : /ip(hone|[ao]d)|like mac/i.test(ua)
-              ? "ios"
-              : /mac/i.test(ua)
-                ? "macos"
-                : /android/i.test(ua)
-                  ? "android"
-                  : /x11|linux/i.test(ua)
-                    ? "linux"
-                    : "unknown";
+// SteamOS reports itself as plain Linux everywhere except: the Steam
+// client's UA names the Deck ("Valve Steam Gamepad [Steam Deck ...]"),
+// and Steam sets SteamDeck=1 in the environment of games it launches on
+// a Deck. A browser in Desktop Mode says nothing and stays "linux".
+// (The env signal is gated on Linux: SteamDeck=1 is a common launch-
+// option spoof on desktop Windows.)
+const isSteamOS =
+    /steamos|steam deck/i.test(ua) ||
+    ((proc?.platform === "linux" || g.Deno?.build?.os === "linux") &&
+        proc?.env?.SteamDeck === "1");
+const os = isSteamOS
+    ? "steamos"
+    : host === "deno"
+      ? osFromPlatform(g.Deno?.build?.os)
+      : proc?.platform
+        ? osFromPlatform(proc.platform)
+        : /win/i.test(ua)
+          ? "windows"
+          : /ip(hone|[ao]d)|like mac/i.test(ua)
+            ? "ios"
+            : /mac/i.test(ua)
+              ? "macos"
+              : /android/i.test(ua)
+                ? "android"
+                : /x11|linux/i.test(ua)
+                  ? "linux"
+                  : "unknown";
 
 const archFromName = (arch: string | undefined) =>
-    arch === "x64" || arch === "x86_64"
+    arch === "x64" || arch === "x86_64" || arch === "win64" || arch === "wow64"
         ? "x86_64"
-        : arch === "ia32" || arch === "x86" || arch === "i686"
+        : arch === "ia32" ||
+            arch === "x86" ||
+            arch === "i686" ||
+            arch === "win32"
           ? "x86"
           : arch === "arm64" || arch === "aarch64"
             ? "arm64"
             : arch?.startsWith("arm")
               ? "arm"
               : "unknown";
-const uaArch = (g.navigator?.platform ?? ua).match(
-    /win64|x86_64|x64|Win32|i686|x86|aarch64|arm64|armv\d+|arm/i,
-)?.[0];
+const archPattern =
+    /(win|wow|x(86_)?)64|win32|(x|i6)86|aarch64|arm(64|v\d+)?/i;
+// navigator.platform is frozen for compatibility ("Win32" on 64-bit
+// Windows, "MacIntel" on Apple Silicon), so the UA wins and the platform
+// string is only a fallback, minus its frozen spellings.
+const navPlatform: string = g.navigator?.platform ?? "";
+const uaArch =
+    ua.match(archPattern)?.[0]?.toLowerCase() ??
+    (navPlatform === "Win32" || navPlatform === "MacIntel"
+        ? undefined
+        : navPlatform.match(archPattern)?.[0]?.toLowerCase());
 const architecture =
     host === "deno"
         ? archFromName(g.Deno?.build?.arch)
         : proc?.arch
           ? archFromName(proc.arch)
-          : archFromName(
-                uaArch === "Win64"
-                    ? "x64"
-                    : uaArch === "Win32"
-                      ? "x86"
-                      : uaArch,
-            );
+          : archFromName(uaArch);
 
 /**
  * The detected host information; see {@link PlatformInfo}. Computed once, at
@@ -183,8 +200,8 @@ export interface PlatformInfo {
     /** The host's version, when the host reports one. */
     version: string | undefined;
     /**
-     * The operating system: "windows", "macos", "linux", "android", "unix",
-     * "ios", or "unknown".
+     * The operating system: "windows", "macos", "linux", "steamos", "android",
+     * "unix", "ios", or "unknown".
      */
     os: typeof os;
     /** The CPU architecture: "x86", "x86_64", "arm", "arm64", or "unknown". */

@@ -76,7 +76,7 @@ Importing a module adds it here; the builtins module and this module are already
 ..prop {string} host - the host name: "bun", "node", "deno", "firefox", "safari", "chrome", "edge", "opera", "brave", "tauri", "electron", "cf-worker", "netlify"
 ..prop {string} runtime - the core Javascript engine: "v8", "jsc", "spidermonkey"
 ..prop {string} version - the host's version, when the host reports one
-..prop {string} os - the operating system: "windows", "macos", "linux", "android", "unix", "ios"
+..prop {string} os - the operating system: "windows", "macos", "linux", "steamos", "android", "unix", "ios"
 ..prop {string} architecture - the CPU architecture: "x86", "x86_64", "arm", "arm64"`,
             byteorder: `The host's byte order.
 .value {"little" | "big"}`,
