@@ -5,7 +5,6 @@
     "": {
       "name": "@r47onfire/backolon",
       "dependencies": {
-        "@cross/runtime": "npm:@jsr/cross__runtime@^1.2.1",
         "@r47onfire/game-math": "github:r47onfire/game-math",
         "@r47onfire/lyra": "file:lyra",
         "@r47onfire/nebula": "file:nebula",
@@ -96,8 +95,6 @@
     "@babel/traverse": ["@babel/traverse@7.29.20", "", { "dependencies": { "@babel/code-frame": "^7.29.20", "@babel/generator": "^7.29.20", "@babel/helper-globals": "^7.29.17", "@babel/parser": "^7.29.20", "@babel/template": "^7.29.17", "@babel/types": "^7.29.20", "debug": "^4.3.1" } }, "sha512-yJWBUn9KwtMmRXwyAd0fSntKcxke1Mre5zP58Img03DpZnp1Rz/w4OFAn0y/7Jz3EaaonB8ENwe68URV8d8Rhg=="],
 
     "@babel/types": ["@babel/types@7.29.20", "", { "dependencies": { "@babel/helper-string-parser": "^7.29.20", "@babel/helper-validator-identifier": "^7.29.20" } }, "sha512-Ba/6lOf3owPUZdMZL2e28M8VRCJ9MTC8Kni0sIdTAneihvp+frPRIuVDBMktmpx2Wpk74ZH7OYQ+SZq+KN58Kg=="],
-
-    "@cross/runtime": ["@jsr/cross__runtime@1.2.1", "https://npm.jsr.io/~/11/@jsr/cross__runtime/1.2.1.tgz", {}, "sha512-/11gi9jNGA38w3vbRLqrjfz6LBU711+NZ9gYLxUFPsrGGwjOHwcJ1TSC2+fjIZbzJ21e733IEbvKX2sz8jKvmg=="],
 
     "@gerrit0/mini-shiki": ["@gerrit0/mini-shiki@3.23.0", "", { "dependencies": { "@shikijs/engine-oniguruma": "^3.23.0", "@shikijs/langs": "^3.23.0", "@shikijs/themes": "^3.23.0", "@shikijs/types": "^3.23.0", "@shikijs/vscode-textmate": "^10.0.2" } }, "sha512-bEMORlG0cqdjVyCEuU0cDQbORWX+kYCeo0kV1lbxF5bt4r7SID2l9bqsxJEM0zndaxpOUT7riCyIVEuqq/Ynxg=="],
 

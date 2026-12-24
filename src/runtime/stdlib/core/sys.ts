@@ -59,7 +59,9 @@ export const createSysModule = (vm: BackolonVM) => {
                 name: "backolon",
                 version,
             }),
+            platform: vm.platform,
             byteorder,
+            features: vm.features,
         },
         {
             modules: `The live registry of loaded modules, keyed by module URL.
@@ -69,14 +71,18 @@ Importing a module adds it here; the builtins module and this module are already
 .value {object}
 ..prop {string} name - the implementation's name, "backolon"
 ..prop {string} version - the implementation's version`,
-//             platform: `The host platform, as the host reports it: for example "linux", "darwin", or "win32".
-// "unknown" when the host does not say, as in a browser.
-// .value {string}`,
+            platform: `What the VM can say about its host.
+.value {object}
+..prop {string} host - the host name: "bun", "node", "deno", "firefox", "safari", "chrome", "edge", "opera", "brave", "tauri", "electron", "cf-worker", "netlify"
+..prop {string} runtime - the core Javascript engine: "v8", "jsc", "spidermonkey"
+..prop {string} version - the host's version, when the host reports one
+..prop {string} os - the operating system: "windows", "macos", "linux", "android", "unix", "ios"
+..prop {string} architecture - the CPU architecture: "x86", "x86_64", "arm", "arm64"`,
             byteorder: `The host's byte order.
 .value {"little" | "big"}`,
-//             features: `A set of trait names describing this implementation and its host: the implementation, runtime, platform, and architecture, omitting whatever the host does not report.
-// Test for a trait with ''in'' or ''has'', as in ''sys.features has "linux"''.
-// .value {[[Set#core:builtins.__grammar__.rich_collection]]<string>}`,
+            features: `A set of trait names describing this implementation and its host: the implementation, host, runtime, operating system, and architecture, omitting whatever the host does not report -- plus whatever traits the host adds. This is the host's ''vm.features'' set itself, live, so traits added after startup (a loaded plugin's id, say) appear here.
+Test for a trait with ''in'' or ''has'', as in ''sys.features has "linux"''.
+.value {[[Set#core:builtins.__grammar__.rich_collection]]<string>}`,
         },
     );
 };

@@ -11,6 +11,18 @@ constructor(importer: Importer): BackolonVM
 ```
 **Properties:**
 - `builtins: LazyBuiltinModule`
+- `platform: PlatformInfo` — What the VM can say about its host (host, runtime, version, os,
+architecture), detected from the Javascript environment. This exact
+object is `core:sys`'s `platform`, so a host describing itself
+differently -- a game console, a wasm sandbox -- patches the fields here
+(in its constructor, after `super()`, or any time before scripts read
+them) rather than replacing the object.
+- `features: Set<string>` — The Lisp-style trait set scripts test with `in`: by default the
+implementation, host, runtime, os, and architecture, omitting whatever
+the host does not report. This exact set is `core:sys`'s `features`,
+live: a host adds its own traits by mutating the set
+(`vm.features.add(...)`), at construction or later, and scripts see the
+change. Do not replace the set; `core:sys` holds this one.
 - `importer: Importer`
 - `modules: Record<string, Module>`
 **Methods:**
@@ -79,13 +91,6 @@ to force recently-resolved promises to run their handlers and start up a
 suspended task.
 - `printhook(ctx: Context, items: unknown[], stream?: unknown): TaskGen<void>` — Called whenever the builtin function "print" is called.
 - `inputhook(ctx: Context, prompt?: unknown, stream?: unknown): TaskGen<string>` — Called whenever the builtin function "input" is called.
-- `hostInfo(): { runtime: string; platform: string; arch: string }` — What the VM can say about the host it is running on: the Javascript
-runtime, the operating system, and the CPU architecture, each a short
-lowercase name in the manner of Python's `sys.platform`, or "unknown".
-The `core:sys` module's platform information is taken from here. The
-default derives what it can from the Javascript environment (a `process`
-global, as under Bun or Node); an embedder on a host with no such global
-(e.g. a browser) overrides this to describe its host.
 - `on<N>(name: N, action: (arg: BackolonAuditEvents[N]) => void): EventSubscriptionController<void>`
 - `onF<N>(name: N, filter: BackolonAuditEvents[N] extends [X, any] ? X | X[] : never, action: BackolonAuditEvents[N] extends [any, Y] ? EventCallback<Y> : never): EventSubscriptionController<void>`
 - `onP<N>(name: N, predicate: BackolonAuditEvents[N] extends [X, any] ? (x: X) => boolean : never, action: BackolonAuditEvents[N] extends [any, Y] ? EventCallback<Y> : never): EventSubscriptionController<void>`

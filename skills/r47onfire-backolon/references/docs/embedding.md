@@ -135,10 +135,15 @@ Notes on the hooks:
 - `inputhook` receives the optional prompt and the `from:` stream argument, and
   returns the line that was read. Yielding a promise parks the task, so an
   interactive host returns the user's eventual answer.
-- Override `hostInfo()` to describe the host (`{runtime, platform, arch}`, short
-  lowercase names or `"unknown"`). The default derives what it can from the
-  JavaScript environment; `core:sys` takes its platform information from here,
-  which matters on hosts with no `process` global, such as a browser.
+- `vm.platform` describes the host
+  (`{host, runtime, version, os, architecture}`), detected from the JavaScript
+  environment, and `vm.features` is the trait set scripts test with `in` (the
+  implementation, host, runtime, os, and architecture by default). `core:sys`'s
+  `platform` and `features` are those exact objects, live: patch the platform's
+  fields to describe a host detection cannot see (a console, a wasm sandbox),
+  and add your own traits -- a loaded plugin's id, say -- with
+  `vm.features.add(...)`, at construction or later; scripts see the change.
+  Mutate rather than replace: `core:sys` holds the original objects.
 
 ### Sandboxing with createTask
 
@@ -345,13 +350,5 @@ await vm.evalText(
 );
 vm.addAuditHook(mod.get("hook"));
 vm.emit("eval", ["1 + 1"]);
-// mod.get("seen") is ["eval"] -- the hook did not see its own
-// registration, which fired before it was added
-```
-
-## Grammar patches from the host
-
-A module records grammar patches in `mod.patches`, a list of `@r47onfire/nebula!PatchOp | PatchOp`s (Nebula's patch operations over Backolon's
-grammar entries). Importing the module only records them; a script applies them
 
 <!-- truncated -->

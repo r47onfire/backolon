@@ -31,6 +31,7 @@ import { createMathModule } from "./stdlib/core/math";
 import { createOopModule } from "./stdlib/core/oop";
 import { createRandomModule } from "./stdlib/core/random";
 import { createSortModule } from "./stdlib/core/sort";
+import { detectedPlatform, type PlatformInfo } from "./platform";
 import { createSysModule } from "./stdlib/core/sys";
 import { TaskEvents } from "./taskEvents";
 import { ControlExtent, ControlToken, Signal } from "./signal";
@@ -51,6 +52,32 @@ export abstract class BackolonVM extends EventDispatcher<
     void
 > {
     builtins: LazyBuiltinModule;
+    /**
+     * What the VM can say about its host (host, runtime, version, os,
+     * architecture), detected from the Javascript environment. This exact
+     * object is `core:sys`'s `platform`, so a host describing itself
+     * differently -- a game console, a wasm sandbox -- patches the fields here
+     * (in its constructor, after `super()`, or any time before scripts read
+     * them) rather than replacing the object.
+     */
+    readonly platform: PlatformInfo = { ...detectedPlatform };
+    /**
+     * The Lisp-style trait set scripts test with `in`: by default the
+     * implementation, host, runtime, os, and architecture, omitting whatever
+     * the host does not report. This exact set is `core:sys`'s `features`,
+     * live: a host adds its own traits by mutating the set
+     * (`vm.features.add(...)`), at construction or later, and scripts see the
+     * change. Do not replace the set; `core:sys` holds this one.
+     */
+    readonly features: Set<string> = new Set(
+        [
+            "backolon",
+            this.platform.host,
+            this.platform.runtime,
+            this.platform.os,
+            this.platform.architecture,
+        ].filter((name) => name !== "unknown"),
+    );
     constructor(public importer: Importer) {
         super();
         this.builtins = createBuiltinsModule(this);
@@ -393,7 +420,6 @@ export abstract class BackolonVM extends EventDispatcher<
         prompt?: unknown,
         stream?: unknown,
     ): TaskGen<string>;
-
 }
 
 const enum ResumeStatus {

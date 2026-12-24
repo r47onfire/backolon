@@ -8,6 +8,7 @@ export * from "./env";
 export * from "./generator";
 export * from "./lambda";
 export * from "./modules";
+export * from "./platform";
 export * from "./stdlib";
 export * from "./taskEvents";
 export * from "./trycatch";

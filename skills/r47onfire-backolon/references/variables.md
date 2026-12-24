@@ -160,6 +160,15 @@ invocation, so `@` forms in the body can reach it.
 const THIS_KEY: typeof THIS_KEY
 ```
 
+### `detectedPlatform`
+The detected host information; see PlatformInfo. Computed once, at
+import: a process does not change hosts. Each VM copies it (see
+BackolonVM.platform), so a host patching its VM's copy does not affect
+other VMs.
+```ts
+const detectedPlatform: PlatformInfo
+```
+
 ## runtime/builtins
 
 ### `backolonGrammar`
@@ -546,12 +555,5 @@ string maps to a list of the results, since they need not be characters.
 ```ts
 const mapPipeImpl: FormImpl
 ```
-
-### `withImpl`
-`with manager ... end`, after Python's `with` -- and, because Backolon errors
-are resumable, Scheme's dynamic-wind.
-
-The header is a manager expression; if it is an assignment or a bare name,
-`__enter__`'s result is bound to that variable for the body's duration. For
 
 <!-- truncated -->

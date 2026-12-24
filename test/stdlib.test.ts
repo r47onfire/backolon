@@ -374,9 +374,16 @@ describe("core:sys", () => {
     test("platform information", () => {
         const vm = makeVMWithBuiltins();
         const sys = vm.getModule(new URL("core:sys"))!;
-        expect(sys.get("platform")).toBe(process.platform);
-        expect(evalIn(vm, 'import("core:sys").platform')).toBe(
-            process.platform,
+        expect(sys.get("platform")).toBe(vm.platform);
+        expect(vm.platform.os).toBe(
+            process.platform === "darwin"
+                ? "macos"
+                : process.platform === "win32"
+                  ? "windows"
+                  : process.platform,
+        );
+        expect(evalIn(vm, 'import("core:sys").platform.os')).toBe(
+            vm.platform.os,
         );
         const order = sys.get("byteorder");
         expect(["little", "big"]).toContain(order);
@@ -392,34 +399,62 @@ describe("core:sys", () => {
             "backolon",
         );
     });
-    test("features is the Lisp-style trait set", () => {
+    test("features is the Lisp-style trait set, live on the VM", () => {
         const vm = makeVMWithBuiltins();
         const sys = vm.getModule(new URL("core:sys"))!;
-        const features = sys.get("features");
-        expect(features).toBeInstanceOf(Set);
-        expect(features.has("backolon")).toBeTrue();
-        expect(features.has(process.platform)).toBeTrue();
+        // sys.features is vm.features itself, not a copy
+        expect(sys.get("features")).toBe(vm.features);
+        expect(vm.features).toBeInstanceOf(Set);
+        expect(vm.features.has("backolon")).toBeTrue();
+        expect(vm.features.has(vm.platform.os)).toBeTrue();
+        expect(vm.features.has(vm.platform.host)).toBeTrue();
+        expect(vm.features.has(vm.platform.runtime)).toBeTrue();
+        expect(vm.features.has("unknown")).toBeFalse();
         // and a script tests membership the same way
         expect(evalIn(vm, '"backolon" in import("core:sys").features')).toBe(
             true,
         );
-        expect(evalIn(vm, '"win32" in import("core:sys").features')).toBe(
-            process.platform === "win32",
+        expect(evalIn(vm, '"windows" in import("core:sys").features')).toBe(
+            vm.platform.os === "windows",
+        );
+        // host mutation after construction is visible to scripts: Nova
+        // adds every loaded plugin's id this way
+        vm.features.add("my-plugin");
+        expect(evalIn(vm, '"my-plugin" in import("core:sys").features')).toBe(
+            true,
+        );
+        vm.features.delete("backolon");
+        expect(evalIn(vm, '"backolon" in import("core:sys").features')).toBe(
+            false,
         );
     });
-    test("the host information comes from the VM, not the stdlib", () => {
-        class OtherVM extends TestVM {
-            override hostInfo() {
-                return { runtime: "game", platform: "console", arch: "wasm" };
-            }
-        }
-        const vm = new OtherVM(false);
+    test("platform is an object describing the host, live on the VM", () => {
+        const vm = makeVMWithBuiltins();
         const sys = vm.getModule(new URL("core:sys"))!;
-        expect(sys.get("platform")).toBe("console");
-        const features = sys.get("features");
-        expect(features.has("console")).toBeTrue();
-        expect(features.has("wasm")).toBeTrue();
-        expect(features.has("game")).toBeTrue();
+        expect(sys.get("platform")).toBe(vm.platform);
+        expect(typeof vm.platform).toBe("object");
+        for (const key of ["host", "runtime", "os", "architecture"])
+            expect(typeof vm.platform[key as keyof typeof vm.platform]).toBe(
+                "string",
+            );
+        // under bun test the detection says so
+        expect(vm.platform.host).toBe("bun");
+        expect(vm.platform.runtime).toBe("jsc");
+        expect(typeof vm.platform.version).toBe("string");
+        expect(evalIn(vm, 'import("core:sys").platform.host')).toBe("bun");
+        expect(evalIn(vm, 'import("core:sys").platform.runtime')).toBe("jsc");
+        // a host describing itself differently patches the fields and the
+        // trait set; scripts see both
+        vm.platform.os = "console";
+        vm.platform.architecture = "wasm";
+        vm.features.add("console");
+        vm.features.add("wasm");
+        expect(evalIn(vm, 'import("core:sys").platform.os')).toBe("console");
+        expect(evalIn(vm, '"wasm" in import("core:sys").features')).toBe(true);
+        // patching one VM does not leak into another
+        const other = makeVMWithBuiltins();
+        expect(other.platform.os).not.toBe("console");
+        expect(other.features.has("console")).toBeFalse();
     });
 });
 
