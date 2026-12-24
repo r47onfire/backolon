@@ -48,12 +48,6 @@ const byteorder =
         ? "little"
         : "big";
 export const createSysModule = (vm: BackolonVM) => {
-    const host = vm.hostInfo();
-    const features = new Set(
-        ["backolon", host.runtime, host.platform, host.arch].filter(
-            (name) => name !== "unknown",
-        ),
-    );
     return moduleHelper(
         vm,
         "core:sys",
@@ -65,9 +59,7 @@ export const createSysModule = (vm: BackolonVM) => {
                 name: "backolon",
                 version,
             }),
-            platform: host.platform,
             byteorder,
-            features,
         },
         {
             modules: `The live registry of loaded modules, keyed by module URL.
@@ -77,14 +69,14 @@ Importing a module adds it here; the builtins module and this module are already
 .value {object}
 ..prop {string} name - the implementation's name, "backolon"
 ..prop {string} version - the implementation's version`,
-            platform: `The host platform, as the host reports it: for example "linux", "darwin", or "win32".
-"unknown" when the host does not say, as in a browser.
-.value {string}`,
-            byteorder: `The host's byte order: "little" or "big".
-.value {string}`,
-            features: `A set of trait names describing this implementation and its host: the implementation, runtime, platform, and architecture, omitting whatever the host does not report.
-Test for a trait with ''in'' or ''has'', as in ''sys.features has "linux"''.
-.value {[[Set#core:builtins.__grammar__.rich_collection]]<string>}`,
+//             platform: `The host platform, as the host reports it: for example "linux", "darwin", or "win32".
+// "unknown" when the host does not say, as in a browser.
+// .value {string}`,
+            byteorder: `The host's byte order.
+.value {"little" | "big"}`,
+//             features: `A set of trait names describing this implementation and its host: the implementation, runtime, platform, and architecture, omitting whatever the host does not report.
+// Test for a trait with ''in'' or ''has'', as in ''sys.features has "linux"''.
+// .value {[[Set#core:builtins.__grammar__.rich_collection]]<string>}`,
         },
     );
 };

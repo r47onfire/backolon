@@ -1,10 +1,11 @@
 {
-  "lockfileVersion": 2,
+  "lockfileVersion": 1,
   "configVersion": 1,
   "workspaces": {
     "": {
       "name": "@r47onfire/backolon",
       "dependencies": {
+        "@cross/runtime": "npm:@jsr/cross__runtime@^1.2.1",
         "@r47onfire/game-math": "github:r47onfire/game-math",
         "@r47onfire/lyra": "file:lyra",
         "@r47onfire/nebula": "file:nebula",
@@ -96,6 +97,8 @@
 
     "@babel/types": ["@babel/types@7.29.20", "", { "dependencies": { "@babel/helper-string-parser": "^7.29.20", "@babel/helper-validator-identifier": "^7.29.20" } }, "sha512-Ba/6lOf3owPUZdMZL2e28M8VRCJ9MTC8Kni0sIdTAneihvp+frPRIuVDBMktmpx2Wpk74ZH7OYQ+SZq+KN58Kg=="],
 
+    "@cross/runtime": ["@jsr/cross__runtime@1.2.1", "https://npm.jsr.io/~/11/@jsr/cross__runtime/1.2.1.tgz", {}, "sha512-/11gi9jNGA38w3vbRLqrjfz6LBU711+NZ9gYLxUFPsrGGwjOHwcJ1TSC2+fjIZbzJ21e733IEbvKX2sz8jKvmg=="],
+
     "@gerrit0/mini-shiki": ["@gerrit0/mini-shiki@3.23.0", "", { "dependencies": { "@shikijs/engine-oniguruma": "^3.23.0", "@shikijs/langs": "^3.23.0", "@shikijs/themes": "^3.23.0", "@shikijs/types": "^3.23.0", "@shikijs/vscode-textmate": "^10.0.2" } }, "sha512-bEMORlG0cqdjVyCEuU0cDQbORWX+kYCeo0kV1lbxF5bt4r7SID2l9bqsxJEM0zndaxpOUT7riCyIVEuqq/Ynxg=="],
 
     "@gitlab-org/jsfuzz": ["@gitlab-org/jsfuzz@git+ssh://git@gitlab.com/gitlab-org/security-products/analyzers/fuzzers/jsfuzz#97293c99c61f01ae2099968847de809d87c5fe9d", { "dependencies": { "fast-deep-equal": "^3.1.3", "istanbul-lib-hook": "^3.0.0", "istanbul-lib-instrument": "^3.3.0", "pidusage": "^2.0.17", "reflect-metadata": "^0.1.13", "yargs": "^14.2.0" }, "hasInstallScript": true, "bin": { "jsfuzz": "build/src/index.js" } }, "97293c99c61f01ae2099968847de809d87c5fe9d"],
@@ -118,7 +121,7 @@
 
     "@lumino/coreutils": ["@lumino/coreutils@2.2.3", "", { "dependencies": { "@lumino/algorithm": "^2.0.5" } }, "sha512-YxmayMeq8VJCPqo1okpsA3oOoz0eZeG5qedOLmopm+N/GwQT7S34QPPts49omVUwTJ0Xo8fGzOsxnS/LwnVl1Q=="],
 
-    "@r47onfire/game-math": ["@r47onfire/game-math@github:r47onfire/game-math#bffe580", { "dependencies": { "lib0": "^0.2.121" }, "hasInstallScript": true }, "r47onfire-game-math-bffe580", "sha512-CGGLGnezdVsEyXDxYME2h2/1h7ZX1sKqOkdnb2pv3zuStpbO5mi5yLHEyOkju1j6r9XpqRVJpuUaPZ0Il4SHUw=="],
+    "@r47onfire/game-math": ["@r47onfire/game-math@github:r47onfire/game-math#bffe580", { "dependencies": { "lib0": "^0.2.121" } }, "r47onfire-game-math-bffe580", "sha512-CGGLGnezdVsEyXDxYME2h2/1h7ZX1sKqOkdnb2pv3zuStpbO5mi5yLHEyOkju1j6r9XpqRVJpuUaPZ0Il4SHUw=="],
 
     "@r47onfire/lyra": ["@r47onfire/lyra@file:lyra", { "dependencies": { "@r47onfire/game-math": "github:r47onfire/game-math" }, "devDependencies": { "@skillit/typedoc": "^2.0.4", "@types/bun": "^1.5.0", "typedoc": "^0.28.20" }, "hasInstallScript": true }],
 
@@ -292,7 +295,7 @@
 
     "lunr": ["lunr@2.3.9", "", {}, "sha512-zTU3DaZaF3Rt9rhN3uBMGQD3dD2/vFQqnvZCDv4dl5iOzq2IZQqTxu90r4E5J+nP70J3ilqVCrbho2eWaeW8Ow=="],
 
-    "markdown-it": ["markdown-it@14.3.4", "", { "dependencies": { "argparse": "^2.0.1", "entities": "^4.5.0", "linkify-it": "^5.0.4", "mdurl": "^2.0.0", "punycode.js": "^2.3.1", "uc.micro": "^2.1.0" }, "bin": { "markdown-it": "bin/markdown-it.mjs" } }, "sha512-vUEFS8bf/dNIJm63whqq0fMbyOBtNkzyaph7AGs3TD5Mv7NHxWNw6FnG7lpHozWUVlG4gHKnZSI9ldUPDaDPHw=="],
+    "markdown-it": ["markdown-it@14.4.0", "", { "dependencies": { "argparse": "^2.0.1", "entities": "^4.5.0", "linkify-it": "^5.0.4", "mdurl": "^2.0.0", "punycode.js": "^2.3.1", "uc.micro": "^2.1.0" }, "bin": { "markdown-it": "bin/markdown-it.mjs" } }, "sha512-OXJxMvzdiUryreoW6HTXFQ2olQTn9lVt5QiPsBOa6OC/VTzvD6DWZDOHliyLBcWodVFLLt1b59mfkSkJaPD/nQ=="],
 
     "marked": ["marked@18.4.4", "", { "bin": { "marked": "bin/marked.js" } }, "sha512-ckL5Z3LCJOwBqkBvc8CyXeLTQEuudO3UPs7aqAt//ffRQX8vsX/T5aIHmyl4ppMXUwQbZCRzGCQVtlYRgPbGkA=="],
 
@@ -354,7 +357,7 @@
 
     "simple-update-notifier": ["simple-update-notifier@2.0.0", "", { "dependencies": { "semver": "^7.5.3" } }, "sha512-a2B9Y0KlNXl9u/vsW6sTIu9vGEpfKu2wRV6l1H3XEas/0gUIzGzBoP/IouTcUQbm9JWZLH3COxyn03TYlFax6w=="],
 
-    "sloink": ["sloink@github:dragoncoder047/sloink#84d041d", { "hasInstallScript": true }, "dragoncoder047-sloink-84d041d", "sha512-2Z3dDFw6WahMR5RliMvStUXS+IVf6+ICNoaG8eM4n9vQlIPgsm7Owx3+qy6vC5HTXRUK7m72bvR7bKrykwQQIg=="],
+    "sloink": ["sloink@github:dragoncoder047/sloink#84d041d", {}, "dragoncoder047-sloink-84d041d", "sha512-2Z3dDFw6WahMR5RliMvStUXS+IVf6+ICNoaG8eM4n9vQlIPgsm7Owx3+qy6vC5HTXRUK7m72bvR7bKrykwQQIg=="],
 
     "source-map": ["source-map@0.6.1", "", {}, "sha512-UjgapumWlbMhkBgzT7Ykc5YXUT46F0iKu8SGXq0bcwP5dz/h0Plj6enJqjz1Zbq2l5WaqYnrVbwWOWMyF3F47g=="],
 
@@ -382,7 +385,7 @@
 
     "undici-types": ["undici-types@8.9.0", "", {}, "sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg=="],
 
-    "update-browserslist-db": ["update-browserslist-db@1.4.0", "", { "dependencies": { "escalade": "^3.2.0", "picocolors": "^1.1.1" }, "peerDependencies": { "browserslist": ">= 4.21.0" }, "bin": { "update-browserslist-db": "cli.js" } }, "sha512-WPJuOnjI9FWDct4fB+ej4Mz8opLaw5CDcZ2t44tFZ0vIQVYWzBhWR3mkixuUj/A7+vY4V9+ApOZ2YYLwdgq46w=="],
+    "update-browserslist-db": ["update-browserslist-db@1.4.1", "", { "dependencies": { "escalade": "^3.2.0", "picocolors": "^1.1.1" }, "peerDependencies": { "browserslist": ">= 4.21.0" }, "bin": { "update-browserslist-db": "cli.js" } }, "sha512-6wmRjs6dnDMdO/Lez70VsBVHFnnKnhH2klppmVds65i3Pf4U93jaxLp789FgG0lJcAdED7bvxPSK5HFDvbMlzQ=="],
 
     "vanilla": ["vanilla@github:dragoncoder047/vanilla#30b2797", {}, "dragoncoder047-vanilla-30b2797", "sha512-vn9PNaFu0CsoaD3cXHSdfDVuxLzdRZdXskQJSWqodKXOB1vZxedMBnsUIzvwcJXcst3y4LJe4TuaWEzcy+xX/Q=="],
 
@@ -405,6 +408,8 @@
     "@babel/helper-compilation-targets/semver": ["semver@6.3.2", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ=="],
 
     "@gitlab-org/jsfuzz/istanbul-lib-instrument": ["istanbul-lib-instrument@3.3.0", "", { "dependencies": { "@babel/generator": "^7.4.0", "@babel/parser": "^7.4.3", "@babel/template": "^7.4.0", "@babel/traverse": "^7.4.3", "@babel/types": "^7.4.0", "istanbul-lib-coverage": "^2.0.5", "semver": "^6.0.0" } }, "sha512-5nnIN4vo5xQZHdXno/YDXJ0G+I3dAm4XgzfSVTPLQpj/zAV2dV6Juy0yaf10/zrJOJeHoN3fraFe+XRq2bFVZA=="],
+
+    "bun-types/undici-types": ["undici-types@8.14.1", "", {}, "sha512-yzyRonQ9qjBl2nyeY0t5/7K6j54Liqfi7zPRCn+GH1a+sIAUG+PMatjpIeKyZKgphmKmvtl5nX7xa3J6RJMqgQ=="],
 
     "dom-serializer/domelementtype": ["domelementtype@3.0.0", "", {}, "sha512-umCQid3jKbDmVjx8jGaW7uUykm4DEUeyV21hPxNMo2nV955DhUThwqyOIDtreepP31hl84X7G5U9ZfsWvIB3Pg=="],
 

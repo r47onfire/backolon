@@ -65,6 +65,7 @@
     },
     "type": "module",
     "dependencies": {
+        "@cross/runtime": "npm:@jsr/cross__runtime@^1.2.1",
         "@r47onfire/game-math": "github:r47onfire/game-math",
         "@r47onfire/lyra": "file:lyra",
         "@r47onfire/nebula": "file:nebula",

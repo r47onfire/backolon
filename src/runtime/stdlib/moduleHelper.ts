@@ -51,7 +51,10 @@ export const moduleHelper = <T extends Identifier>(
             Reflect.isExtensible(value) &&
             !Object.hasOwnProperty.call(value, "__doc__")
         )
-            (value as Writable<Documented>).__doc__ = doc;
+            Reflect.defineProperty(value, "__doc__", {
+                value: doc,
+                enumerable: false,
+            });
     }
     return mod;
 };

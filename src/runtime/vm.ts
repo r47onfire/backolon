@@ -393,30 +393,7 @@ export abstract class BackolonVM extends EventDispatcher<
         prompt?: unknown,
         stream?: unknown,
     ): TaskGen<string>;
-    /**
-     * What the VM can say about the host it is running on: the Javascript
-     * runtime, the operating system, and the CPU architecture, each a short
-     * lowercase name in the manner of Python's `sys.platform`, or "unknown".
-     * The `core:sys` module's platform information is taken from here. The
-     * default derives what it can from the Javascript environment (a `process`
-     * global, as under Bun or Node); an embedder on a host with no such global
-     * (e.g. a browser) overrides this to describe its host.
-     */
-    hostInfo(): { runtime: string; platform: string; arch: string } {
-        const proc = (globalThis as any).process as NodeJS.Process | undefined;
-        return {
-            runtime:
-                "Bun" in globalThis
-                    ? "bun"
-                    : "Deno" in globalThis
-                      ? "deno"
-                      : proc?.versions?.node
-                        ? "node"
-                        : "unknown",
-            platform: proc?.platform ?? "unknown",
-            arch: proc?.arch ?? "unknown",
-        };
-    }
+
 }
 
 const enum ResumeStatus {
