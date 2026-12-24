@@ -43,38 +43,6 @@ const host =
                     ? "node"
                     : browserHost;
 
-// Engine by host where the host settles it (Bun fakes V8's
-// Error.captureStackTrace, so probing first would misname it); tauri's
-// webview and unknown hosts fall through to feature probes:
-// SpiderMonkey alone has uneval/InternalError, V8 alone has
-// captureStackTrace once Bun is ruled out, and what is left of tauri is
-// a webkit webview.
-const runtime =
-    host === "bun" || host === "safari"
-        ? "jsc"
-        : host === "firefox"
-          ? "spidermonkey"
-          : [
-                  "node",
-                  "deno",
-                  "chrome",
-                  "edge",
-                  "opera",
-                  "brave",
-                  "electron",
-                  "cf-worker",
-                  "netlify",
-              ].includes(host)
-            ? "v8"
-            : typeof g.uneval === "function" ||
-                typeof g.InternalError === "function"
-              ? "spidermonkey"
-              : typeof g.Error?.captureStackTrace === "function"
-                ? "v8"
-                : host === "tauri"
-                  ? "jsc"
-                  : "unknown";
-
 const versionPattern: Record<string, RegExp> = {
     chrome: /chrom(?:e|ium)\/([\d.]+)/i,
     brave: /chrom(?:e|ium)\/([\d.]+)/i,
@@ -135,6 +103,45 @@ const os = isSteamOS
                   ? "linux"
                   : "unknown";
 
+// Engine by host where the host settles it. Tauri's engine is its
+// webview's: WebView2 (Chromium) on Windows and Android, WKWebView on
+// macOS/iOS, WebKitGTK on Linux. Unknown hosts fall through to feature
+// probes: SpiderMonkey alone has uneval/InternalError, V8 alone has
+// Error.prepareStackTrace (captureStackTrace is baseline now -- Safari
+// has it -- so it proves nothing), and a webkit global means WebKit.
+// (Bun fakes prepareStackTrace too, but bun is settled above.)
+const runtime =
+    host === "bun" || host === "safari"
+        ? "jsc"
+        : host === "firefox"
+          ? "spidermonkey"
+          : host === "tauri"
+            ? ["windows", "android"].includes(os)
+                ? "v8"
+                : ["macos", "ios", "linux", "steamos"].includes(os)
+                  ? "jsc"
+                  : "unknown"
+            : [
+                    "node",
+                    "deno",
+                    "chrome",
+                    "edge",
+                    "opera",
+                    "brave",
+                    "electron",
+                    "cf-worker",
+                    "netlify",
+                ].includes(host)
+              ? "v8"
+              : typeof g.uneval === "function" ||
+                  typeof g.InternalError === "function"
+                ? "spidermonkey"
+                : g.Error && "prepareStackTrace" in g.Error
+                  ? "v8"
+                  : typeof g.webkit === "object"
+                    ? "jsc"
+                    : "unknown";
+
 const archFromName = (arch: string | undefined) =>
     arch === "x64" || arch === "x86_64" || arch === "win64" || arch === "wow64"
         ? "x86_64"
@@ -148,15 +155,14 @@ const archFromName = (arch: string | undefined) =>
             : arch?.startsWith("arm")
               ? "arm"
               : "unknown";
-const archPattern =
-    /(win|wow|x(86_)?)64|win32|(x|i6)86|aarch64|arm(64|v\d+)?/i;
+const archPattern = /(win|wow|x(86_)?)64|win32|(x|i6)86|aarch64|arm(64|v\d+)?/i;
 // navigator.platform is frozen for compatibility ("Win32" on 64-bit
 // Windows, "MacIntel" on Apple Silicon), so the UA wins and the platform
 // string is only a fallback, minus its frozen spellings.
 const navPlatform: string = g.navigator?.platform ?? "";
 const uaArch =
     ua.match(archPattern)?.[0]?.toLowerCase() ??
-    (navPlatform === "Win32" || navPlatform === "MacIntel"
+    (/win32|macintel/i.test(navPlatform)
         ? undefined
         : navPlatform.match(archPattern)?.[0]?.toLowerCase());
 const architecture =
