@@ -48,7 +48,8 @@ a hook runs, to prevent infinite recursion.
 Registering a hook is itself auditable (the `add_audit_hook` event, which
 is fired _before_ the new hook is added, again to prevent infinite
 recursion).
-- `emit(name: keyof BackolonAuditEvents, arg?: any): void`
+- `emit(name: keyof BackolonAuditEvents, arg?: any): void` — Fires the named event with arg (omitted for void events), calling its
+handlers in subscription order.
 - `getModule(resolved: URL): Module | undefined`
 - `cacheModule<T>(mod: T): T` — Register a module in the cache under its id, and return it.
 - `createAndCacheModule(name: URL, parent: Module | null): Module`
@@ -91,11 +92,18 @@ to force recently-resolved promises to run their handlers and start up a
 suspended task.
 - `printhook(ctx: Context, items: unknown[], stream?: unknown): TaskGen<void>` — Called whenever the builtin function "print" is called.
 - `inputhook(ctx: Context, prompt?: unknown, stream?: unknown): TaskGen<string>` — Called whenever the builtin function "input" is called.
-- `on<N>(name: N, action: (arg: BackolonAuditEvents[N]) => void): EventSubscriptionController<void>`
-- `onF<N>(name: N, filter: BackolonAuditEvents[N] extends [X, any] ? X | X[] : never, action: BackolonAuditEvents[N] extends [any, Y] ? EventCallback<Y> : never): EventSubscriptionController<void>`
-- `onP<N>(name: N, predicate: BackolonAuditEvents[N] extends [X, any] ? (x: X) => boolean : never, action: BackolonAuditEvents[N] extends [any, Y] ? EventCallback<Y> : never): EventSubscriptionController<void>`
-- `once<N>(name: N, action: (arg: BackolonAuditEvents[N]) => void): EventSubscriptionController<void>`
-- `next<N>(name: N): Promise<BackolonAuditEvents[N]>`
+- `on<N>(name: N, action: (arg: BackolonAuditEvents[N]) => void): EventSubscriptionController<void>` — Subscribes action to the named event; returns the subscription controller
+(pause/stop/owner). Returning STOP_EVENT from action also
+unsubscribes it.
+- `onF<N>(name: N, filter: BackolonAuditEvents[N] extends [X, any] ? X | X[] : never, action: BackolonAuditEvents[N] extends [any, Y] ? EventCallback<Y> : never): EventSubscriptionController<void>` — Like on, for events whose argument is a [key, payload] pair: action
+receives the payload only when key equals filter (or is included in it,
+if filter is an array).
+- `onP<N>(name: N, predicate: BackolonAuditEvents[N] extends [X, any] ? (x: X) => boolean : never, action: BackolonAuditEvents[N] extends [any, Y] ? EventCallback<Y> : never): EventSubscriptionController<void>` — Like on, for events whose argument is a [key, payload] pair: action
+receives the payload only when predicate(key) is true.
+- `once<N>(name: N, action: (arg: BackolonAuditEvents[N]) => void): EventSubscriptionController<void>` — Subscribes action to the named event for a single firing; returns the
+subscription controller.
+- `next<N>(name: N): Promise<BackolonAuditEvents[N]>` — A promise resolving with the argument of the next (unpaused) firing of
+the named event.
 - `off(name: keyof BackolonAuditEvents): void` — Removes all the handlers for a given event name
 - `clear(): void` — Removes the handlers for every event
-- `numListeners(name: keyof BackolonAuditEvents): number`
+- `numListeners(name: keyof BackolonAuditEvents): number` — How many handlers are subscribed to the named event.

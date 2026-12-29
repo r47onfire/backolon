@@ -60,12 +60,20 @@ MacroWrapper (a body result that is a reference or a let is read, not
 handed to whoever called the function). A MacroWrapper the body produces
 is then subject to the original whitelist again, expanding in the
 original caller's environment.
-- `on<N>(name: N, action: (arg: TaskEvents[N]) => void): EventSubscriptionController<unknown>`
-- `onF<N>(name: N, filter: TaskEvents[N] extends [X, any] ? X | X[] : never, action: TaskEvents[N] extends [any, Y] ? EventCallback<Y> : never): EventSubscriptionController<unknown>`
-- `onP<N>(name: N, predicate: TaskEvents[N] extends [X, any] ? (x: X) => boolean : never, action: TaskEvents[N] extends [any, Y] ? EventCallback<Y> : never): EventSubscriptionController<unknown>`
-- `once<N>(name: N, action: (arg: TaskEvents[N]) => void): EventSubscriptionController<unknown>`
-- `next<N>(name: N): Promise<TaskEvents[N]>`
-- `emit<N>(name: N & (TaskEvents[N] extends void ? N : never)): void`
+- `on<N>(name: N, action: (arg: TaskEvents[N]) => void): EventSubscriptionController<unknown>` — Subscribes action to the named event; returns the subscription controller
+(pause/stop/owner). Returning STOP_EVENT from action also
+unsubscribes it.
+- `onF<N>(name: N, filter: TaskEvents[N] extends [X, any] ? X | X[] : never, action: TaskEvents[N] extends [any, Y] ? EventCallback<Y> : never): EventSubscriptionController<unknown>` — Like on, for events whose argument is a [key, payload] pair: action
+receives the payload only when key equals filter (or is included in it,
+if filter is an array).
+- `onP<N>(name: N, predicate: TaskEvents[N] extends [X, any] ? (x: X) => boolean : never, action: TaskEvents[N] extends [any, Y] ? EventCallback<Y> : never): EventSubscriptionController<unknown>` — Like on, for events whose argument is a [key, payload] pair: action
+receives the payload only when predicate(key) is true.
+- `once<N>(name: N, action: (arg: TaskEvents[N]) => void): EventSubscriptionController<unknown>` — Subscribes action to the named event for a single firing; returns the
+subscription controller.
+- `next<N>(name: N): Promise<TaskEvents[N]>` — A promise resolving with the argument of the next (unpaused) firing of
+the named event.
+- `emit<N>(name: N & (TaskEvents[N] extends void ? N : never)): void` — Fires the named event with arg (omitted for void events), calling its
+handlers in subscription order.
 - `off(name: keyof TaskEvents): void` — Removes all the handlers for a given event name
 - `clear(): void` — Removes the handlers for every event
-- `numListeners(name: keyof TaskEvents): number`
+- `numListeners(name: keyof TaskEvents): number` — How many handlers are subscribed to the named event.

@@ -1,8 +1,7 @@
 import type { CSTNode } from "@r47onfire/nebula";
 import { keys } from "lib0/object";
-import type { Documented } from "../../doc";
 import { NativelyCallable } from "../../obj/builtin_function";
-import { Identifier, objectEntries, Writable } from "../../utils";
+import { Identifier, objectEntries } from "../../utils";
 import { LazyBuiltinModule } from "../modules/module";
 import type { BackolonVM } from "../vm";
 

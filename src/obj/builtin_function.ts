@@ -1,14 +1,13 @@
+import { AnyTuple, Tuple } from "@r47onfire/game-math";
 import { CSTNode } from "@r47onfire/nebula";
 import type { Documented } from "../doc";
 import { NotImplementedError } from "../errors/classes";
 import type { Context, Env, TaskGen } from "../runtime";
 import {
-    AnyTuple,
     Identifier,
     identifierNameHelper,
     isIdentifier,
     prototypeDefaults,
-    Tuple,
 } from "../utils";
 import { CallableClass } from "./callable_class";
 import type { HasRepr, WrapperClass } from "./protocol";

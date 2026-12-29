@@ -380,7 +380,7 @@ describe("core:sys", () => {
                 ? "macos"
                 : process.platform === "win32"
                   ? "windows"
-                  : process.platform,
+                  : process.platform as any,
         );
         expect(evalIn(vm, 'import("core:sys").platform.os')).toBe(
             vm.platform.os,
@@ -445,8 +445,8 @@ describe("core:sys", () => {
         expect(evalIn(vm, 'import("core:sys").platform.runtime')).toBe("jsc");
         // a host describing itself differently patches the fields and the
         // trait set; scripts see both
-        vm.platform.os = "console";
-        vm.platform.architecture = "wasm";
+        vm.platform.os = "console" as any;
+        vm.platform.architecture = "wasm" as any;
         vm.features.add("console");
         vm.features.add("wasm");
         expect(evalIn(vm, 'import("core:sys").platform.os')).toBe("console");
