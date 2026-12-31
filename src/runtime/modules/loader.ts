@@ -100,10 +100,16 @@ export function* loadModuleText(
     return result;
 }
 
-/** Loader that handles loading Backolon source code */
+/**
+ * Loader that handles loading Backolon source code. `.bk` is only the suggested
+ * extension (and the one resolution adds automatically); any explicitly named
+ * text file is Backolon source, whatever its extension or lack of one. This
+ * loader is last in the default list, so the special `.js` and `.bk.json`
+ * loaders keep precedence over it.
+ */
 export class BackolonSourceModuleLoader extends Loader {
     match(url: URL): Loader | undefined {
-        if (url.pathname.endsWith(".bk")) return this;
+        if (!url.pathname.endsWith("/")) return this;
     }
     *load(ctx: Context, module: Module, url: URL, importer: Importer) {
         yield* loadModuleText(

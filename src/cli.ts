@@ -4,7 +4,7 @@
  * standard input, python-style. Built to `dist/cli.js` (the package's `bin`);
  * not part of the library API.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import * as readline from "node:readline/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -24,6 +24,7 @@ import {
     IndexResolver,
     KeyboardInterrupt,
     nameStackEntryKind,
+    StackEntryKind,
     type StackTreeNode,
     type TaskGen,
 } from "./index";
@@ -34,9 +35,15 @@ class FileFinder extends Finder {
         return url.protocol === "file:" ? this : undefined;
     }
     *stat(ctx: Context, url: URL): TaskGen<boolean> {
-        return existsSync(fileURLToPath(url));
+        // a file, not just something that exists: a directory must fall
+        // through to the resolver's index candidates, not be loaded itself
+        try {
+            return statSync(fileURLToPath(url)).isFile();
+        } catch {
+            return false;
+        }
     }
-    *getBytes(ctx: Context, url: URL): TaskGen<Uint8Array> {
+    *getBytes(_: Context, url: URL): TaskGen<Uint8Array> {
         return readFileSync(fileURLToPath(url));
     }
 }
@@ -124,14 +131,27 @@ const sourceLine = (node: Extract<StackTreeNode, { leaf: true }>) => {
     return text?.split("\n")[location.startLine];
 };
 
-const formatTraceback = (nodes: readonly StackTreeNode[], indent = "") => {
+/**
+ * Traceback lines at a verbosity, with the web REPL's meaning: a frame is shown
+ * when its kind is at most the verbosity (StackEntryKind: 0 syntax, 1 function,
+ * 2 macro expansion result, 3 parameter, 4 control flow), except the first
+ * frame, which is always shown.
+ */
+const formatTraceback = (
+    nodes: readonly StackTreeNode[],
+    verbosity: StackEntryKind,
+    indent = "",
+) => {
     const lines: string[] = [];
-    for (const node of nodes) {
+    for (const [i, node] of nodes.entries()) {
         if (!node.leaf) {
             lines.push(`${indent}repeated ${node.count} times:`);
-            lines.push(...formatTraceback(node.children, indent + "  "));
+            lines.push(
+                ...formatTraceback(node.children, verbosity, indent + "  "),
+            );
             continue;
         }
+        if (!(indent === "" && i === 0) && node.kind > verbosity) continue;
         const { location } = node;
         lines.push(
             `${indent}at ${nameStackEntryKind(node)} ` +
@@ -157,7 +177,7 @@ const formatTraceback = (nodes: readonly StackTreeNode[], indent = "") => {
 };
 
 /** An error as the CLI prints it: name, english message, traceback. */
-const formatError = (error: unknown): string => {
+const formatError = (error: unknown, verbosity: StackEntryKind): string => {
     if (!(error instanceof BaseBackolonError))
         return String((error as any)?.stack ?? error);
     let message: string;
@@ -172,18 +192,19 @@ const formatError = (error: unknown): string => {
         `${error.name}: ${message}`,
         ...formatTraceback(
             compressStackTree(LinkedList_toArray(error.traceback)),
+            verbosity,
         ),
     ];
     if (error.cause !== undefined)
         lines.push(
             "caused by:",
-            ...formatError(error.cause)
+            ...formatError(error.cause, verbosity)
                 .split("\n")
                 .map((l) => "  " + l),
         );
     for (const child of error.children)
         lines.push(
-            ...formatError(child)
+            ...formatError(child, verbosity)
                 .split("\n")
                 .map((l) => "  " + l),
         );
@@ -213,6 +234,29 @@ const main = async (): Promise<number> => {
         metavar: "code",
         help: "run code and print the repr of its value, unless it is null or undefined",
     });
+    // same levels and default as the web REPL's traceback verbosity
+    // select: frames whose kind is at most this are shown (the first
+    // frame always is)
+    const verbosityKinds = Object.values(StackEntryKind).filter(
+        (kind): kind is StackEntryKind => typeof kind === "number",
+    );
+    parser.add_argument("-v", "--error-verbosity", {
+        type: "int",
+        choices: verbosityKinds,
+        default: StackEntryKind.MACRO_EXPANSION_RESULT,
+        metavar: "N",
+        help:
+            "traceback verbosity: show frames up to " +
+            verbosityKinds
+                .map(
+                    (kind) =>
+                        `${kind} ${StackEntryKind[kind]
+                            .toLowerCase()
+                            .replaceAll("_", " ")}`,
+                )
+                .join(", ") +
+            ` (default ${StackEntryKind.MACRO_EXPANSION_RESULT})`,
+    });
     parser.add_argument("-V", "--version", {
         action: "version",
         version: `backolon ${version}`,
@@ -232,6 +276,7 @@ const main = async (): Promise<number> => {
     const parsed = parser.parse_args<{
         c?: string;
         e?: string;
+        error_verbosity: StackEntryKind;
         file?: string;
         args: string[];
     }>(process.argv.slice(2));
@@ -271,12 +316,6 @@ const main = async (): Promise<number> => {
             parsed.file !== "-"
         ) {
             const url = pathToFileURL(resolve(parsed.file));
-            if (!existsSync(fileURLToPath(url))) {
-                process.stderr.write(
-                    `backolon: can't open file '${parsed.file}': file does not exist\n`,
-                );
-                return 1;
-            }
             const task = vm.startThread(url);
             while (!task.done) {
                 if (task.isRunnable()) task.step();
@@ -310,7 +349,7 @@ const main = async (): Promise<number> => {
         }
         return 0;
     } catch (error) {
-        process.stderr.write(formatError(error) + "\n");
+        process.stderr.write(formatError(error, parsed.error_verbosity) + "\n");
         return error instanceof KeyboardInterrupt ? 130 : 1;
     } finally {
         vm.close();

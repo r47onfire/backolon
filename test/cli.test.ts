@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -101,6 +101,83 @@ describe("cli", () => {
         expect(r.stderr).not.toContain("Error2");
     }, 60000);
 
+    test(".bk is not required", () => {
+        const dir = mkdtempSync(join(tmpdir(), "bk_test_cli"));
+        // a fuzzer crash file has no extension; it is still Backolon
+        writeFileSync(
+            join(dir, "crash-abc"),
+            'print("crash file", __main__)\n',
+        );
+        expect(run(["crash-abc"], "", dir).stdout).toBe("crash file true\n");
+        // the raw path wins over a .bk sibling, as the resolver yields it
+        // first; without the raw file, the .bk sibling is found
+        writeFileSync(join(dir, "both"), 'print("raw")\n');
+        writeFileSync(join(dir, "both.bk"), 'print("bk")\n');
+        expect(run(["both"], "", dir).stdout).toBe("raw\n");
+        writeFileSync(join(dir, "only.bk"), 'print("only bk")\n');
+        expect(run(["only"], "", dir).stdout).toBe("only bk\n");
+        // imports of extensionless files too
+        writeFileSync(join(dir, "helper"), "export let x = 7\n");
+        writeFileSync(
+            join(dir, "main.bk"),
+            'let helper = import "./helper"\nprint(helper.x)\n',
+        );
+        expect(run(["main.bk"], "", dir).stdout).toBe("7\n");
+        // a directory runs its index module
+        mkdirSync(join(dir, "pkg"));
+        writeFileSync(join(dir, "pkg", "index.bk"), 'print("index")\n');
+        expect(run(["pkg"], "", dir).stdout).toBe("index\n");
+        // .bk is only the suggested extension: an explicitly named
+        // .txt file runs as main, and as an import
+        writeFileSync(join(dir, "note.txt"), 'print("txt", __main__)\n');
+        expect(run(["note.txt"], "", dir).stdout).toBe("txt true\n");
+        writeFileSync(join(dir, "helper.txt"), "export let y = 8\n");
+        writeFileSync(
+            join(dir, "main2.bk"),
+            'let helper = import "./helper.txt"\nprint(helper.y)\n',
+        );
+        expect(run(["main2.bk"], "", dir).stdout).toBe("8\n");
+    }, 60000);
+
+    test("--error-verbosity", () => {
+        const code = "att m = 1";
+        // default 2 (macro expansion result): call/next_expr frames,
+        // which are parameter/control-flow kind, are hidden
+        const dflt = run(["-c", code]);
+        expect(dflt.stderr).toContain("at name ");
+        expect(dflt.stderr).not.toContain("at call ");
+        expect(dflt.stderr).not.toContain("at next_expr ");
+        expect(run(["--error-verbosity", "2", "-c", code]).stderr).toBe(dflt.stderr);
+        // 4 shows everything, as the CLI did before the option existed
+        const all = run(["--error-verbosity", "4", "-c", code]);
+        expect(all.stderr).toContain("at call ");
+        expect(all.stderr).toContain("at next_expr ");
+        // 0 still always shows the first frame, even past the level
+        const zero = run([
+            "--error-verbosity",
+            "0",
+            "-c",
+            "let f = fn() throw ValueError::() end\nf()",
+        ]);
+        expect(zero.stderr).toContain("throw ValueError::()");
+        expect(zero.stderr).not.toContain("at f ");
+        // bad levels are a bad command line; help documents the levels
+        expect(run(["--error-verbosity", "9", "-c", "1"]).status).toBe(2);
+        const help = run(["--help"]);
+        expect(help.stdout).toContain("--error-verbosity N");
+        expect(help.stdout).toContain("2 macro expansion result");
+        expect(help.stdout).toContain("(default 2)");
+        // after the file it is the script's argument, not the CLI's
+        const dir = mkdtempSync(join(tmpdir(), "backolon-cli-"));
+        writeFileSync(
+            join(dir, "main.bk"),
+            'let sys = import "core:sys"\nprint(sys.argv)\n',
+        );
+        expect(run(["main.bk", "--error-verbosity", "4"], "", dir).stdout).toBe(
+            '["main.bk", "--error-verbosity", "4"]\n',
+        );
+    }, 60000);
+
     test("bad command lines exit 2, missing file exits 1", () => {
         const unknown = run(["--nope"]);
         expect(unknown.status).toBe(2);
@@ -108,6 +185,6 @@ describe("cli", () => {
         expect(run(["-c"]).status).toBe(2);
         const missing = run(["no-such-file.bk"]);
         expect(missing.status).toBe(1);
-        expect(missing.stderr).toContain("can't open file");
+        expect(missing.stderr).toMatch(/module .+? not found/);
     }, 60000);
 });
