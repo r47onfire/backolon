@@ -10,6 +10,7 @@ import {
     Module,
     Task,
 } from "../src";
+import { FUZZ_MAX_INPUT_SIZE } from "../test/utils";
 
 /**
  * Generate the fuzzer seed corpus in test/fuzz/inputs from code that is already
@@ -87,6 +88,14 @@ for (const file of walk("src/runtime", ".ts")) {
 }
 
 for (const seed of seeds) {
+    // A seed over the harness cap would silently never run; fail loudly so
+    // the cap gets raised instead (see FUZZ_MAX_INPUT_SIZE).
+    if (Buffer.byteLength(seed) > FUZZ_MAX_INPUT_SIZE)
+        throw new Error(
+            `seed of ${Buffer.byteLength(seed)} bytes exceeds ` +
+                `FUZZ_MAX_INPUT_SIZE (${FUZZ_MAX_INPUT_SIZE}): ` +
+                seed.slice(0, 80),
+        );
     const hash = createHash("sha256").update(seed).digest("hex").slice(0, 16);
     writeFileSync(join(outDir, `seed-${hash}`), seed);
 }

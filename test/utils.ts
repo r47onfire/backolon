@@ -75,6 +75,11 @@ export const FUZZ_PARSE_OPTIONS: ParseOptions = {
 };
 
 /**
+ * cap the automatic fuzz size so we don't end up with a 10MB input.
+ */
+export const FUZZ_MAX_INPUT_SIZE = 10240;
+
+/**
  * Loop + tail-call iterations a fuzz input may run before the harness stops it.
  * Most things don't need it but one of the Python tail-recursion seeds can
  * occasionally get mutated into something that recurses infinitely, so this
@@ -171,8 +176,8 @@ export class TestVM extends BackolonVM {
         ctx: Context,
         prompt?: unknown,
         stream?: unknown,
-    ): TaskGen<string> {
-        return "";
+    ): TaskGen<string | null> {
+        return null;
     }
     /**
      * Evaluate source text in a fresh module environment and return its value,
