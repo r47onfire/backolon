@@ -210,7 +210,9 @@ export class LazyBuiltinModule extends Module {
     *ensureLoaded(ctx: Context): TaskGen<void> {
         if (this.#state === LazyLoadState.loaded) return;
         if (this.#state === LazyLoadState.loading)
-            throw new CircularImportError("backolon.import.circular", [[this]]);
+            throw new CircularImportError("backolon.import.circular", [
+                [this.id.href],
+            ]);
         this.#state = LazyLoadState.loading;
         try {
             yield* ctx.task.eval(this.#loadBody!(), ctx.setEnv(this), []);

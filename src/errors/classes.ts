@@ -2,6 +2,7 @@ import { LinkedList, LinkedList_toArray } from "@r47onfire/game-math";
 import { compressStackTree, StackTreeNode } from "./compress";
 import { formatStackTraceCompact } from "./format";
 import { BackolonErrorArgs, BackolonErrorMessageKey } from "./messages";
+import { objectEntries } from "../utils";
 
 const NO_OFFENSE: readonly never[] = Object.freeze([]);
 const NO_CHILDREN: readonly BaseBackolonError[] = Object.freeze([]);
@@ -96,3 +97,29 @@ export class OverflowError extends MathError {}
  * matrix.
  */
 export class DivideByZeroError extends MathError {}
+
+// Bun's keepNames doesn't work yet :(
+for (const [name, cls] of objectEntries({
+    BaseBackolonError,
+    RuntimeError,
+    KeyboardInterrupt,
+    RecursionError,
+    BackolonError,
+    BTypeError,
+    ValueError,
+    NameError,
+    LookupError,
+    KeyError,
+    IndexError,
+    AttributeError,
+    EOFError,
+    BSyntaxError,
+    NotImplementedError,
+    ImportError,
+    ModuleNotFoundError,
+    CircularImportError,
+    MathError,
+    OverflowError,
+    DivideByZeroError,
+}))
+    Reflect.defineProperty(cls, "name", { value: name });

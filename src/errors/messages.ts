@@ -1,6 +1,5 @@
 import type { NestedCatalog } from "@r47onfire/lyra";
 import { CSTNode } from "@r47onfire/nebula";
-import type { Module } from "../runtime/modules/module";
 import { Identifier } from "../utils";
 
 /**
@@ -76,9 +75,9 @@ export interface BackolonErrorArgs {
     "backolon.string.unknown_escape": [esc: any];
     "backolon.regex.invalid": [pattern: string, flags: string, reason: string];
     "backolon.import.main_cycle": [];
-    "backolon.import.circular": [culprits: Module[]];
-    "backolon.import.unresolvable": [url: URL];
-    "backolon.import.not_found": [url: URL];
+    "backolon.import.circular": [culprits: string[]];
+    "backolon.import.unresolvable": [href: string];
+    "backolon.import.not_found": [href: string];
     "backolon.import.specifier_type": [spec: any];
     "backolon.import.use_type": [obj: any];
     "backolon.import.frozen": [];
@@ -236,9 +235,9 @@ export const english: NestedCatalog<BackolonKey> = {
         },
         import: {
             main_cycle: "main module imported itself",
-            circular: "circular import from {0|map{.href}|join{ <- }}",
-            unresolvable: "could not resolve {0.href}",
-            not_found: "module {0.href} not found",
+            circular: "circular import from {0|join{ <- }}",
+            unresolvable: "could not resolve {0}",
+            not_found: "module {0} not found",
             specifier_type:
                 "an import specifier must be a string or a URL, not a {0|type}",
             use_type: "use() expects a module, not a {0|type}",

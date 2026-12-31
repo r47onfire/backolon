@@ -91,6 +91,16 @@ describe("cli", () => {
         expect(r.stderr).toContain("throw ValueError::()");
     }, 60000);
 
+    test("missing import interpolates the module href", () => {
+        const r = run(["-c", 'import "./nope.bk"']);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toMatch(
+            /ModuleNotFoundError: module .+?nope.bk not found/,
+        );
+        expect(r.stderr).not.toContain("{0");
+        expect(r.stderr).not.toContain("Error2");
+    }, 60000);
+
     test("bad command lines exit 2, missing file exits 1", () => {
         const unknown = run(["--nope"]);
         expect(unknown.status).toBe(2);

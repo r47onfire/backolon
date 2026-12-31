@@ -78,7 +78,7 @@ export class Importer {
                     return yield* handleError(
                         ctx,
                         new CircularImportError("backolon.import.circular", [
-                            culprits,
+                            culprits.map((c) => c.id.href),
                         ]),
                     );
                 }
@@ -99,7 +99,7 @@ export class Importer {
         }
         return (yield* handleError(
             ctx,
-            new ModuleNotFoundError("backolon.import.not_found", [path]),
+            new ModuleNotFoundError("backolon.import.not_found", [path.href]),
         )) as Module;
     }
     /**
@@ -119,7 +119,7 @@ export class Importer {
         }
         return yield* handleError(
             ctx,
-            new ImportError("backolon.import.unresolvable", [path]),
+            new ImportError("backolon.import.unresolvable", [path.href]),
         ) as any;
     }
     /** The raw bytes of the file at `path`, via the matching finder. */
