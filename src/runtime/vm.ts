@@ -165,8 +165,10 @@ export abstract class BackolonVM extends EventDispatcher<
     cacheModule<T extends Module>(mod: T): T {
         return (this.modules[mod.id.href] = mod);
     }
-    createAndCacheModule(name: URL, parent: Module | null) {
-        return this.cacheModule(new Module([this.builtins], name, parent));
+    createAndCacheModule(name: URL, parent: Module | null, baseURL?: URL) {
+        return this.cacheModule(
+            new Module([this.builtins], name, parent, baseURL),
+        );
     }
     #anonymousCount = 0;
     /**

@@ -178,6 +178,35 @@ describe("cli", () => {
         );
     }, 60000);
 
+    test("-c/-e/stdin locations are directoryless, imports use the cwd", () => {
+        const dir = mkdtempSync(join(tmpdir(), "backolon-cli-"));
+        writeFileSync(join(dir, "helper.bk"), "export let x = 41\n");
+        // relative imports from -c code resolve against the cwd, even
+        // though the code itself has no directory
+        const imp = run(
+            ["-c", 'let h = import "./helper.bk"\nprint(h.x + 1, __name__)'],
+            "",
+            dir,
+        );
+        expect(imp.status).toBe(0);
+        expect(imp.stdout).toBe("42 cli:-c\n");
+        // tracebacks name the synthetic cli: URL, not a file path in cwd
+        const rec = run(
+            ["-e", "let f = fn() f() + f() end; f()"],
+            "",
+            dir,
+        );
+        expect(rec.status).toBe(1);
+        expect(rec.stderr).toContain("RecursionError");
+        expect(rec.stderr).toContain("cli:-e:1:14");
+        expect(rec.stderr).not.toContain("file://");
+        expect(rec.stderr).not.toContain(dir);
+        const stdin = run(["-"], "throw ValueError::()\n", dir);
+        expect(stdin.status).toBe(1);
+        expect(stdin.stderr).toContain("cli:stdin:1:1");
+        expect(stdin.stderr).not.toContain("file://");
+    }, 60000);
+
     test("bad command lines exit 2, missing file exits 1", () => {
         const unknown = run(["--nope"]);
         expect(unknown.status).toBe(2);

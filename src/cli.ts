@@ -323,13 +323,17 @@ const main = async (): Promise<number> => {
             }
             await vm.waitForAll();
         } else {
-            const name = argv0;
             const text = code ?? readFileSync(0, "utf8");
-            // a file URL in the working directory, so relative imports
-            // from -c/-e/stdin code resolve the way a script's would
-            const url = pathToFileURL(resolve(name));
+            // directoryless code gets a synthetic cli: URL as its module
+            // id, so tracebacks say cli:-e:1:14, not a made-up file path
+            // in the working directory; relative imports still resolve
+            // against the working directory, via the module's baseURL
+            const url = new URL(
+                code === undefined ? "cli:stdin" : `cli:${argv0}`,
+            );
+            const baseURL = pathToFileURL(resolve(".") + "/");
             sources.set(url.href, text);
-            const mod = vm.createAndCacheModule(url, null);
+            const mod = vm.createAndCacheModule(url, null, baseURL);
             mod.reserve("__main__", true);
             const value = await vm.evalText(mod, url, text);
             await vm.waitForAll();

@@ -76,7 +76,8 @@ export const importBuiltin = new Builtin(
         const parent = currentModule(ctx) ?? null;
         let url: URL;
         if (spec instanceof URL) url = spec;
-        else if (typeof spec === "string") url = new URL(spec, parent?.id);
+        else if (typeof spec === "string")
+            url = new URL(spec, parent?.baseURL);
         else
             return yield* handleError(
                 ctx,
