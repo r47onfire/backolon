@@ -73,6 +73,7 @@
         "@r47onfire/game-math": "github:r47onfire/game-math",
         "@r47onfire/lyra": "file:lyra",
         "@r47onfire/nebula": "file:nebula",
+        "argparse": "^3.0.5",
         "lib0": "^0.2.121",
         "sloink": "github:dragoncoder047/sloink"
     },

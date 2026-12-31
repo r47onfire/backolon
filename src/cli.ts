@@ -4,9 +4,11 @@
  * standard input, python-style. Built to `dist/cli.js` (the package's `bin`);
  * not part of the library API.
  */
-import { existsSync, readFileSync, readSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import * as readline from "node:readline/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import * as argparse from "argparse";
 import { LinkedList_toArray } from "@r47onfire/game-math";
 import { format } from "@r47onfire/lyra";
 import { version } from "../package.json";
@@ -26,26 +28,6 @@ import {
     type TaskGen,
 } from "./index";
 
-const USAGE = `usage: backolon [options] [file [args...]]
-       backolon -c code [args...]
-       backolon -e code [args...]
-
-Run Backolon code. With no file, read the program from standard input
-("-" as the file does the same, and lets args follow it).
-
-options:
-  -c code       run code, without printing its value
-  -e code       run code and print the repr of its value, unless it is
-                null or undefined
-  -h, --help    show this help and exit
-  -V, --version show the version and exit
-  --            stop option parsing; the next argument is the file
-
-Arguments after the file (or after -c/-e code) are the script's: they are
-in core:sys's argv after argv.0, which is the file as given, "-c", "-e",
-or "-" for standard input. Exit status is 0 on success, 1 if the program
-raised, 2 for a bad command line.`;
-
 /** Serves `file:` URLs from the local filesystem, for imports. */
 class FileFinder extends Finder {
     match(url: URL) {
@@ -63,6 +45,8 @@ class FileFinder extends Finder {
 const sources = new Map<string, string>();
 
 class CliVM extends BackolonVM {
+    #rl: readline.Interface | undefined;
+    #lines: AsyncIterator<string> | undefined;
     constructor() {
         super(new Importer(new IndexResolver(), [new FileFinder()]));
     }
@@ -94,18 +78,34 @@ class CliVM extends BackolonVM {
         else process.stdout.write(text);
     }
     *inputhook(ctx: Context, prompt?: unknown): TaskGen<string | null> {
-        const strPrompt =
-            typeof prompt === "string"
-                ? prompt
-                : ((yield* callValue(
-                      ctx,
-                      this.builtins.get("repr"),
-                      undefined,
-                      [prompt],
-                      true,
-                  )) as string);
-        if (prompt !== undefined) process.stdout.write(strPrompt);
-        return readLine();
+        // input()'s prompt defaults to null, not undefined
+        if (prompt !== undefined && prompt !== null)
+            process.stdout.write(
+                typeof prompt === "string"
+                    ? prompt
+                    : ((yield* callValue(
+                          ctx,
+                          this.builtins.get("repr"),
+                          undefined,
+                          [prompt],
+                          true,
+                      )) as string),
+            );
+        // The async iterator, not rl.question(): question() never settles
+        // at EOF under Bun, and drops a final line with no trailing
+        // newline; the iterator yields that line, then done -> null.
+        // Created lazily, so a program read from stdin is not competing
+        // with readline for the same bytes.
+        this.#rl ??= readline.createInterface({
+            input: process.stdin,
+            output: process.stdout,
+        });
+        this.#lines ??= this.#rl[Symbol.asyncIterator]();
+        const next = yield this.#lines.next();
+        return next.done ? null : next.value;
+    }
+    close() {
+        this.#rl?.close();
     }
 }
 
@@ -191,34 +191,89 @@ const formatError = (error: unknown): string => {
 };
 
 const main = async (): Promise<number> => {
-    const job = parseArgs(process.argv.slice(2));
-    if (typeof job === "string") {
-        process.stderr.write(`backolon: ${job}\n${USAGE}\n`);
-        return 2;
-    }
-    if (job.kind === "help") {
-        process.stdout.write(USAGE + "\n");
-        return 0;
-    }
-    if (job.kind === "version") {
-        process.stdout.write(`backolon ${version}\n`);
-        return 0;
-    }
-    if (job.kind === "stdin" && job.argv.length === 1 && process.stdin.isTTY) {
+    const parser = new argparse.ArgumentParser({
+        prog: "backolon",
+        description:
+            "Run Backolon code. With no file, read the program from " +
+            'standard input ("-" as the file does the same, and lets ' +
+            "args follow it).",
+        epilog:
+            "Arguments after the file (or after -c/-e code) are the " +
+            "script's: they are in core:sys's argv after argv.0, which " +
+            'is the file as given, "-c", "-e", or "-" for standard ' +
+            "input. Exit status is 0 on success, 1 if the program " +
+            "raised, 2 for a bad command line.",
+    });
+    const group = parser.add_mutually_exclusive_group();
+    group.add_argument("-c", {
+        metavar: "code",
+        help: "run code, without printing its value",
+    });
+    group.add_argument("-e", {
+        metavar: "code",
+        help: "run code and print the repr of its value, unless it is null or undefined",
+    });
+    parser.add_argument("-V", "--version", {
+        action: "version",
+        version: `backolon ${version}`,
+        help: "show the version and exit",
+    });
+    parser.add_argument("file", {
+        nargs: "?",
+        help: 'file to run, or "-" for standard input',
+    });
+    parser.add_argument("args", {
+        nargs: argparse.REMAINDER,
+        help: "arguments for the script",
+    });
+    // argparse's own default is argv.slice(1), which would take the
+    // script path itself as the file; -h/--help, -V/--version, and bad
+    // command lines exit inside parse_args (0, 0, and 2 respectively)
+    const parsed = parser.parse_args<{
+        c?: string;
+        e?: string;
+        file?: string;
+        args: string[];
+    }>(process.argv.slice(2));
+    const code = parsed.c ?? parsed.e;
+    // with -c/-e there is no file, so what argparse put in "file" is
+    // really the script's first argument
+    const scriptArgs =
+        code === undefined
+            ? parsed.args
+            : [parsed.file, ...parsed.args].filter(
+                  (a): a is string => a !== undefined,
+              );
+    const argv0 =
+        code !== undefined
+            ? parsed.c !== undefined
+                ? "-c"
+                : "-e"
+            : (parsed.file ?? "-");
+    if (
+        code === undefined &&
+        (parsed.file === undefined || parsed.file === "-") &&
+        scriptArgs.length === 0 &&
+        process.stdin.isTTY
+    ) {
         // no program and a terminal: reading stdin would just hang, and
         // there is no interactive REPL here (yet)
-        process.stdout.write(USAGE + "\n");
+        process.stdout.write(parser.format_help());
         return 0;
     }
 
     const vm = new CliVM();
-    vm.argv.push(...job.argv);
+    vm.argv.push(argv0, ...scriptArgs);
     try {
-        if (job.kind === "file") {
-            const url = pathToFileURL(resolve(job.file));
+        if (
+            code === undefined &&
+            parsed.file !== undefined &&
+            parsed.file !== "-"
+        ) {
+            const url = pathToFileURL(resolve(parsed.file));
             if (!existsSync(fileURLToPath(url))) {
                 process.stderr.write(
-                    `backolon: ${job.file}: file does not exist\n`,
+                    `backolon: can't open file '${parsed.file}': file does not exist\n`,
                 );
                 return 1;
             }
@@ -229,8 +284,8 @@ const main = async (): Promise<number> => {
             }
             await vm.waitForAll();
         } else {
-            const name = job.kind === "code" ? job.argv[0]! : "-";
-            const text = job.kind === "code" ? job.code : readAllStdin();
+            const name = argv0;
+            const text = code ?? readFileSync(0, "utf8");
             // a file URL in the working directory, so relative imports
             // from -c/-e/stdin code resolve the way a script's would
             const url = pathToFileURL(resolve(name));
@@ -240,8 +295,7 @@ const main = async (): Promise<number> => {
             const value = await vm.evalText(mod, url, text);
             await vm.waitForAll();
             if (
-                job.kind === "code" &&
-                job.print &&
+                parsed.e !== undefined &&
                 value !== null &&
                 value !== undefined
             ) {
@@ -258,6 +312,8 @@ const main = async (): Promise<number> => {
     } catch (error) {
         process.stderr.write(formatError(error) + "\n");
         return error instanceof KeyboardInterrupt ? 130 : 1;
+    } finally {
+        vm.close();
     }
 };
 

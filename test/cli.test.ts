@@ -75,6 +75,13 @@ describe("cli", () => {
         );
     }, 60000);
 
+    test("input reads lines, EOF is null, unterminated last line counts", () => {
+        const code = "print(input(), input())";
+        expect(run(["-c", code], "Ada\nBob\n").stdout).toBe("Ada Bob\n");
+        expect(run(["-c", code], "Ada").stdout).toBe("Ada ()\n");
+        expect(run(["-c", code], "").stdout).toBe("() ()\n");
+    }, 60000);
+
     test("errors print a traceback to stderr and exit 1", () => {
         const r = run(["-c", "let f = fn() throw ValueError::() end\nf()"]);
         expect(r.status).toBe(1);
@@ -87,7 +94,7 @@ describe("cli", () => {
     test("bad command lines exit 2, missing file exits 1", () => {
         const unknown = run(["--nope"]);
         expect(unknown.status).toBe(2);
-        expect(unknown.stderr).toContain("unknown option: --nope");
+        expect(unknown.stderr).toContain("unrecognized arguments: --nope");
         expect(run(["-c"]).status).toBe(2);
         const missing = run(["no-such-file.bk"]);
         expect(missing.status).toBe(1);
