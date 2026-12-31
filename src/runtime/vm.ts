@@ -80,6 +80,15 @@ export abstract class BackolonVM extends EventDispatcher<
             this.platform.architecture,
         ].filter((name) => name !== "unknown"),
     );
+    /**
+     * The command-line arguments scripts read as `core:sys`'s `argv`: by
+     * convention `argv[0]` is the program (the script file, or "-c"/"-e"/"-"
+     * for code run directly) and the rest are its arguments. Empty unless the
+     * host fills it -- the CLI does, from its own command line. This exact
+     * array is `core:sys`'s `argv`, live, so push into it rather than replacing
+     * it.
+     */
+    readonly argv: string[] = [];
     constructor(public importer: Importer) {
         super();
         this.builtins = createBuiltinsModule(this);
@@ -416,12 +425,15 @@ export abstract class BackolonVM extends EventDispatcher<
         items: unknown[],
         stream?: unknown,
     ): TaskGen<void>;
-    /** Called whenever the builtin function "input" is called. */
+    /**
+     * Called whenever the builtin function "input" is called. Returns null on
+     * EOF.
+     */
     abstract inputhook(
         ctx: Context,
         prompt?: unknown,
         stream?: unknown,
-    ): TaskGen<string>;
+    ): TaskGen<string | null>;
 }
 
 const enum ResumeStatus {

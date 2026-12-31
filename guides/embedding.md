@@ -146,6 +146,10 @@ Notes on the hooks:
   and add your own traits -- a loaded plugin's id, say -- with
   `vm.features.add(...)`, at construction or later; scripts see the change.
   Mutate rather than replace: `core:sys` holds the original objects.
+- `vm.argv` is the argument array scripts read as `core:sys`'s `argv` (`argv[0]`
+  the program, the rest its arguments), empty unless the host fills it -- the
+  `backolon` CLI does, from its own command line. It is the same live array;
+  push into it rather than replacing it.
 
 ### Sandboxing with createTask
 

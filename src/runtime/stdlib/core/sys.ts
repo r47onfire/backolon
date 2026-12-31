@@ -62,6 +62,7 @@ export const createSysModule = (vm: BackolonVM) => {
             platform: vm.platform,
             byteorder,
             features: vm.features,
+            argv: vm.argv,
         },
         {
             modules: `The live registry of loaded modules, keyed by module URL.
@@ -83,6 +84,8 @@ Importing a module adds it here; the builtins module and this module are already
             features: `A set of trait names describing this implementation and its host: the implementation, host, runtime, operating system, and architecture, omitting whatever the host does not report -- plus whatever traits the host adds. This is the host's ''vm.features'' set itself, live, so traits added after startup (a loaded plugin's id, say) appear here.
 Test for a trait with ''in'' or ''has'', as in ''sys.features has "linux"''.
 .value {[[Set#core:builtins.__grammar__.rich_collection]]<string>}`,
+            argv: `The command-line arguments the host gave this program: ''argv.0'' is the program itself (the script file, or "-c", "-e", or "-" for code run directly) and the rest are its arguments. Empty when the host gave none, as in the REPL. This is the host's ''vm.argv'' array itself, live.
+.value {string[]}`,
         },
     );
 };

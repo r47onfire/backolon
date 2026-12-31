@@ -6,6 +6,9 @@
     "description": "homoiconic scripting language",
     "keywords": [],
     "author": "dragoncoder047",
+    "bin": {
+        "backolon": "dist/cli.js"
+    },
     "exports": {
         ".": {
             "import": "./src/index.ts",
@@ -52,7 +55,7 @@
         "@types/node": "^26.6.12",
         "@types/prismjs": "^1.26.6",
         "@webcoder49/code-input": "^2.10.1",
-        "dompurify": "^3.5.2",
+        "dompurify": "^3.5.3",
         "istanbul-lib-instrument": "^6.0.3",
         "linkedom": "^0.18.15",
         "marked": "^18.4.5",

@@ -380,7 +380,7 @@ describe("core:sys", () => {
                 ? "macos"
                 : process.platform === "win32"
                   ? "windows"
-                  : process.platform as any,
+                  : (process.platform as any),
         );
         expect(evalIn(vm, 'import("core:sys").platform.os')).toBe(
             vm.platform.os,
@@ -427,6 +427,17 @@ describe("core:sys", () => {
         expect(evalIn(vm, '"backolon" in import("core:sys").features')).toBe(
             false,
         );
+    });
+    test("argv is the host's argument array, live on the VM", () => {
+        const vm = makeVMWithBuiltins();
+        const sys = vm.getModule(new URL("core:sys"))!;
+        expect(sys.get("argv")).toBe(vm.argv);
+        expect(vm.argv).toEqual([]);
+        vm.argv.push("script.bk", "one");
+        expect(evalIn(vm, 'import("core:sys").argv')).toEqual([
+            "script.bk",
+            "one",
+        ]);
     });
     test("platform is an object describing the host, live on the VM", () => {
         const vm = makeVMWithBuiltins();

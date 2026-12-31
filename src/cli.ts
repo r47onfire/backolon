@@ -1,0 +1,264 @@
+#!/usr/bin/env bun
+/**
+ * The `backolon` command-line entrypoint: run a file, a `-c`/`-e` string, or
+ * standard input, python-style. Built to `dist/cli.js` (the package's `bin`);
+ * not part of the library API.
+ */
+import { existsSync, readFileSync, readSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { LinkedList_toArray } from "@r47onfire/game-math";
+import { format } from "@r47onfire/lyra";
+import { version } from "../package.json";
+import {
+    BackolonVM,
+    BaseBackolonError,
+    callValue,
+    compressStackTree,
+    Context,
+    english,
+    Finder,
+    Importer,
+    IndexResolver,
+    KeyboardInterrupt,
+    nameStackEntryKind,
+    type StackTreeNode,
+    type TaskGen,
+} from "./index";
+
+const USAGE = `usage: backolon [options] [file [args...]]
+       backolon -c code [args...]
+       backolon -e code [args...]
+
+Run Backolon code. With no file, read the program from standard input
+("-" as the file does the same, and lets args follow it).
+
+options:
+  -c code       run code, without printing its value
+  -e code       run code and print the repr of its value, unless it is
+                null or undefined
+  -h, --help    show this help and exit
+  -V, --version show the version and exit
+  --            stop option parsing; the next argument is the file
+
+Arguments after the file (or after -c/-e code) are the script's: they are
+in core:sys's argv after argv.0, which is the file as given, "-c", "-e",
+or "-" for standard input. Exit status is 0 on success, 1 if the program
+raised, 2 for a bad command line.`;
+
+/** Serves `file:` URLs from the local filesystem, for imports. */
+class FileFinder extends Finder {
+    match(url: URL) {
+        return url.protocol === "file:" ? this : undefined;
+    }
+    *stat(ctx: Context, url: URL): TaskGen<boolean> {
+        return existsSync(fileURLToPath(url));
+    }
+    *getBytes(ctx: Context, url: URL): TaskGen<Uint8Array> {
+        return readFileSync(fileURLToPath(url));
+    }
+}
+
+/** Source text by URL, for traceback snippets of -c/-e/stdin code. */
+const sources = new Map<string, string>();
+
+class CliVM extends BackolonVM {
+    constructor() {
+        super(new Importer(new IndexResolver(), [new FileFinder()]));
+    }
+    *printhook(
+        ctx: Context,
+        items: unknown[],
+        stream?: unknown,
+    ): TaskGen<void> {
+        const parts: string[] = [];
+        for (const item of items)
+            parts.push(
+                typeof item === "string"
+                    ? item
+                    : yield* callValue(
+                          ctx,
+                          this.builtins.get("repr"),
+                          undefined,
+                          [item],
+                          true,
+                      ),
+            );
+        const text = parts.join(" ") + "\n";
+        if (stream === "stderr") process.stderr.write(text);
+        else if (
+            stream !== undefined &&
+            typeof (stream as any)?.write === "function"
+        )
+            (stream as any).write(text);
+        else process.stdout.write(text);
+    }
+    *inputhook(ctx: Context, prompt?: unknown): TaskGen<string | null> {
+        const strPrompt =
+            typeof prompt === "string"
+                ? prompt
+                : ((yield* callValue(
+                      ctx,
+                      this.builtins.get("repr"),
+                      undefined,
+                      [prompt],
+                      true,
+                  )) as string);
+        if (prompt !== undefined) process.stdout.write(strPrompt);
+        return readLine();
+    }
+}
+
+/** The source line a frame points at, if it can be had. */
+const sourceLine = (node: Extract<StackTreeNode, { leaf: true }>) => {
+    const { location } = node;
+    let text = sources.get(location.file.href);
+    if (text === undefined && location.file.protocol === "file:") {
+        try {
+            text = readFileSync(fileURLToPath(location.file), "utf8");
+            sources.set(location.file.href, text);
+        } catch {
+            return undefined;
+        }
+    }
+    return text?.split("\n")[location.startLine];
+};
+
+const formatTraceback = (nodes: readonly StackTreeNode[], indent = "") => {
+    const lines: string[] = [];
+    for (const node of nodes) {
+        if (!node.leaf) {
+            lines.push(`${indent}repeated ${node.count} times:`);
+            lines.push(...formatTraceback(node.children, indent + "  "));
+            continue;
+        }
+        const { location } = node;
+        lines.push(
+            `${indent}at ${nameStackEntryKind(node)} ` +
+                `${location.file.href}:${location.startLine + 1}:` +
+                `${location.startCol + 1}`,
+        );
+        const line = sourceLine(node);
+        if (line !== undefined) {
+            const carets =
+                " ".repeat(location.startCol) +
+                "^".repeat(
+                    Math.max(
+                        1,
+                        (location.endLine === location.startLine
+                            ? location.endCol
+                            : line.length) - location.startCol,
+                    ),
+                );
+            lines.push(`${indent}${line}`, `${indent}${carets}`);
+        }
+    }
+    return lines;
+};
+
+/** An error as the CLI prints it: name, english message, traceback. */
+const formatError = (error: unknown): string => {
+    if (!(error instanceof BaseBackolonError))
+        return String((error as any)?.stack ?? error);
+    let message: string;
+    try {
+        message = format(`{${error.message}}`, error.offense, {
+            catalog: english,
+        });
+    } catch {
+        message = error.message ?? "";
+    }
+    const lines = [
+        `${error.name}: ${message}`,
+        ...formatTraceback(
+            compressStackTree(LinkedList_toArray(error.traceback)),
+        ),
+    ];
+    if (error.cause !== undefined)
+        lines.push(
+            "caused by:",
+            ...formatError(error.cause)
+                .split("\n")
+                .map((l) => "  " + l),
+        );
+    for (const child of error.children)
+        lines.push(
+            ...formatError(child)
+                .split("\n")
+                .map((l) => "  " + l),
+        );
+    return lines.join("\n");
+};
+
+const main = async (): Promise<number> => {
+    const job = parseArgs(process.argv.slice(2));
+    if (typeof job === "string") {
+        process.stderr.write(`backolon: ${job}\n${USAGE}\n`);
+        return 2;
+    }
+    if (job.kind === "help") {
+        process.stdout.write(USAGE + "\n");
+        return 0;
+    }
+    if (job.kind === "version") {
+        process.stdout.write(`backolon ${version}\n`);
+        return 0;
+    }
+    if (job.kind === "stdin" && job.argv.length === 1 && process.stdin.isTTY) {
+        // no program and a terminal: reading stdin would just hang, and
+        // there is no interactive REPL here (yet)
+        process.stdout.write(USAGE + "\n");
+        return 0;
+    }
+
+    const vm = new CliVM();
+    vm.argv.push(...job.argv);
+    try {
+        if (job.kind === "file") {
+            const url = pathToFileURL(resolve(job.file));
+            if (!existsSync(fileURLToPath(url))) {
+                process.stderr.write(
+                    `backolon: ${job.file}: file does not exist\n`,
+                );
+                return 1;
+            }
+            const task = vm.startThread(url);
+            while (!task.done) {
+                if (task.isRunnable()) task.step();
+                else await task.awaiting;
+            }
+            await vm.waitForAll();
+        } else {
+            const name = job.kind === "code" ? job.argv[0]! : "-";
+            const text = job.kind === "code" ? job.code : readAllStdin();
+            // a file URL in the working directory, so relative imports
+            // from -c/-e/stdin code resolve the way a script's would
+            const url = pathToFileURL(resolve(name));
+            sources.set(url.href, text);
+            const mod = vm.createAndCacheModule(url, null);
+            mod.reserve("__main__", true);
+            const value = await vm.evalText(mod, url, text);
+            await vm.waitForAll();
+            if (
+                job.kind === "code" &&
+                job.print &&
+                value !== null &&
+                value !== undefined
+            ) {
+                const shown = await vm.callAsync(
+                    vm.builtins.get("repr"),
+                    undefined,
+                    [value],
+                    mod,
+                );
+                process.stdout.write(shown + "\n");
+            }
+        }
+        return 0;
+    } catch (error) {
+        process.stderr.write(formatError(error) + "\n");
+        return error instanceof KeyboardInterrupt ? 130 : 1;
+    }
+};
+
+process.exitCode = await main();
