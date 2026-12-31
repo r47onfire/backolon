@@ -75,7 +75,10 @@ export const FUZZ_PARSE_OPTIONS: ParseOptions = {
 };
 
 /**
- * cap the automatic fuzz size so we don't end up with a 10MB input.
+ * Cap the automatic fuzz size so we don't end up with a 10MB input. With the
+ * versifier off (see fuzzer_main.ts) jsfuzz's own mutation caps inputs at 4096
+ * bytes and the largest seed is under this, so the cap should never trigger; it
+ * is a backstop, not the mechanism.
  */
 export const FUZZ_MAX_INPUT_SIZE = 10240;
 

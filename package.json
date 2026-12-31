@@ -22,7 +22,7 @@
     "scripts": {
         "build": "bun run clean:dist && bun run scripts/build.ts",
         "build-for-fuzzer": "bun run scripts/build-for-fuzzer.ts",
-        "fuzz": "bun run --sequential clean:fuzz build-for-fuzzer seed-fuzz && bun node_modules/@gitlab-org/jsfuzz/src/index.ts dist/fuzzer_main.js test/fuzz/inputs --only-ascii true --rss-limit-mb 1024 --timeout 5",
+        "fuzz": "bun run --sequential clean:fuzz build-for-fuzzer seed-fuzz && bun node_modules/@gitlab-org/jsfuzz/src/index.ts dist/fuzzer_main.js test/fuzz/inputs --only-ascii true --rss-limit-mb 1024 --timeout 5 --versifier false",
         "clean:fuzz": "find test/fuzz/inputs -mindepth 1 -maxdepth 1 -type f ! -name .gitignore -delete",
         "build:website": "bun run --sequential clean:docs prepare build:jsdoc build:html",
         "build:jsdoc": "bun typedoc",
