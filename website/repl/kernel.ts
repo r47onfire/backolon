@@ -82,9 +82,6 @@ export const resetKernel = () => {
 };
 resetKernel();
 
-/** Source of every cell run, by the URL its code ran under, for tracebacks. */
-export const sources = new Map<string, string>();
-
 /**
  * The display form of a cell result: repr() at top level, so shared and cyclic
  * structure gets datum labels. A value whose **repr** throws is shown by its

@@ -205,6 +205,39 @@ describe("cli", () => {
         expect(stdin.stderr).not.toContain("file://");
     }, 60000);
 
+    test("traceback snippets come from the source registry", () => {
+        // an error inside a builtin written in Backolon shows its line
+        const builtin = run(["-c", 'print(abs("x"))']);
+        expect(builtin.status).toBe(1);
+        expect(builtin.stderr).toContain("core:builtins:");
+        expect(builtin.stderr).toContain("x < 0 ? -x : x");
+        // an error inside an eval() string shows that string's line
+        const evaluated = run([
+            "-c",
+            'eval("let f = fn() throw ValueError::() end\\nf()")',
+        ]);
+        expect(evaluated.status).toBe(1);
+        expect(evaluated.stderr).toMatch(/eval:\d+:2:1/);
+        expect(evaluated.stderr).toContain("f()\n^^^");
+        // invalid g.parse input points into the parsed text
+        const parsed = run([
+            "-c",
+            'let g = import "core:grammar"\nprint(g.parse("1 +", "expr"))',
+        ]);
+        expect(parsed.status).toBe(1);
+        expect(parsed.stderr).toContain("SyntaxError: syntax error");
+        expect(parsed.stderr).toMatch(/grammar:\d+:1:2/);
+        expect(parsed.stderr).toContain("1 +\n ^^");
+        // and evaluating a g.parse tree keeps its source for tracebacks
+        const tree = run([
+            "-c",
+            'let g = import "core:grammar"\nlet tree = g.parse(\'abs("x")\', "expr")\nprint(eval(tree))',
+        ]);
+        expect(tree.status).toBe(1);
+        expect(tree.stderr).toMatch(/grammar:\d+:1:1/);
+        expect(tree.stderr).toContain('abs("x")\n^^^^^^^^');
+    }, 60000);
+
     test("bad command lines exit 2, missing file exits 1", () => {
         const unknown = run(["--nope"]);
         expect(unknown.status).toBe(2);

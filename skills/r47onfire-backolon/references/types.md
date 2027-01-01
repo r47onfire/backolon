@@ -165,6 +165,14 @@ programs can add their own keys by declaration merging.
 keyof BackolonErrorArgs
 ```
 
+### `SourceMap`
+Source texts for traceback snippets, by the href of the URL a span names. The
+map itself lives on the VM (see BackolonVM.sources): keying by href, not by
+URL object, because two URL objects with the same href name the same source.
+```ts
+Record<string, string>
+```
+
 ### `StackEntryKind`
 - `SYNTAX` = `0`
 - `FUNCTION` = `1`
@@ -367,11 +375,5 @@ A value that can turn itself into a string, e.g. for interpolation.
 - `__str__: Callable<Signature<[], never, [], never>, string>`
 
 ### `HasRepr`
-**Properties:**
-- `__repr__: Callable<Signature<[], never, [], never>, string>` — The unambiguous form of the value, as `repr()` returns it. Container
-implementations format their elements by calling `repr()` back, so shared
-and cyclic structure gets datum labels.
-
-### `Mathable`
 
 <!-- truncated -->

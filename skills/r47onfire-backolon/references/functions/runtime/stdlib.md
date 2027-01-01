@@ -79,13 +79,13 @@ body is run on first import.
 exported. Pass an explicit list to export only some native bindings (the
 Backolon body can still export() more of its own).
 ```ts
-moduleHelper<T>(vm: BackolonVM, modName: string, bindings: Record<T, any>, docs: Partial<Record<T, string>>, loadBody?: () => CSTNode<any>, exports: Iterable<string>): LazyBuiltinModule
+moduleHelper<T>(vm: BackolonVM, modName: string, bindings: Record<T, any>, docs: Partial<Record<T, string>>, loadBody?: BkBody, exports: Iterable<string>): LazyBuiltinModule
 ```
 **Parameters:**
 - `vm: BackolonVM`
 - `modName: string`
 - `bindings: Record<T, any>`
 - `docs: Partial<Record<T, string>>` — default: `{}`
-- `loadBody: () => CSTNode<any>` (optional)
+- `loadBody: BkBody` (optional)
 - `exports: Iterable<string>` — default: `...`
 **Returns:** `LazyBuiltinModule`

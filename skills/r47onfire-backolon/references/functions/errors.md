@@ -65,3 +65,15 @@ formatStackTraceCompact(nodes: readonly StackTreeNode[], joiner: string): string
 - `nodes: readonly StackTreeNode[]` — The compressed stack tree nodes
 - `joiner: string` — default: `"<-"`
 **Returns:** `string` — A formatted string like "foo &lt;- bar &lt;- (baz * 3) &lt;- qux"
+
+### `sourceSnippet`
+The source line a span points at, with a caret line underlining the span
+within that line, if `sources` has the span's file. A span running past the
+end of its first line is underlined to the end of the line.
+```ts
+sourceSnippet(sources: Readonly<SourceMap>, location: Span): { line: string; carets: string } | undefined
+```
+**Parameters:**
+- `sources: Readonly<SourceMap>`
+- `location: Span`
+**Returns:** `{ line: string; carets: string } | undefined`

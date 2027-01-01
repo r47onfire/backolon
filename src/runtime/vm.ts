@@ -12,6 +12,7 @@ import {
     RuntimeError,
 } from "../errors/classes";
 import { StackEntryKind } from "../errors/compress";
+import { type SourceMap } from "../errors/source";
 import { type Callable, type WrapperClass } from "../obj/protocol";
 import { isWrapper, MacroWrapper, TailCall } from "../obj/wrapper";
 import { prototypeDefaults } from "../utils";
@@ -25,16 +26,16 @@ import { Return } from "./lambda";
 import { Importer } from "./modules/importer";
 import { loadModuleText } from "./modules/loader";
 import { currentModule, LazyBuiltinModule, Module } from "./modules/module";
+import { detectedPlatform, type PlatformInfo } from "./platform";
+import { ControlExtent, ControlToken, Signal } from "./signal";
 import { createBuiltinsModule } from "./stdlib/core/builtins";
 import { createGrammarModule } from "./stdlib/core/grammar";
 import { createMathModule } from "./stdlib/core/math";
 import { createOopModule } from "./stdlib/core/oop";
 import { createRandomModule } from "./stdlib/core/random";
 import { createSortModule } from "./stdlib/core/sort";
-import { detectedPlatform, type PlatformInfo } from "./platform";
 import { createSysModule } from "./stdlib/core/sys";
 import { TaskEvents } from "./taskEvents";
-import { ControlExtent, ControlToken, Signal } from "./signal";
 import { handleError, upgradeError } from "./trycatch";
 
 /**
@@ -89,6 +90,35 @@ export abstract class BackolonVM extends EventDispatcher<
      * it.
      */
     readonly argv: string[] = [];
+    /**
+     * Source texts for traceback snippets, by the href of the URL a span names:
+     * every file this VM loads (the builtins included), -c/-e/stdin and REPL
+     * cell texts, eval() strings, and g.parse() inputs are recorded here as
+     * they are loaded or parsed. Keyed by href, not by URL object, because two
+     * URL objects with the same href name the same source; recording a href
+     * again replaces its text (a REPL cell re-run under the same URL). Entries
+     * live as long as the VM does.
+     */
+    readonly sources: SourceMap = {};
+    #anonymousSourceCount = 0;
+    /** Record `text` as the source that spans naming `url` point into. */
+    registerSource(url: URL, text: string): void {
+        this.sources[url.href] = text;
+    }
+    /**
+     * Record `text` under a fresh `prefix:N` URL and return it, for a source
+     * with no file of its own (an eval() string, a g.parse() input): each call
+     * gets a name no other text on this VM has, so spans from different texts
+     * never collide in {@link sources}.
+     */
+    registerAnonymousSource(prefix: string, text: string): URL {
+        let url: URL;
+        do {
+            url = new URL(`${prefix}:${this.#anonymousSourceCount++}`);
+        } while (url.href in this.sources);
+        this.registerSource(url, text);
+        return url;
+    }
     constructor(public importer: Importer) {
         super();
         this.builtins = createBuiltinsModule(this);

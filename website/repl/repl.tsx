@@ -22,7 +22,7 @@ import {
     undoRedoAction,
 } from "./history";
 import { IconButton } from "./icons";
-import { resetKernel, sources } from "./kernel";
+import { resetKernel } from "./kernel";
 import { splitLines, type NotebookCell } from "./nbformat";
 import { globalPreferences, updatePreferences } from "./preferences";
 import { ReturnToTop } from "./return-to-top";
@@ -83,7 +83,6 @@ const resetWorkspace = () => {
         return;
     interruptRunning();
     clearNotebook();
-    sources.clear();
     resetKernel();
     addCell(defaultSource);
     saveToHash(CELLS);
@@ -116,7 +115,6 @@ const importButton = (
         isDefault={isDefaultSession}
         replaceSession={(imported) => {
             clearNotebook();
-            sources.clear();
             resetKernel();
             for (const cell of imported)
                 addCell(cell.source.join(""), false, cell);

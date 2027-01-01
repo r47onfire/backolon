@@ -71,6 +71,9 @@ export function* loadModuleText(
     url: URL,
     text: string,
 ): TaskGen<any> {
+    // before parsing, so even a syntax error in this file can show the
+    // source line it points at
+    ctx.task.vm.registerSource(url, text);
     const modCtx = ctx.setEnv(module);
     let index = 0;
     let result: any = undefined;

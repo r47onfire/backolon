@@ -59,10 +59,10 @@ import { Lambda } from "../../lambda";
 import { currentModule, Module } from "../../modules/module";
 import { handleError } from "../../trycatch";
 import type { BackolonVM, TaskGen } from "../../vm";
-import { bkBody } from "../bkBody";
+import { bkBody, type BkBody } from "../bkBody";
 import { moduleHelper } from "../moduleHelper";
 // @ts-expect-error
-import builtinsAst from "./builtins.bk";
+import * as builtinsBk from "./builtins.bk";
 
 /**
  * `import(spec)`: load the module at `spec` and return it. A string specifier
@@ -582,10 +582,16 @@ export const evalBuiltin = new Builtin(
         ctx.task.vm.emit("eval", [source]);
         if (typeof source === "string") {
             const mod = currentModule(ctx);
+            // a fresh eval:N filename per call, registered with the text:
+            // the module's own id would collide with its file source
+            const filename = ctx.task.vm.registerAnonymousSource(
+                "eval",
+                source,
+            );
             const form = condenseCST(
                 parseBackolon(
                     source,
-                    mod?.id ?? new URL("eval:"),
+                    filename,
                     0,
                     "exprs",
                     mod?.grammar ?? backolonGrammar,
@@ -677,10 +683,10 @@ export const helpBuiltin = new Builtin(
 ..returns {string} the documentation text`,
 );
 
-const builtinsCST =
-    typeof builtinsAst !== "string"
-        ? builtinsAst
-        : bkBody(builtinsAst, "core:builtins");
+const builtinsCST: BkBody =
+    typeof builtinsBk.default !== "string"
+        ? [builtinsBk.ast, builtinsBk.source]
+        : bkBody(builtinsBk.default, "core:builtins");
 
 export const createBuiltinsModule = (vm: BackolonVM) => {
     const builtins = moduleHelper(

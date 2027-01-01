@@ -1,15 +1,15 @@
 import { LinkedList_toArray } from "@r47onfire/game-math";
 import { format } from "@r47onfire/lyra";
-import { max } from "lib0/math";
 import {
     BaseBackolonError,
     compressStackTree,
     english,
     nameStackEntryKind,
+    sourceSnippet,
     StackEntryKind,
     StackTreeNode,
+    type BackolonVM,
 } from "../../src";
-import { sources, vm } from "./kernel";
 import { RICH_ERROR_MIME, splitLines, type CellOutput } from "./nbformat";
 import { globalPreferences, preferenceChanged } from "./preferences";
 
@@ -153,69 +153,56 @@ export const ErrorView = ({
     return element;
 };
 
-const richFrame = (node: StackTreeNode): RichFrame => {
+const richFrame = (vm: BackolonVM, node: StackTreeNode): RichFrame => {
     if (!node.leaf)
-        return { count: node.count, children: node.children.map(richFrame) };
+        return {
+            count: node.count,
+            children: node.children.map((child) => richFrame(vm, child)),
+        };
     const { location } = node;
-    const source = sources.get(location.file.href)?.split("\n")[
-        location.startLine
-    ];
+    const snippet = sourceSnippet(vm.sources, location);
     return {
         label: nameStackEntryKind(node),
         kind: node.kind,
         url: location.file.href,
         line: location.startLine + 1,
         col: location.startCol + 1,
-        source,
-        carets:
-            source === undefined
-                ? undefined
-                : " ".repeat(location.startCol) +
-                  "^".repeat(
-                      max(
-                          1,
-                          (location.endLine === location.startLine
-                              ? location.endCol
-                              : source.length) - location.startCol,
-                      ),
-                  ),
+        source: snippet?.line,
+        carets: snippet?.carets,
     };
 };
 
 /** Flatten a compressed stack tree to traceback lines, nbformat-style. */
-const tracebackLines = (nodes: StackTreeNode[], indent = ""): string[] => {
+const tracebackLines = (
+    vm: BackolonVM,
+    nodes: StackTreeNode[],
+    indent = "",
+): string[] => {
     const lines: string[] = [];
     for (const node of nodes) {
         if (!node.leaf) {
             lines.push(`${indent}repeated ${node.count} times:\n`);
-            lines.push(...tracebackLines(node.children, indent + "  "));
+            lines.push(...tracebackLines(vm, node.children, indent + "  "));
             continue;
         }
         const { location } = node;
         lines.push(
             `${indent}at ${nameStackEntryKind(node)} ${location.file.href}:${location.startLine + 1}:${location.startCol + 1}\n`,
         );
-        const line = sources.get(location.file.href)?.split("\n")[
-            location.startLine
-        ];
-        if (line !== undefined) {
-            const caret =
-                " ".repeat(location.startCol) +
-                "^".repeat(
-                    max(
-                        1,
-                        (location.endLine === location.startLine
-                            ? location.endCol
-                            : line.length) - location.startCol,
-                    ),
-                );
-            lines.push(`${indent}${line}\n${indent}${caret}\n`);
-        }
+        const snippet = sourceSnippet(vm.sources, location);
+        if (snippet)
+            lines.push(
+                `${indent}${snippet.line}\n${indent}${snippet.carets}\n`,
+            );
     }
     return lines;
 };
 
-export const errorOutput = (error: unknown): CellOutput => {
+/**
+ * The cell output for an error the given VM raised: snippets come from that
+ * VM's recorded sources, so a kernel reset since cannot lose them.
+ */
+export const errorOutput = (vm: BackolonVM, error: unknown): CellOutput => {
     if (!(error instanceof BaseBackolonError))
         return {
             output_type: "error",
@@ -232,10 +219,11 @@ export const errorOutput = (error: unknown): CellOutput => {
         message = error.message ?? "";
     }
     const traceback = tracebackLines(
+        vm,
         compressStackTree(LinkedList_toArray(error.traceback)),
     );
     if (error.cause !== undefined) {
-        const cause = errorOutput(error.cause);
+        const cause = errorOutput(vm, error.cause);
         if (cause.output_type === "error")
             traceback.push(
                 `caused by: ${cause.ename}: ${cause.evalue}\n`,
@@ -243,7 +231,7 @@ export const errorOutput = (error: unknown): CellOutput => {
             );
     }
     for (const child of error.children) {
-        const childOutput = errorOutput(child);
+        const childOutput = errorOutput(vm, child);
         if (childOutput.output_type === "error")
             traceback.push(
                 `${childOutput.ename}: ${childOutput.evalue}\n`,
@@ -256,7 +244,7 @@ export const errorOutput = (error: unknown): CellOutput => {
             .find(([, value]) => error.constructor === value)?.[0]
             ?.toString() ?? error.name;
     const richCause =
-        error.cause !== undefined ? errorOutput(error.cause) : undefined;
+        error.cause !== undefined ? errorOutput(vm, error.cause) : undefined;
     return {
         output_type: "error",
         ename,
@@ -268,13 +256,13 @@ export const errorOutput = (error: unknown): CellOutput => {
                 evalue: message,
                 frames: compressStackTree(
                     LinkedList_toArray(error.traceback),
-                ).map(richFrame),
+                ).map((node) => richFrame(vm, node)),
                 cause:
                     richCause?.output_type === "error"
                         ? richCause.data?.[RICH_ERROR_MIME]
                         : undefined,
                 children: error.children.flatMap((child) => {
-                    const out = errorOutput(child);
+                    const out = errorOutput(vm, child);
                     const rich =
                         out.output_type === "error"
                             ? out.data?.[RICH_ERROR_MIME]

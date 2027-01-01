@@ -51,6 +51,7 @@ import {
     RuntimeError,
     ValueError,
 } from "../../../errors/classes";
+import { StackEntryKind } from "../../../errors/compress";
 import {
     Builtin,
     NO_ARGS_SIG,
@@ -67,10 +68,10 @@ import { currentModule, Module } from "../../modules/module";
 import { applyGrammarPatches, type PatchOp } from "../../modules/patch";
 import { handleError } from "../../trycatch";
 import type { BackolonVM, TaskGen } from "../../vm";
-import { bkBody } from "../bkBody";
+import { bkBody, type BkBody } from "../bkBody";
 import { moduleHelper } from "../moduleHelper";
 // @ts-expect-error
-import grammarAst from "./grammar.bk";
+import * as grammarBk from "./grammar.bk";
 
 /**
  * The `core:grammar` module: script-level grammar patching.
@@ -707,13 +708,15 @@ const findBad = (node: CSTNode<any>): CSTNode<any> | undefined => {
  * Parse `source` as a whole with `grammar`, starting at `ruleName`, and return
  * the condensed CST. A syntax error (an error-recovery node, or trailing text
  * the rule did not consume) raises SyntaxError instead of returning a tree
- * containing BAD nodes. The memo is fresh every call: memo keys carry
- * positions, not the text, so a memo is only reusable for the same source.
+ * containing BAD nodes, with a syntax traceback frame at the offending span so
+ * formatters can point into the text. The memo is fresh every call: memo keys
+ * carry positions, not the text, so a memo is only reusable for the same
+ * source. Each call also gets a fresh grammar:N filename, so the malformed text
+ * can be pointed to in tracebacks.
  */
 function* parseWith(
     ctx: Context,
     grammar: Record<string, Entry>,
-    filename: URL,
     source: any,
     ruleName: any,
 ): TaskGen<any> {
@@ -729,6 +732,35 @@ function* parseWith(
             ctx,
             new RuntimeError("backolon.grammar.no_such_rule", [ruleName]),
         );
+    const filename = ctx.task.vm.registerAnonymousSource("grammar", source);
+    const syntaxError = (bad: CSTNode<any>) => {
+        // A recovery node can span everything consumed before the failure
+        // (a whole Knight program, say); pointing at its first line would
+        // point at the start of the input, so a multi-line span frames
+        // its end, where parsing actually got stuck.
+        const { span } = bad;
+        const frame =
+            span.endLine === span.startLine
+                ? span
+                : new Span(
+                      filename,
+                      span.end,
+                      span.end,
+                      span.endLine,
+                      span.endCol,
+                      span.endLine,
+                      span.endCol,
+                  );
+        return handleError(
+            ctx.addTraceback(ruleName, frame, StackEntryKind.SYNTAX),
+            bad.errorExpected?.op === "die"
+                ? new BSyntaxError("backolon.syntax.fatal", [
+                      (bad.errorExpected as any).message,
+                      bad,
+                  ])
+                : new BSyntaxError("backolon.syntax.unparsed", [bad]),
+        );
+    };
     let form: CSTNode<any>;
     try {
         form = condenseCST(
@@ -754,7 +786,7 @@ function* parseWith(
             );
         if (e instanceof PathologicalError)
             return yield* handleError(
-                ctx,
+                ctx.addTraceback(ruleName, e.span, StackEntryKind.SYNTAX),
                 new BSyntaxError(
                     "backolon.syntax.fatal",
                     [
@@ -775,26 +807,31 @@ function* parseWith(
             );
         throw e;
     }
+    // Trailing text first: where parsing stopped is a better pointer
+    // than a recovery node spanning the consumed prefix before it.
     if (form.span.end < source.length) {
         const { span } = form;
-        form = new CSTNode(
-            new Span(
-                filename,
-                span.end,
-                source.length,
-                span.endLine,
-                span.endCol,
-                span.endLine,
-                span.endCol + (source.length - span.end),
+        return yield* syntaxError(
+            new CSTNode(
+                new Span(
+                    filename,
+                    span.end,
+                    source.length,
+                    span.endLine,
+                    span.endCol,
+                    span.endLine,
+                    span.endCol + (source.length - span.end),
+                ),
+                "BAD",
+                [],
+                false,
+                null,
+                source.slice(span.end),
             ),
-            "BAD",
-            [],
-            false,
-            null,
-            source.slice(span.end),
         );
     }
-    return form;
+    const bad = findBad(form);
+    return bad ? yield* syntaxError(bad) : form;
 }
 
 const parseSig = {
@@ -855,7 +892,6 @@ export class IsolatedGrammar implements GrammarTarget {
                     return yield* parseWith(
                         ctx,
                         this.grammar,
-                        new URL("grammar:"),
                         source,
                         ruleName,
                     );
@@ -886,7 +922,6 @@ const parseBuiltin = new Builtin(
         return yield* parseWith(
             ctx,
             mod.grammar as Record<string, Entry>,
-            mod.id,
             source,
             ruleName ?? "exprs",
         );
@@ -1062,7 +1097,7 @@ Note ''\\\\rule{...}'' juxtaposition inserts ''blank'' rule references between i
     return mod;
 };
 
-const grammarCST: () => CSTNode<any> =
-    typeof grammarAst !== "string"
-        ? grammarAst
-        : bkBody(grammarAst, "core:grammar");
+const grammarCST: BkBody =
+    typeof grammarBk.default !== "string"
+        ? [grammarBk.ast, grammarBk.source]
+        : bkBody(grammarBk.default, "core:grammar");

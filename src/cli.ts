@@ -4,14 +4,13 @@
  * standard input, python-style. Built to `dist/cli.js` (the package's `bin`);
  * not part of the library API.
  */
+import { LinkedList_toArray } from "@r47onfire/game-math";
+import { format } from "@r47onfire/lyra";
+import * as argparse from "argparse";
 import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import * as readline from "node:readline/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import * as argparse from "argparse";
-import { LinkedList_toArray } from "@r47onfire/game-math";
-import { format } from "@r47onfire/lyra";
-import { version } from "../package.json";
 import {
     BackolonVM,
     BaseBackolonError,
@@ -24,10 +23,12 @@ import {
     IndexResolver,
     KeyboardInterrupt,
     nameStackEntryKind,
+    sourceSnippet,
     StackEntryKind,
     type StackTreeNode,
     type TaskGen,
-} from "./index";
+} from ".";
+import { version } from "../package.json";
 
 /** Serves `file:` URLs from the local filesystem, for imports. */
 class FileFinder extends Finder {
@@ -47,9 +48,6 @@ class FileFinder extends Finder {
         return readFileSync(fileURLToPath(url));
     }
 }
-
-/** Source text by URL, for traceback snippets of -c/-e/stdin code. */
-const sources = new Map<string, string>();
 
 class CliVM extends BackolonVM {
     #rl: readline.Interface | undefined;
@@ -116,21 +114,6 @@ class CliVM extends BackolonVM {
     }
 }
 
-/** The source line a frame points at, if it can be had. */
-const sourceLine = (node: Extract<StackTreeNode, { leaf: true }>) => {
-    const { location } = node;
-    let text = sources.get(location.file.href);
-    if (text === undefined && location.file.protocol === "file:") {
-        try {
-            text = readFileSync(fileURLToPath(location.file), "utf8");
-            sources.set(location.file.href, text);
-        } catch {
-            return undefined;
-        }
-    }
-    return text?.split("\n")[location.startLine];
-};
-
 /**
  * Traceback lines at a verbosity, with the web REPL's meaning: a frame is shown
  * when its kind is at most the verbosity (StackEntryKind: 0 syntax, 1 function,
@@ -138,6 +121,7 @@ const sourceLine = (node: Extract<StackTreeNode, { leaf: true }>) => {
  * frame, which is always shown.
  */
 const formatTraceback = (
+    vm: BackolonVM,
     nodes: readonly StackTreeNode[],
     verbosity: StackEntryKind,
     indent = "",
@@ -147,7 +131,7 @@ const formatTraceback = (
         if (!node.leaf) {
             lines.push(`${indent}repeated ${node.count} times:`);
             lines.push(
-                ...formatTraceback(node.children, verbosity, indent + "  "),
+                ...formatTraceback(vm, node.children, verbosity, indent + "  "),
             );
             continue;
         }
@@ -158,26 +142,22 @@ const formatTraceback = (
                 `${location.file.href}:${location.startLine + 1}:` +
                 `${location.startCol + 1}`,
         );
-        const line = sourceLine(node);
-        if (line !== undefined) {
-            const carets =
-                " ".repeat(location.startCol) +
-                "^".repeat(
-                    Math.max(
-                        1,
-                        (location.endLine === location.startLine
-                            ? location.endCol
-                            : line.length) - location.startCol,
-                    ),
-                );
-            lines.push(`${indent}${line}`, `${indent}${carets}`);
-        }
+        const snippet = sourceSnippet(vm.sources, location);
+        if (snippet)
+            lines.push(
+                `${indent}${snippet.line}`,
+                `${indent}${snippet.carets}`,
+            );
     }
     return lines;
 };
 
 /** An error as the CLI prints it: name, english message, traceback. */
-const formatError = (error: unknown, verbosity: StackEntryKind): string => {
+const formatError = (
+    vm: BackolonVM,
+    error: unknown,
+    verbosity: StackEntryKind,
+): string => {
     if (!(error instanceof BaseBackolonError))
         return String((error as any)?.stack ?? error);
     let message: string;
@@ -191,6 +171,7 @@ const formatError = (error: unknown, verbosity: StackEntryKind): string => {
     const lines = [
         `${error.name}: ${message}`,
         ...formatTraceback(
+            vm,
             compressStackTree(LinkedList_toArray(error.traceback)),
             verbosity,
         ),
@@ -198,13 +179,13 @@ const formatError = (error: unknown, verbosity: StackEntryKind): string => {
     if (error.cause !== undefined)
         lines.push(
             "caused by:",
-            ...formatError(error.cause, verbosity)
+            ...formatError(vm, error.cause, verbosity)
                 .split("\n")
                 .map((l) => "  " + l),
         );
     for (const child of error.children)
         lines.push(
-            ...formatError(child, verbosity)
+            ...formatError(vm, child, verbosity)
                 .split("\n")
                 .map((l) => "  " + l),
         );
@@ -332,7 +313,6 @@ const main = async (): Promise<number> => {
                 code === undefined ? "cli:stdin" : `cli:${argv0}`,
             );
             const baseURL = pathToFileURL(resolve(".") + "/");
-            sources.set(url.href, text);
             const mod = vm.createAndCacheModule(url, null, baseURL);
             mod.reserve("__main__", true);
             const value = await vm.evalText(mod, url, text);
@@ -353,7 +333,9 @@ const main = async (): Promise<number> => {
         }
         return 0;
     } catch (error) {
-        process.stderr.write(formatError(error, parsed.error_verbosity) + "\n");
+        process.stderr.write(
+            formatError(vm, error, parsed.error_verbosity) + "\n",
+        );
         return error instanceof KeyboardInterrupt ? 130 : 1;
     } finally {
         vm.close();

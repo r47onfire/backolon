@@ -21,7 +21,6 @@ import {
     replModule,
     resetKernel,
     reprValue,
-    sources,
     vm,
 } from "./kernel";
 import { notebookTitle, renderMarkdown } from "./markdown";
@@ -577,15 +576,20 @@ export const insertCell = (
         currentOutputHTML = output;
         currentOutputList = entry.outputs;
         const url = new URL(`repl:cell-${number}`);
-        sources.set(url.href, text);
         // local copy, so if the kernel gets reset mid-execution then this won't muddle
         // up the new kernel's arrays
+        const runVm = vm;
         const runIn = inArray;
         const runOut = outArray;
         runIn[number] = text;
         let succeeded = true;
         try {
-            const result = await vm.evalText(replModule, url, text, () => stop);
+            const result = await runVm.evalText(
+                replModule,
+                url,
+                text,
+                () => stop,
+            );
             entry.lastResult = result;
             runOut[number] = result;
             if (result !== undefined) {
@@ -600,7 +604,7 @@ export const insertCell = (
             }
         } catch (error) {
             succeeded = false;
-            const recorded = errorOutput(error);
+            const recorded = errorOutput(runVm, error);
             entry.outputs.push(recorded);
             output.append(
                 recorded.output_type === "error" &&
@@ -778,8 +782,8 @@ export const interruptRunning = () => {
  * Restart the kernel, Jupyter-style: interrupt whatever is running and wait for
  * it to actually finish (a cell left running on the old VM would write its
  * result into the fresh In/Out, and a run-all would carry on into the new
- * kernel), then swap in a fresh VM. Cells, sources and outputs stay; variables,
- * audit hooks, imported modules, grammar extensions and In/Out go. The per-cell
+ * kernel), then swap in a fresh VM. Cells and outputs stay; variables, audit
+ * hooks, imported modules, grammar extensions and In/Out go. The per-cell
  * execution state goes too, or renumberCells would rebuild In/Out from it on
  * the next structural change.
  */

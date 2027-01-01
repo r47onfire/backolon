@@ -29,9 +29,21 @@ for code run directly) and the rest are its arguments. Empty unless the
 host fills it -- the CLI does, from its own command line. This exact
 array is `core:sys`'s `argv`, live, so push into it rather than replacing
 it.
+- `sources: SourceMap` — Source texts for traceback snippets, by the href of the URL a span names:
+every file this VM loads (the builtins included), -c/-e/stdin and REPL
+cell texts, eval() strings, and g.parse() inputs are recorded here as
+they are loaded or parsed. Keyed by href, not by URL object, because two
+URL objects with the same href name the same source; recording a href
+again replaces its text (a REPL cell re-run under the same URL). Entries
+live as long as the VM does.
 - `importer: Importer`
 - `modules: Record<string, Module>`
 **Methods:**
+- `registerSource(url: URL, text: string): void` — Record `text` as the source that spans naming `url` point into.
+- `registerAnonymousSource(prefix: string, text: string): URL` — Record `text` under a fresh `prefix:N` URL and return it, for a source
+with no file of its own (an eval() string, a g.parse() input): each call
+gets a name no other text on this VM has, so spans from different texts
+never collide in sources.
 - `createTask(id: string, priority: number): Task` — Create a task on this VM. Every task the VM starts -- the builtins load
 in this constructor, module loads, startThread, addTaskRaw,
 and the ad-hoc tasks behind eval, call, and evalText

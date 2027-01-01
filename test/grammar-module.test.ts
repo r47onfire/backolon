@@ -1,6 +1,7 @@
-import * as nebula from "@r47onfire/nebula";
+import { LinkedList_toArray } from "@r47onfire/game-math";
+import { seq, Span } from "@r47onfire/nebula";
 import { expect, test } from "bun:test";
-import { COMBINATORS } from "../src/runtime/stdlib/core/grammar";
+import { COMBINATORS, sourceSnippet } from "../src";
 import { evalIn, testTest, vfs } from "./utils";
 
 const runMain = async (vm: any, name: string, src: string) => {
@@ -89,7 +90,7 @@ testTest(test, "we got everything, right?", async (vm) => {
     const g = evalIn(vm, 'import("core:grammar")');
     for (const name of Object.keys(COMBINATORS))
         expect(typeof g.get(name)).toBe("function");
-    expect(nebula.seq).toBe(COMBINATORS.seq);
+    expect(seq).toBe(COMBINATORS.seq);
 });
 
 const KNIGHT = [
@@ -231,3 +232,46 @@ testTest(test, "Grammar from entries, describe round-trip", async (vm) => {
         ),
     ).rejects.toThrow("backolon.grammar.no_such_rule");
 });
+
+testTest(
+    test,
+    "invalid input points into the parsed text",
+    async (vm) => {
+        let error: any;
+        try {
+            await runMain(
+                vm,
+                "knight-invalid.bk",
+                KNIGHT + '\nlet tree = kg.parse("+ foo ) bar", "k_expr")',
+            );
+        } catch (e) {
+            error = e;
+        }
+        expect(error?.message).toBe("backolon.syntax.unparsed");
+        const frame = LinkedList_toArray(error.traceback).find(
+            (node: any) => node.leaf,
+        ) as any;
+        expect(frame.location.file.href).toMatch(/^grammar:\d+$/);
+        // recorded on the VM, keyed by href: a reconstructed span naming
+        // the same href (a different URL object) finds the same source
+        expect(vm.sources[frame.location.file.href]).toBe("+ foo ) bar");
+        const { begin, end, startLine, startCol, endLine, endCol } =
+            frame.location;
+        const snippet = sourceSnippet(
+            vm.sources,
+            new Span(
+                new URL(frame.location.file.href),
+                begin,
+                end,
+                startLine,
+                startCol,
+                endLine,
+                endCol,
+            ),
+        );
+        expect(snippet?.line).toBe("+ foo ) bar");
+        expect(snippet?.carets).toContain("^");
+        // the caret sits under the unconsumed tail, not the start
+        expect(snippet!.carets.indexOf("^")).toBeGreaterThan(0);
+    },
+);

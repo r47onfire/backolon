@@ -1,9 +1,11 @@
 import type { CSTNode } from "@r47onfire/nebula";
+import { isArray } from "lib0/array";
 import { keys } from "lib0/object";
 import { NativelyCallable } from "../../obj/builtin_function";
 import { Identifier, objectEntries } from "../../utils";
 import { LazyBuiltinModule } from "../modules/module";
 import type { BackolonVM } from "../vm";
+import type { BkBody } from "./bkBody";
 
 /**
  * Create and cache a builtin module from native `bindings` (installed as
@@ -20,15 +22,26 @@ export const moduleHelper = <T extends Identifier>(
     modName: string,
     bindings: Record<T, any>,
     docs: Partial<Record<T, string>> = {},
-    loadBody?: () => CSTNode<any>,
+    loadBody?: BkBody,
     exports: Iterable<string> = keys(bindings),
 ): LazyBuiltinModule => {
+    // register the .bk text under the URL its spans actually name
+    // (core:... unbundled, frozen://... bundled), so an error inside a
+    // builtin written in Backolon shows its source line like any file
+    const body =
+        loadBody &&
+        (() => {
+            const [ast, source] = loadBody;
+            const cst = ast();
+            vm.registerSource(cst.span.file as URL, source());
+            return cst;
+        });
     const mod = vm.cacheModule(
         new LazyBuiltinModule(
             vm.builtins ? [vm.builtins] : [],
             new URL(modName),
             null,
-            loadBody,
+            body,
         ),
     );
     for (const [key, value] of objectEntries(bindings)) {
