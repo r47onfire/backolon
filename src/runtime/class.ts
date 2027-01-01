@@ -12,6 +12,7 @@ import {
     type Signature,
 } from "../obj/builtin_function";
 import { BoundRef, Ref } from "../obj/ref";
+import { defaultNamedRepr, delegateToRepr } from "../obj/repr";
 import { RefWrapper } from "../obj/wrapper";
 import {
     identifierRepr,
@@ -887,9 +888,17 @@ const instanceDelAttribute = new Builtin(function* (this: any, ctx, name: any) {
 }, ONE_ARG_SIG);
 
 // The default __repr__/__str__: each delegates to a user definition of the
-// other (Python-style), and otherwise names the class.
-const defaultReprOrStr = (other: string) =>
+// other (Python-style). Otherwise __repr__ names the class and lists the
+// instance's own properties, <Point [x: 1, y: 2]>, while __str__ just
+// names the class.
+const defaultReprOrStr = (other: string, showProperties: boolean) =>
     new Builtin(function* (this: any, ctx) {
+        // A direct __repr__() call goes through repr() first, so the
+        // cycle/shared tracking covers this instance too.
+        if (showProperties) {
+            const delegated = yield* delegateToRepr(ctx, this);
+            if (delegated !== undefined) return delegated;
+        }
         const cls =
             classOf(this) ?? (this?.constructor as BackolonClass | undefined);
         const found =
@@ -906,10 +915,12 @@ const defaultReprOrStr = (other: string) =>
             );
             return yield* callWithThis(ctx, fn, this, []);
         }
-        return `<${identifierRepr(cls?.__name__ ?? cls?.name ?? "object")}>`;
+        const name = identifierRepr(cls?.__name__ ?? cls?.name ?? "object");
+        if (showProperties) return yield* defaultNamedRepr(ctx, this, name);
+        return `<${name}>`;
     }, NO_ARGS_SIG);
-const instanceRepr = defaultReprOrStr("__str__");
-const instanceStr = defaultReprOrStr("__repr__");
+const instanceRepr = defaultReprOrStr("__str__", true);
+const instanceStr = defaultReprOrStr("__repr__", false);
 
 for (const dunder of [
     instanceGetAttribute,

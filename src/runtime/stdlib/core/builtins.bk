@@ -172,7 +172,7 @@ end
 
 export let repr = fn(obj)
     "The unambiguous string form of obj, from its ''__repr__'' method (or ''__str__'' if it has no ''__repr__'' of its own).
-Strings are quoted, containers show their elements with ''repr'' applied recursively, and a value that occurs more than once in the tree (shared or cyclic) gets datum labels: ''#N='' defines it at its first occurrence (if it occurs multiple times), and every later occurrence is just ''#N#''.
+Strings are quoted, containers show their elements with ''repr'' applied recursively, an object with no ''__repr__'' of its own shows as ''<TypeName [key: value, ...]>'' over its own properties (plain ''<TypeName>'' when it has none), and a value that occurs more than once in the tree (shared or cyclic) gets datum labels: ''#N='' defines it at its first occurrence (if it occurs multiple times), and every later occurrence is just ''#N#''.
 The string returned by a nested ''repr'' (i.e. what you get when you call ''repr(childObject)'' from inside a super-object's ''__repr__()'' method) may have internal placeholders, so don't use it directly.
     let a = []
     a..push(a)

@@ -49,7 +49,13 @@ import {
     Subscriptable,
 } from "./protocol";
 import { BoundRef, Ref } from "./ref";
-import { delegateToRepr, joinReprs, reprOf } from "./repr";
+import {
+    defaultNamedRepr,
+    delegateToRepr,
+    joinReprs,
+    ownPropertiesRepr,
+    reprOf,
+} from "./repr";
 import { RefWrapper } from "./wrapper";
 
 declare global {
@@ -904,8 +910,9 @@ Reflect.defineProperty(Object.prototype, "__boring__", {
 // The generic __repr__: plain objects ([...] collections) list their
 // entries, a value with its own __str__ uses that (the __str__ fallback),
 // host values with their own toString use it, and anything else is
-// <TypeName>, with functions and modules naming themselves. Non-enumerable,
-// like __str__.
+// <TypeName [entries]> over its own enumerable properties (plain
+// <TypeName> when it has none), with functions and modules naming
+// themselves through their own __repr__. Non-enumerable, like __str__.
 objectMethod(
     "__repr__",
     new Builtin(function* (this: any, ctx) {
@@ -916,25 +923,19 @@ objectMethod(
         if (this.__str__ !== defaultStr)
             return yield* callValue(ctx, this.__str__, this, [], true);
         const proto = Reflect.getPrototypeOf(this);
-        if (proto === Object.prototype || proto === null) {
-            const entries = Object.entries(this);
-            if (entries.length === 0) return "[:]";
-            const parts: string[] = [];
-            for (const [key, value] of entries) {
-                const shownKey = /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key)
-                    ? key
-                    : JSON.stringify(key);
-                parts.push(`${shownKey}: ${yield* reprOf(ctx, value)}`);
-            }
-            return `[${parts.join(", ")}]`;
-        }
+        if (proto === Object.prototype || proto === null)
+            return yield* ownPropertiesRepr(ctx, this);
         if (
             typeof this.toString === "function" &&
             this.toString !== Object.prototype.toString &&
             this.toString !== Function.prototype.toString
         )
             return String(this);
-        return `<${(this.constructor?.name as string | undefined) || "object"}>`;
+        return yield* defaultNamedRepr(
+            ctx,
+            this,
+            (this.constructor?.name as string | undefined) || "object",
+        );
     }, NO_ARGS_SIG),
 );
 

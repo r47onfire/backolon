@@ -1,4 +1,6 @@
+import { stringify } from "lib0/json";
 import { type Context, type TaskGen, callValue } from "../runtime";
+import { Identifier, identifierRepr, objectEntries } from "../utils";
 
 const globalRepr = (ctx: Context): any => ctx.task.vm.builtins?.get("repr");
 /**
@@ -39,3 +41,38 @@ export const joinReprs = function* (
     for (const value of values) parts.push(yield* reprOf(ctx, value));
     return parts.join(join);
 };
+
+const keyRepr = (x: Identifier) =>
+    typeof x === "string" && !/^[a-z_][a-z0-9_]*$/i.test(x)
+        ? stringify(x)
+        : identifierRepr(x);
+
+/**
+ * The own-enumerable-properties form of an object, exactly as a plain [...]
+ * collection shows itself: [key: value, ...], or [:] when empty. Values go
+ * through repr() so shared/cyclic structure keeps its datum labels.
+ */
+export function* ownPropertiesRepr(ctx: Context, value: any): TaskGen<string> {
+    const entries = objectEntries(value);
+    if (entries.length === 0) return "[:]";
+    const parts: string[] = [];
+    for (const { 0: key, 1: entryValue } of entries) {
+        parts.push(`${keyRepr(key)}: ${yield* reprOf(ctx, entryValue)}`);
+    }
+    return `[${parts.join(", ")}]`;
+}
+
+/**
+ * The default form of a named object with no `__repr__` of its own: <Name [key:
+ * value, ...]> over its own enumerable properties. An object with none (an
+ * internal-slot host value, a fieldless instance) stays plain <Name> -- there
+ * is nothing the bracket form would add.
+ */
+export function* defaultNamedRepr(
+    ctx: Context,
+    value: any,
+    name: string,
+): TaskGen<string> {
+    if (Reflect.ownKeys(value).length === 0) return `<${name}>`;
+    return `<${name} ${yield* ownPropertiesRepr(ctx, value)}>`;
+}

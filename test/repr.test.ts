@@ -142,6 +142,75 @@ test("interned symbols are boring, uninterned are tracked", () => {
     expect(evalIn(vm, "repr [s, s, s]", { s })).toBe("[#1=::foo, #1#, #1#]");
 });
 
+test("default repr lists own properties", () => {
+    const vm = makeVMWithBuiltins();
+    class CSTNode {
+        span = [0, 5];
+        type = "expr";
+        ignored = false;
+        tag = null;
+        text = null;
+        constructor(readonly children: CSTNode[] = []) {}
+    }
+    // nested default-repr objects expand the same way
+    const leaf = new CSTNode();
+    const node = new CSTNode([leaf]);
+    expect(evalIn(vm, "repr(n)", { n: node })).toBe(
+        '<CSTNode [children: [<CSTNode [children: [], span: [0, 5], type: "expr", ignored: false, tag: (), text: ()]>], span: [0, 5], type: "expr", ignored: false, tag: (), text: ()]>',
+    );
+    class Empty {}
+    expect(evalIn(vm, "repr(e)", { e: new Empty() })).toBe("<Empty>");
+    class Odd {
+        "not a name" = 1;
+    }
+    expect(evalIn(vm, "repr(o)", { o: new Odd() })).toBe(
+        '<Odd ["not a name": 1]>',
+    );
+});
+
+test("cycles and sharing through default-repr objects", () => {
+    const vm = makeVMWithBuiltins();
+    class Node {
+        name = "n";
+        next: any = null;
+    }
+    const a = new Node();
+    a.next = a;
+    expect(evalIn(vm, "repr(a)", { a })).toBe(
+        '#0=<Node [name: "n", next: #0#]>',
+    );
+    // a direct __repr__ call establishes the context too
+    expect(evalIn(vm, "a.__repr__()", { a })).toBe(
+        '#0=<Node [name: "n", next: #0#]>',
+    );
+    const shared = new Node();
+    shared.next = null;
+    expect(evalIn(vm, "repr [s, s]", { s: shared })).toBe(
+        '[#1=<Node [name: "n", next: ()]>, #1#]',
+    );
+});
+
+test("Backolon class instances use the default repr", async () => {
+    const vm = makeVMWithBuiltins();
+    const url = new URL("test:///repr-oop.bk");
+    const mod = vm.createAndCacheModule(url, null);
+    const result = await vm.evalText(
+        mod,
+        url,
+        'use import "core:oop"\n' +
+            "let Point = class\n" +
+            "    let __init__ = fn(@x, @y) end\n" +
+            "end\n" +
+            "let p = Point::(3, 4)\n" +
+            "[repr(p), p.__str__(), repr(Point)]",
+    );
+    expect(result).toEqual([
+        "<Point [x: 3, y: 4]>",
+        "<Point>",
+        "<class Point>",
+    ]);
+});
+
 test("functions and modules", () => {
     const vm = makeVMWithBuiltins();
     expect(evalIn(vm, "repr repr")).toBe("<function repr>");

@@ -1,5 +1,6 @@
 import { isString } from "lib0/function";
 import type { gensym } from "./runtime/env";
+import { stringify } from "lib0/json";
 
 /**
  * A variable name: either a string, or a symbol (as produced by {@link gensym}).
@@ -72,7 +73,7 @@ export const symbolRepr = (sym: symbol) => {
     return `:${isSymbolBoring(sym) ? "" : ":"}${
         /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(description)
             ? description
-            : `(${JSON.stringify(description)})`
+            : `(${stringify(description)})`
     }`;
 };
 
