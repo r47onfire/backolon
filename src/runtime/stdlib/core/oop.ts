@@ -123,7 +123,8 @@ Multiple inheritance searches depth-first, first parent first, with no memoizati
 .parent block_expr
 .injected super() - proxy continuing the attribute search after the defining class`,
             def: parseCombinator(
-                `blank@(kw("class"), !2, class_bases? rule(body_exprs, kw("end"), yes()))`,
+                'blank@(%keyword="class", !2, class_bases? ' +
+                    '<body_exprs(%keyword="end", ())>)',
             ),
             run: makeFormFunc(classImpl),
         },
@@ -135,7 +136,8 @@ Multiple inheritance searches depth-first, first parent first, with no memoizati
             doc: `The parenthesized base classes of a class expression.
 .parent class`,
             def: parseCombinator(
-                `(op("punctuation", "(") !2 (;(blank_sameline? comma blank_sameline?).expr+ | seq()) op("punctuation", ")"))`,
+                '(~punctuation="(" !2 (;(blank_sameline? comma ' +
+                    'blank_sameline?).expr+ | (,)) ~punctuation=")")',
             ),
         },
     },

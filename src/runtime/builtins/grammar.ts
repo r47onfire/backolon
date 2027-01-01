@@ -161,7 +161,7 @@ Block comments nest.
     semi: {
         doc: `Semicolon
 .parent expr_sep`,
-        def: parseCombinator('op("punctuation", ";")'),
+        def: parseCombinator('~punctuation=";"'),
     },
     nl: {
         doc: `Newline
@@ -171,7 +171,7 @@ Block comments nest.
     comma: {
         doc: `Comma
 .parent expr_sep`,
-        def: parseCombinator('op("punctuation", ",")'),
+        def: parseCombinator('~punctuation=","'),
     },
     exprs: {
         doc: `A sequence of expressions separated by [[expr_sep]].
@@ -220,7 +220,7 @@ A parenthesized name before the bindings makes it a named let: that name is a re
         // commit: `let = 5` is a syntax error, not an assignment to a
         // variable named let
         def: parseCombinator(
-            'blank@(kw("let") !2 (let_loop_block | let_block | simple_let))',
+            'blank@(%keyword="let" !2 (let_loop_block | let_block | simple_let))',
         ),
         run: makeFormFunc(function* (ctx, node) {
             return new TailCall(node.children[0]!, ctx.env, ctx);
@@ -237,7 +237,7 @@ Evaluates to the last binding's value; ''export let ...'' exports everything dec
     let_header: {
         doc: `The bindings of a let, up to the ''in'' or the end of the statement.
 .parent let`,
-        def: parseCombinator('&+guard=(?!kw("in"))->let_bindings'),
+        def: parseCombinator('&+guard=(?!%keyword="in")->let_bindings'),
     },
     let_bindings: {
         doc: `The comma-separated bindings of a let.
@@ -256,7 +256,7 @@ Without a value it starts as null.
         // One level up from assignment so it can't inadvertently
         // steal the = away from let.
         def: parseCombinator(
-            "rule(binary_op, name, >let_assign_op, (name || ternary), expr, ())",
+            "<binary_op(name, >let_assign_op, (name || ternary), expr, ())>",
         ),
     },
     let_assign_op: {
@@ -270,7 +270,7 @@ The bindings are scoped to the body, whose value is the let's value.
 .parent let`,
         // no sep here!
         def: parseCombinator(
-            'blank@(let_header, kw("in") rule(body_exprs, kw("end"), yes()))',
+            'blank@(let_header, %keyword="in" <body_exprs(%keyword="end", ())>)',
         ),
         run: makeFormFunc(letBlockImpl),
     },
@@ -279,7 +279,7 @@ The bindings are scoped to the body, whose value is the let's value.
 The parenthesized name is bound to a recursive function over the bindings, so calling it loops.
 .parent let`,
         def: parseCombinator(
-            `blank@(op("punctuation", "(") name op("punctuation", ")") let_block)`,
+            'blank@(~punctuation="(" name ~punctuation=")" let_block)',
         ),
         run: makeFormFunc(letLoopImpl),
     },
@@ -289,7 +289,8 @@ The ''then'' or ''else'' is optional.
 The value is the taken branch's value, or null when no branch is taken.
 .parent block_expr`,
         def: parseCombinator(
-            `blank@(kw("if"), &+guard=(?!kw("then"))->expr blank? ;(kw("then")?) (if_else || if_no_else))`,
+            'blank@(%keyword="if", &+guard=(?!%keyword="then")->expr blank? ' +
+                ';(%keyword="then"?) (if_else || if_no_else))',
         ),
         run: makeFormFunc(ifImpl),
     },
@@ -297,13 +298,14 @@ The value is the taken branch's value, or null when no branch is taken.
         doc: `The then/else part of an if with an else branch.
 .parent if`,
         def: parseCombinator(
-            `(rule(body_exprs, kw("keyword", "else", "end"), no()) blank kw("else") rule(body_exprs, kw("end"), yes()))`,
+            '(<body_exprs(%keyword="else"/"end", (|))> blank %keyword="else" ' +
+                '<body_exprs(%keyword="end", ())>)',
         ),
     },
     if_no_else: {
         doc: `The body of an if with no else branch.
 .parent if`,
-        def: parseCombinator('(rule(body_exprs, kw("end"), yes()),)'),
+        def: parseCombinator('(<body_exprs(%keyword="end", ())>,)'),
     },
     while: {
         doc: `Repeats the body while the condition is truthy.
@@ -312,7 +314,8 @@ The loop's value is the last body value, the break value, or null if the body ne
 .injected break(value) - exits the loop with the given value
 .injected continue() - skips the rest of this iteration and goes to the next loop`,
         def: parseCombinator(
-            `blank@(kw("while"), blank expr rule(body_exprs, kw("end"), yes()))`,
+            'blank@(%keyword="while", blank expr <body_exprs(%keyword="end", ' +
+                "())>)",
         ),
         run: makeFormFunc(whileImpl),
     },
@@ -325,7 +328,8 @@ See [[gen]].
 .injected break(value) - exits the loop with the given value
 .injected continue() - skips the rest of this iteration and goes to the next loop`,
         def: parseCombinator(
-            `blank@(kw("for"), blank assignment rule(body_exprs, kw("end"), yes()))`,
+            'blank@(%keyword="for", blank assignment <body_exprs(%keyword="end", ' +
+                "())>)",
         ),
         run: makeFormFunc(forImpl),
     },
@@ -334,7 +338,8 @@ See [[gen]].
 ''catch'' blocks handle matched errors; the ''else'' block run when no error occurred; the ''finally'' block always runs at the end whether there was an error or not.
 .parent block_expr`,
         def: parseCombinator(
-            `blank@(kw("try"), trycatch_guarded !2 trycatch_handler* trycatch_else? trycatch_finally? ;((blank kw("end"))?))`,
+            'blank@(%keyword="try", trycatch_guarded !2 trycatch_handler* ' +
+                'trycatch_else? trycatch_finally? ;((blank %keyword="end")?))',
         ),
         run: makeFormFunc(trycatchImpl),
     },
@@ -342,7 +347,7 @@ See [[gen]].
         doc: `The guarded body of a try, up to the first catch, else, finally, or end.
 .parent trycatch`,
         def: parseCombinator(
-            `rule(body_exprs, kw("keyword", "catch", "finally", "else", "end"), no())`,
+            '<body_exprs(%keyword="catch"/"finally"/"else"/"end", (|))>',
         ),
     },
     trycatch_handler: {
@@ -352,7 +357,9 @@ The name binding is optional.
 .parent trycatch
 .injected resume(value) - Resumes the error value with a `,
         def: parseCombinator(
-            `(blank kw("catch") blank &+guard=(?!kw("keyword", "catch", "finally", "else", "end"))->expr rule(body_exprs, kw("keyword", "catch", "finally", "else", "end"), no()))`,
+            '(blank %keyword="catch" blank ' +
+                '&+guard=(?!%keyword="catch"/"finally"/"else"/"end")->expr ' +
+                '<body_exprs(%keyword="catch"/"finally"/"else"/"end", (|))>)',
         ),
     },
     trycatch_else: {
@@ -360,7 +367,7 @@ The name binding is optional.
 Runs when the guarded body did not raise an error.
 .parent trycatch`,
         def: parseCombinator(
-            `(blank kw("else") rule(body_exprs, kw("keyword", "finally", "end"), no()))`,
+            '(blank %keyword="else" <body_exprs(%keyword="finally"/"end", (|))>)',
         ),
     },
     trycatch_finally: {
@@ -368,7 +375,7 @@ Runs when the guarded body did not raise an error.
 Run whenever the try finishes, error or not.
 .parent trycatch`,
         def: parseCombinator(
-            '(blank kw("finally") rule(body_exprs, kw("end"), no()))',
+            '(blank %keyword="finally" <body_exprs(%keyword="end", (|))>)',
         ),
     },
     with: {
@@ -376,7 +383,7 @@ Run whenever the try finishes, error or not.
 The value given as the manager has ''__enter__()'' called before the body and ''__exit__()'' after, however the body finishes. Naming a target binds ''__enter__'''s result to it. ''__exit__'' returning truthy suppresses an error from the body; falsy lets an outer handler resume back into the body.
 .parent block_expr`,
         def: parseCombinator(
-            'blank@(kw("with"), expr rule(body_exprs, kw("end"), yes()))',
+            'blank@(%keyword="with", expr <body_exprs(%keyword="end", ())>)',
         ),
         run: makeFormFunc(withImpl),
     },
@@ -388,7 +395,8 @@ If the body's first element is a pure literal string, it is the function's docst
 .parent block_expr
 .injected return(value) - returns from the call immediately with the given value.`,
         def: parseCombinator(
-            `blank@(kw("fn"), op("punctuation", "("), !2, param_args, op("punctuation", ")") rule(body_exprs, kw("end"), yes()))`,
+            'blank@(%keyword="fn", ~punctuation="(", !2, param_args, ' +
+                '~punctuation=")" <body_exprs(%keyword="end", ())>)',
         ),
         run: makeFormFunc(fnImpl),
     },
@@ -398,7 +406,8 @@ The body re-runs whenever one of the watched names is assigned a new value.
 Syntax inspired by Verilog.
 .parent block_expr`,
         def: parseCombinator(
-            `blank@(kw("always"), !2 ;#keyword="@" !2 par_exp rule(body_exprs, kw("end"), yes()))`,
+            'blank@(%keyword="always", !2 ;#keyword="@" !2 par_exp ' +
+                '<body_exprs(%keyword="end", ())>)',
         ),
         run: makeFormFunc(alwaysImpl),
     },
@@ -407,7 +416,7 @@ Syntax inspired by Verilog.
 A sequence of statements as one expression, whose value is the last expression's value.
 .parent strong_block`,
         def: parseCombinator(
-            `blank@(kw("keyword", "do", "begin") rule(body_exprs, kw("end"), yes()))`,
+            'blank@(%keyword="do"/"begin" <body_exprs(%keyword="end", ())>)',
         ),
         run: makeFormFunc(doImpl),
     },
@@ -439,7 +448,7 @@ Accepts a single expression on the same line, or a statement list running to the
         doc: `A non-block expression.
 Typically composed of binary operators.
 .parent expr`,
-        def: parseCombinator("rule(cascade, pipe)"),
+        def: parseCombinator("<cascade(pipe)>"),
     },
     binary_op: {
         doc: `Parameterized rule use for most infix operator implementations.
@@ -485,12 +494,12 @@ The ?.. form skips subsequent sections when the receiver is nullish.
     up_dot: {
         doc: `Normal cascade operator.
 .parent cascade_op`,
-        def: parseCombinator('op("..")'),
+        def: parseCombinator('~operator=".."'),
     },
     up_dot_null: {
         doc: `Null-aware cascade operator.
 .parent cascade_op`,
-        def: parseCombinator('op("?..")'),
+        def: parseCombinator('~operator="?.."'),
     },
 
     // left associative
@@ -502,7 +511,7 @@ The right side is evaluated with ''it'' bound to the left side's value (per elem
 ..associativity left
 ..parent implicit_call`,
         def: parseCombinator(
-            "rule(binary_op, implicit_call, >pipe_op, pipe, implicit_call, ())",
+            "<binary_op(implicit_call, >pipe_op, pipe, implicit_call, ())>",
         ),
     },
     pipe_op: {
@@ -516,21 +525,21 @@ The right side is evaluated with ''it'' bound to the left side's value (per elem
         doc: `Simple pipe.
 Evaluates the right side with ''it'' bound to the left side's value.
 .parent pipe_op`,
-        def: parseCombinator('op("|>")'),
+        def: parseCombinator('~operator="|>"'),
         run: makeFormFunc(normalPipeImpl),
     },
     filter_pipe: {
         doc: `Filter pipe.
 Keeps the elements the right side, evaluated with ''it'' bound to each element, is truthy for.
 .parent pipe_op`,
-        def: parseCombinator('op("|?>")'),
+        def: parseCombinator('~operator="|?>"'),
         run: makeFormFunc(filterPipeImpl),
     },
     map_pipe: {
         doc: `Map pipe.
 Evaluates the right side with ''it'' bound to each element, collecting the results into a new list.
 .parent pipe_op`,
-        def: parseCombinator('op("|*>")'),
+        def: parseCombinator('~operator="|*>"'),
         run: makeFormFunc(mapPipeImpl),
     },
     reduce_pipe: {
@@ -538,7 +547,8 @@ Evaluates the right side with ''it'' bound to each element, collecting the resul
 Folds the elements into an accumulator starting at the seed, evaluating the right side with ''_'' as the accumulator and ''it'' as each element.
 .parent pipe_op`,
         def: parseCombinator(
-            `(op("|+>") !2 op("punctuation", "[") &guard=()->exprs op("punctuation", "]"))`,
+            '(~operator="|+>" !2 ~punctuation="[" &guard=()->exprs ' +
+                '~punctuation="]")',
         ),
         run: makeFormFunc(reducePipeImpl),
     },
@@ -597,7 +607,8 @@ It nests to the right, so ''f g h'' is ''f(g(h))''; write ''f g, h'' for ''f(g, 
 ..associativity right
 ..parent assign_rev`,
         def: parseCombinator(
-            `rule(call, (blank_sameline@(assign_rev [(+implicit_args)]) | assign_rev))`,
+            "<call((blank_sameline@(assign_rev [(+implicit_args)]) | " +
+                "assign_rev))>",
         ),
     },
     implicit_args: {
@@ -607,7 +618,10 @@ It nests to the right, so ''f g h'' is ''f(g(h))''; write ''f g, h'' for ''f(g, 
         params: ["first", "rest"],
         // can't use joined() here since the first and second are different + there are lookahead assertions!
         def: parseCombinator(
-            `rule(args, (;@guard:() (?!strong_block) $first:(block_expr || kw_arg || splat_arg || rule(cascade, implicit_call)) (;(blank_sameline? comma blank_sameline?) (?!strong_block) ;@guard:() $rest:(block_expr || kw_arg || splat_arg || rule(cascade, implicit_call) || empty_arg))*))`,
+            "<args((;@guard:() (?!strong_block) $first:(block_expr || kw_arg || " +
+                "splat_arg || <cascade(implicit_call)>) (;(blank_sameline? comma " +
+                "blank_sameline?) (?!strong_block) ;@guard:() $rest:(block_expr || " +
+                "kw_arg || splat_arg || <cascade(implicit_call)> || empty_arg))*))>",
         ),
     },
     empty_arg: {
@@ -635,7 +649,7 @@ Only valid as a direct argument or collection item.
     kw: {
         doc: `The colon separating a keyword argument's name from its value.
 .parent kw_arg_op`,
-        def: parseCombinator('op(":")'),
+        def: parseCombinator('~operator=":"'),
     },
     // only valid as a direct argument to a call or collection
     splat_arg: {
@@ -647,12 +661,12 @@ Only valid as a direct argument or collection item.
     splat: {
         doc: `Spread of iterable into positional arguments.
 .parent splat_arg`,
-        def: parseCombinator('op("...")'),
+        def: parseCombinator('~operator="..."'),
     },
     splat_kw: {
         doc: `Spread of mapping into keyword arguments.
 .parent splat_arg`,
-        def: parseCombinator('op("...:")'),
+        def: parseCombinator('~operator="...:"'),
     },
 
     // left associative
@@ -664,7 +678,7 @@ Assigns the left side's value to the target on the right.
 ..associativity left
 ..parent assignment`,
         def: parseCombinator(
-            `rule(binary_op, assignment, >assign_rev_op, assign_rev, assignment, ())`,
+            "<binary_op(assignment, >assign_rev_op, assign_rev, assignment, ())>",
         ),
     },
     assign_rev_op: {
@@ -676,7 +690,7 @@ Assigns the left side's value to the target on the right.
         doc: `The reverse assignment operator.
 ''value -> target'' assigns value to target.
 .parent assign_rev_op`,
-        def: parseCombinator('op("->")'),
+        def: parseCombinator('~operator="->"'),
         run: makeFormFunc(assignRevImpl),
     },
 
@@ -689,7 +703,7 @@ The left side may be a destructuring pattern.
 ..associativity strongRight
 ..parent ternary`,
         def: parseCombinator(
-            "rule(binary_op, ternary, >assign_op, ternary, @assign_rhs:expr, ())",
+            "<binary_op(ternary, >assign_op, ternary, @assign_rhs:expr, ())>",
         ),
     },
     assign_op: {
@@ -703,14 +717,14 @@ The left side may be a destructuring pattern.
         doc: `Assignment evaluating to the original value of the target before it was assigned.
 .protocol set
 .parent assign_op`,
-        def: parseCombinator('op("<-")'),
+        def: parseCombinator('~operator="<-"'),
         run: makeFormFunc(oldAssignmentImpl),
     },
     normal_assign: {
         doc: `Assignment evaluating to the new value being assigned.
 .protocol set
 .parent assign_op`,
-        def: parseCombinator('op("=")'),
+        def: parseCombinator('~operator="="'),
         run: makeAugmentedAssignment("="),
     },
     // an augmented assignment is a base operator followed by =; each one
@@ -827,7 +841,8 @@ In ''a ||= b'', if a is falsy, evaluates b and assigns the result to a.
 ..parent logical`,
         // Allow block expressions inside ternaries.
         def: parseCombinator(
-            `blank@(logical op("?") !2 (block_expr || assignment) !2 op(":") (block_expr || ternary)) | logical`,
+            'blank@(logical ~operator="?" !2 (block_expr || assignment) !2 ' +
+                '~operator=":" (block_expr || ternary)) | logical',
         ),
         run: makeFormFunc(ternaryImpl),
     },
@@ -841,7 +856,8 @@ The result is the deciding operand, not a coerced boolean, and the other side is
 ..associativity left
 ..parent comparison`,
         def: parseCombinator(
-            `rule(binary_op, comparison, >logical_op, logical, comparison, (?!assign_op))`,
+            "<binary_op(comparison, >logical_op, logical, comparison, " +
+                "(?!assign_op))>",
         ),
     },
     logical_op: {
@@ -853,14 +869,14 @@ The result is the deciding operand, not a coerced boolean, and the other side is
         doc: `Logical and.
 The right side is evaluated only when the left is truthy, and the result is the deciding operand.
 .parent logical_op`,
-        def: parseCombinator('op("&&") | kw("operator", "and")'),
+        def: parseCombinator('~operator="&&" | %operator="and"'),
         run: makeLogicalMethod(true),
     },
     logical_or: {
         doc: `Logical or.
 The right side is evaluated only when the left is falsy, and the result is the deciding operand.
 .parent logical_op`,
-        def: parseCombinator('op("||") | kw("operator", "or")'),
+        def: parseCombinator('~operator="||" | %operator="or"'),
         run: makeLogicalMethod(false),
     },
 
@@ -886,37 +902,37 @@ The right side is evaluated only when the left is falsy, and the result is the d
         doc: `Equality.
 .protocol eq
 .parent comparison_op`,
-        def: parseCombinator('op("==")'),
+        def: parseCombinator('~operator="=="'),
     },
     not_equal: {
         doc: `Inequality.
 .protocol ne
 .parent comparison_op`,
-        def: parseCombinator('op("!=")'),
+        def: parseCombinator('~operator="!="'),
     },
     lte: {
         doc: `Less than or equal.
 .protocol le
 .parent comparison_op`,
-        def: parseCombinator('op("<=")'),
+        def: parseCombinator('~operator="<="'),
     },
     gte: {
         doc: `Greater than or equal.
 .protocol ge
 .parent comparison_op`,
-        def: parseCombinator('op(">=")'),
+        def: parseCombinator('~operator=">="'),
     },
     less: {
         doc: `Less than.
 .protocol lt
 .parent comparison_op`,
-        def: parseCombinator('op("<")'),
+        def: parseCombinator('~operator="<"'),
     },
     greater: {
         doc: `Greater than.
 .protocol gt
 .parent comparison_op`,
-        def: parseCombinator('op(">")'),
+        def: parseCombinator('~operator=">"'),
     },
 
     // left associative: x is P is a flipped call, P(x) -- the right
@@ -930,7 +946,8 @@ The right side is evaluated only when the left is falsy, and the result is the d
 ..associativity left
 ..parent containment`,
         def: parseCombinator(
-            `rule(binary_op, containment, >predicate_op, predicate, postfix, (?!assign_op))`,
+            "<binary_op(containment, >predicate_op, predicate, postfix, " +
+                "(?!assign_op))>",
         ),
     },
     predicate_op: {
@@ -941,15 +958,13 @@ The right side is evaluated only when the left is falsy, and the result is the d
     normal_predicate: {
         doc: `Normal predicate operator.
 .parent predicate_op`,
-        def: parseCombinator('kw("operator", "is")'),
+        def: parseCombinator('%operator="is"'),
         run: makeFormFunc(normalPredicateImpl),
     },
     inverted_predicate: {
         doc: `Negated predicate operator.
 .parent predicate_op`,
-        def: parseCombinator(
-            'blank@(kw("operator", "is") kw("operator", "not"))',
-        ),
+        def: parseCombinator('blank@(%operator="is" %operator="not")'),
         run: makeFormFunc(invertedPredicateImpl),
     },
 
@@ -962,7 +977,7 @@ Whether a needle is in a haystack, or a haystack has a needle.
 ..associativity none
 ..parent bitwise`,
         def: parseCombinator(
-            "rule(binary_op, bitwise, >containment_op, bitwise, bitwise, ())",
+            "<binary_op(bitwise, >containment_op, bitwise, bitwise, ())>",
         ),
     },
     containment_op: {
@@ -975,7 +990,7 @@ Whether a needle is in a haystack, or a haystack has a needle.
 Whether the left side is contained in the right side.
 .protocol contains
 .parent containment_op`,
-        def: parseCombinator('op("<:") | (;@guard:() kw("operator", "in"))'),
+        def: parseCombinator('~operator="<:" | (;@guard:() %operator="in")'),
         run: makeFormFunc(needleInHaystackImpl),
     },
     haystack_has_needle: {
@@ -983,7 +998,7 @@ Whether the left side is contained in the right side.
 Whether the right side is contained in the left side.
 .protocol contains
 .parent containment_op`,
-        def: parseCombinator('op(":>") | kw("operator", "has")'),
+        def: parseCombinator('~operator=":>" | %operator="has"'),
         run: makeFormFunc(haystackHasNeedleImpl),
     },
 
@@ -995,7 +1010,7 @@ Whether the right side is contained in the left side.
 ..associativity left
 ..parent bitshift`,
         def: parseCombinator(
-            `rule(binary_op, bitshift, >bitwise_op, bitwise, bitshift, (?!assign_op))`,
+            "<binary_op(bitshift, >bitwise_op, bitwise, bitshift, (?!assign_op))>",
         ),
     },
     bitwise_op: {
@@ -1007,21 +1022,21 @@ Whether the right side is contained in the left side.
         doc: `Bitwise and.
 .protocol and
 .parent bitwise_op`,
-        def: parseCombinator('op("&")'),
+        def: parseCombinator('~operator="&"'),
         run: makeBinaryMethod("and"),
     },
     bitwise_or: {
         doc: `Bitwise or.
 .protocol or
 .parent bitwise_op`,
-        def: parseCombinator('op("|")'),
+        def: parseCombinator('~operator="|"'),
         run: makeBinaryMethod("or"),
     },
     bitwise_xor: {
         doc: `Bitwise xor.
 .protocol xor
 .parent bitwise_op`,
-        def: parseCombinator('op("^")'),
+        def: parseCombinator('~operator="^"'),
         run: makeBinaryMethod("xor"),
     },
 
@@ -1033,7 +1048,7 @@ Whether the right side is contained in the left side.
 ..associativity left
 ..parent sum`,
         def: parseCombinator(
-            "rule(binary_op, sum, >bitshift_op, bitshift, sum, (?!assign_op))",
+            "<binary_op(sum, >bitshift_op, bitshift, sum, (?!assign_op))>",
         ),
     },
     bitshift_op: {
@@ -1045,14 +1060,14 @@ Whether the right side is contained in the left side.
         doc: `Shift left.
 .protocol shl
 .parent bitshift_op`,
-        def: parseCombinator('op("<<")'),
+        def: parseCombinator('~operator="<<"'),
         run: makeBinaryMethod("shl"),
     },
     shift_right: {
         doc: `Shift right.
 .protocol shr
 .parent bitshift_op`,
-        def: parseCombinator('op(">>")'),
+        def: parseCombinator('~operator=">>"'),
         run: makeBinaryMethod("shr"),
     },
 
@@ -1064,7 +1079,7 @@ Whether the right side is contained in the left side.
 ..associativity left
 ..parent term`,
         def: parseCombinator(
-            "rule(binary_op, term, >sum_op, sum, term, (?!assign_op))",
+            "<binary_op(term, >sum_op, sum, term, (?!assign_op))>",
         ),
     },
     sum_op: {
@@ -1076,14 +1091,14 @@ Whether the right side is contained in the left side.
         doc: `Add.
 .protocol add
 .parent sum_op`,
-        def: parseCombinator('op("+")'),
+        def: parseCombinator('~operator="+"'),
         run: makeBinaryMethod("add"),
     },
     sub: {
         doc: `Subtract.
 .protocol sub
 .parent sum_op`,
-        def: parseCombinator('op("-")'),
+        def: parseCombinator('~operator="-"'),
         run: makeBinaryMethod("sub"),
     },
 
@@ -1095,7 +1110,7 @@ Whether the right side is contained in the left side.
 ..associativity left
 ..parent factor`,
         def: parseCombinator(
-            "rule(binary_op, factor, >term_op, term, factor, (?!assign_op))",
+            "<binary_op(factor, >term_op, term, factor, (?!assign_op))>",
         ),
     },
     term_op: {
@@ -1107,35 +1122,35 @@ Whether the right side is contained in the left side.
         doc: `Multiply.
 .protocol mul
 .parent term_op`,
-        def: parseCombinator('op("*")'),
+        def: parseCombinator('~operator="*"'),
         run: makeBinaryMethod("mul"),
     },
     div: {
         doc: `Divide.
 .protocol div
 .parent term_op`,
-        def: parseCombinator('op("/")'),
+        def: parseCombinator('~operator="/"'),
         run: makeBinaryMethod("div"),
     },
     mod: {
         doc: `Modulo.
 .protocol mod
 .parent term_op`,
-        def: parseCombinator('op("%")'),
+        def: parseCombinator('~operator="%"'),
         run: makeBinaryMethod("mod"),
     },
     format: {
         doc: `The string formatting operator.
 .protocol format
 .parent term_op`,
-        def: parseCombinator('op("%%")'),
+        def: parseCombinator('~operator="%%"'),
         run: makeBinaryMethod("format"),
     },
     matmul: {
         doc: `The matrix multiplication operator.
 .protocol matmul
 .parent term_op`,
-        def: parseCombinator('op("@")'),
+        def: parseCombinator('~operator="@"'),
         run: makeBinaryMethod("matmul"),
     },
 
@@ -1147,7 +1162,7 @@ Whether the right side is contained in the left side.
 ..associativity right
 ..parent postfix`,
         def: parseCombinator(
-            `rule(binary_op, postfix, >factor_op, postfix, factor, (?!assign_op))`,
+            "<binary_op(postfix, >factor_op, postfix, factor, (?!assign_op))>",
         ),
     },
     factor_op: {
@@ -1159,7 +1174,7 @@ Whether the right side is contained in the left side.
         doc: `Exponentiation.
 .protocol pow
 .parent factor_op`,
-        def: parseCombinator('op("**")'),
+        def: parseCombinator('~operator="**"'),
         run: makeBinaryMethod("pow"),
     },
 
@@ -1176,7 +1191,7 @@ Whether the right side is contained in the left side.
         doc: `Normal function call with parentheses.
 .renamedto call
 .parent postfix`,
-        def: parseCombinator("rule(call_ish, rule(call, ()))"),
+        def: parseCombinator("<call_ish(<call(())>)>"),
     },
     null_call: {
         doc: `Null-aware function call.
@@ -1184,16 +1199,14 @@ Whether the right side is contained in the left side.
 When the callee is nullish, the arguments are not evaluated and the result is the nullish value.
 .parent postfix`,
         // (seq to keep null_dot from causing the output node from being called null_dot instead of maybe_call)
-        def: parseCombinator("rule(call_ish, rule(maybe_call, (null_dot,)))"),
+        def: parseCombinator("<call_ish(<maybe_call((null_dot,))>)>"),
     },
     construct_call: {
         doc: `Call a constructor.
 Constructs an instance of the callee.
 .renamedto construct
 .parent postfix`,
-        def: parseCombinator(
-            'rule(call_ish, rule(construct, op("punctuation", "::")))',
-        ),
+        def: parseCombinator('<call_ish(<construct(~punctuation="::")>)>'),
     },
     call_ish: {
         doc: `Parameterized rule to implement forms that look like an explicit function call.
@@ -1201,7 +1214,8 @@ Constructs an instance of the callee.
 .param sep - What to parse in between the callee and parenthesized arguments list.`,
         params: ["sep"],
         def: parseCombinator(
-            `<(blank@(postfix >$sep op("punctuation", "(") !2 explicit_args op("punctuation", ")")))`,
+            '<(blank@(postfix >$sep ~punctuation="(" !2 explicit_args ' +
+                '~punctuation=")"))',
         ),
     },
     explicit_args: {
@@ -1210,7 +1224,8 @@ Constructs an instance of the callee.
 .parent call_ish`,
         // empty args
         def: parseCombinator(
-            `rule(args, (&guard=()->(;ws_comma.(kw_arg || splat_arg || expr || empty_arg)+t) | seq()))`,
+            "<args((&guard=()->(;ws_comma.(kw_arg || splat_arg || expr || " +
+                "empty_arg)+t) | (,)))>",
         ),
     },
     param_args: {
@@ -1220,7 +1235,8 @@ Like [[explicit_args]], plus [[pattern_options]] so a destructuring or ''@member
 .parent fn`,
         // empty args
         def: parseCombinator(
-            `rule(args, (&guard=()->(;ws_comma.(kw_arg || pattern_options || splat_arg || expr || empty_arg)+t) | seq()))`,
+            "<args((&guard=()->(;ws_comma.(kw_arg || pattern_options || " +
+                "splat_arg || expr || empty_arg)+t) | (,)))>",
         ),
     },
     pattern_options: {
@@ -1256,13 +1272,13 @@ Each link reads a member of the value so far, with ''?.'' links short-circuiting
     dot: {
         doc: `Normal member access.
 .parent indexing`,
-        def: parseCombinator('op(".")'),
+        def: parseCombinator('~operator="."'),
     },
     null_dot: {
         doc: `Null-aware member access.
 The rest of the chain is skipped when the value is nullish.
 .parent indexing`,
-        def: parseCombinator('op("?.")'),
+        def: parseCombinator('~operator="?."'),
     },
 
     // what may follow a dot: a static key, an index, or a computed key
@@ -1322,45 +1338,45 @@ See [[quote]].
         doc: `A prefix operator that applies to an expression.
 .parent func_prefix`,
         def: parseCombinator(
-            `length
-            | rich_collection
-            | negate
-            | abs
-            | not
-            | bit_not
-            | quote
-            | unquote
-            | unquote_splicing
-            | ref
-            | deref`,
+            "length" +
+                " | rich_collection" +
+                " | negate" +
+                " | abs" +
+                " | not" +
+                " | bit_not" +
+                " | quote" +
+                " | unquote" +
+                " | unquote_splicing" +
+                " | ref" +
+                " | deref",
         ),
     },
     length: {
         doc: `Length of a collection.
 .protocol len
 .parent func_prefix_op`,
-        def: parseCombinator('op("#")'),
+        def: parseCombinator('~operator="#"'),
         run: makeFormFunc(lengthImpl),
     },
     rich_collection: {
         doc: `Rich collection.
 Transforms a list or object into a [[Set#core:builtins.__grammar__.rich_collection]] or [[Map#core:builtins.__grammar__.rich_collection]] respectively.
 .parent func_prefix_op`,
-        def: parseCombinator('op("%")'),
+        def: parseCombinator('~operator="%"'),
         run: makeFormFunc(richCollectionImpl),
     },
     negate: {
         doc: `Unary negation.
 .protocol neg
 .parent func_prefix_op`,
-        def: parseCombinator('op("-")'),
+        def: parseCombinator('~operator="-"'),
         run: makeFormFunc(negateImpl),
     },
     abs: {
         doc: `Unary absolute value.
 .protocol abs
 .parent func_prefix_op`,
-        def: parseCombinator('op("+")'),
+        def: parseCombinator('~operator="+"'),
         run: makeFormFunc(posImpl),
     },
     not: {
@@ -1368,35 +1384,35 @@ Transforms a list or object into a [[Set#core:builtins.__grammar__.rich_collecti
 Returns the inverse of the value's reported truthiness value.
 .protocol bool
 .parent func_prefix_op`,
-        def: parseCombinator('op("!")'),
+        def: parseCombinator('~operator="!"'),
         run: makeFormFunc(notImpl),
     },
     bit_not: {
         doc: `Bitwise negation.
 .protocol invert
 .parent func_prefix_op`,
-        def: parseCombinator('op("~")'),
+        def: parseCombinator('~operator="~"'),
         run: makeFormFunc(bitNotImpl),
     },
     quote: {
         doc: `Quoted expression.
 A name quotes to its own text; anything else quotes to a Block holding the form, which evaluates it in the environment the quote was written in when called, rather than evaluating the form now.
 .parent func_prefix_op`,
-        def: parseCombinator('op("`")'),
+        def: parseCombinator('~operator="`"'),
         run: makeFormFunc(quoteImpl),
     },
     unquote: {
         doc: `Unquote (for inside a [[quasiquote]]).
 The form is evaluated and its value spliced into the template.
 .parent func_prefix_op`,
-        def: parseCombinator('op("$")'),
+        def: parseCombinator('~operator="$"'),
         run: makeFormFunc(unquoteImpl),
     },
     unquote_splicing: {
         doc: `Unquote-splicing (for inside a [[quasiquote]]).
 The form evaluates to a list of items, spliced into the template in place.
 .parent func_prefix_op`,
-        def: parseCombinator('op("$.")'),
+        def: parseCombinator('~operator="$."'),
         run: makeFormFunc(unquoteSplicingImpl),
     },
     // never produced by parsing: the synthetic form an unquote's value is
@@ -1412,7 +1428,7 @@ Never produced by parsing.
     reader_macro: {
         doc: `TeX-style reader macro.
 ''\\name'' followed by whatever syntax the macro's rule defines.
-New reader macros should be added as an alternative of [[some_reader_macro]] of the form ''seq(ignored(kw("keyword", name)), ...)'', with the ''...'' containing the actual grammar of what is to be parsed next (see [[register_reader_macro#core:grammar.register_reader_macro]]).
+New reader macros should be added as an alternative of [[some_reader_macro]] of the form ''(;(%keyword=name) ...)'', with the ''...'' containing the actual grammar of what is to be parsed next (see [[register_reader_macro#core:grammar.register_reader_macro]]).
 .parent atom`,
         def: parseCombinator('#reader_macro=(;"\\\\" some_reader_macro)'),
         run: makeFormFunc(readerMacroImpl),
@@ -1431,7 +1447,8 @@ Bare ''@'' is the receiver of the enclosing method itself; ''@name'' (no space a
         // Adjacency is expressed by putting no blank rule between the
         // tokens: seq() matches its items back to back, unlike ssep().
         def: parseCombinator(
-            `(op("@") (blank_sameline? option blank_sameline? member | par_exp | name)?)`,
+            '(~operator="@" (blank_sameline? option blank_sameline? member | ' +
+                "par_exp | name)?)",
         ),
         run: makeFormFunc(thisImpl),
     },
@@ -1444,7 +1461,8 @@ Infix ''^'' between two operands is [[bitwise_xor]], not this.
 In a parameter list, ''^name'' instead marks a block parameter, which binds the argument's form as a block (see [[fn]]).
 .parent atom`,
         def: parseCombinator(
-            `(op("^") (blank_sameline? option blank_sameline? member | par_exp | name)?)`,
+            '(~operator="^" (blank_sameline? option blank_sameline? member | ' +
+                "par_exp | name)?)",
         ),
         run: makeFormFunc(superOrBlockImpl),
     },
@@ -1453,7 +1471,7 @@ In a parameter list, ''^name'' instead marks a block parameter, which binds the 
 Returns a reference to an assignable slot, such as a variable, member, or item.
 It can be read, assigned, and deleted through the reference object.
 .parent func_prefix_op`,
-        def: parseCombinator('op("&")'),
+        def: parseCombinator('~operator="&"'),
         run: makeFormFunc(refImpl),
     },
     deref: {
@@ -1461,7 +1479,7 @@ It can be read, assigned, and deleted through the reference object.
 Reads the value it points at.
 .protocol get
 .parent func_prefix_op`,
-        def: parseCombinator('op("*")'),
+        def: parseCombinator('~operator="*"'),
         run: makeFormFunc(derefImpl),
     },
 
@@ -1474,20 +1492,20 @@ Reads the value it points at.
         doc: `Turn the name into an interned symbol.
 See [''Symbol.for''](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Symbol/for).
 .parent member_prefix_op`,
-        def: parseCombinator('op(":")'),
+        def: parseCombinator('~operator=":"'),
         run: makeFormFunc(symImpl),
     },
     unique_sym: {
         doc: `Turns the name into an non-interned symbol.
 See [''Symbol()''](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Symbol/Symbol), as opposed to [[sym]].
 .parent member_prefix_op`,
-        def: parseCombinator('op("::")'),
+        def: parseCombinator('~operator="::"'),
         run: makeFormFunc(uniqueSymImpl),
     },
     option: {
         doc: `Access a named option given by a parameter.
 .parent member_prefix_op`,
-        def: parseCombinator('(op(".") (?!number))'), // check to fix ".5" from parsing as an option
+        def: parseCombinator('(~operator="." (?!number))'), // check to fix ".5" from parsing as an option
         run: makeFormFunc(optionImpl),
     },
 
@@ -1496,18 +1514,18 @@ See [''Symbol()''](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Refer
         doc: `A literal expression, or an expression that can stand-in for a literal.
 .parent primary`,
         def: parseCombinator(
-            `| number
-            | string
-            | <regex>
-            | boolean
-            | collection
-            | quasiquote
-            | reader_macro
-            | par_exp
-            | this
-            | super_or_block
-            | name
-            | strong_block`,
+            "| number" +
+                " | string" +
+                " | <regex>" +
+                " | boolean" +
+                " | collection" +
+                " | quasiquote" +
+                " | reader_macro" +
+                " | par_exp" +
+                " | this" +
+                " | super_or_block" +
+                " | name" +
+                " | strong_block",
         ),
     },
     number: {
@@ -1615,12 +1633,12 @@ The character after the backslash, as it was written.
         doc: `A rich string.
 .parent string`,
         def: parseCombinator(
-            `(
-                ;#string="\\""
-                !2
-                (#escape=(;/\\\\(?!\\()/ !2 i_escape) | i_interpolation | i_body)*
-                ;#string="\\""
-            )`,
+            "(" +
+                ' ;#string="\\""' +
+                " !2" +
+                " (#escape=(;/\\\\(?!\\()/ !2 i_escape) | i_interpolation | i_body)*" +
+                ' ;#string="\\""' +
+                " )",
         ),
         run: makeFormFunc(stringValue),
         literal: true,
@@ -1711,7 +1729,7 @@ Same syntax and flags as Javascript.
         doc: `The true literal.
 .parent boolean`,
         def: parseCombinator(
-            `kw("boolean", "true", "True", "TRUE", "on", "On", "ON", "yes", "Yes", "YES")`,
+            '%boolean="true"/"True"/"TRUE"/"on"/"On"/"ON"/"yes"/"Yes"/"YES"',
         ),
         literal: true,
     },
@@ -1719,7 +1737,7 @@ Same syntax and flags as Javascript.
         doc: `The false literal.
 .parent boolean`,
         def: parseCombinator(
-            `kw("boolean", "false", "False", "FALSE", "off", "Off", "OFF", "no", "No", "NO")`,
+            '%boolean="false"/"False"/"FALSE"/"off"/"Off"/"OFF"/"no"/"No"/"NO"',
         ),
         literal: true,
     },
@@ -1728,12 +1746,12 @@ Same syntax and flags as Javascript.
 see [[rich_collection]]
 .parent atom`,
         def: parseCombinator(
-            `blank@(
-                op("punctuation", "[")
-                !2
-                &guard=()->(empty_collection | ;ws_comma.collection_item+t)
-                op("punctuation", "]")
-            )`,
+            "blank@(" +
+                ' ~punctuation="["' +
+                " !2" +
+                " &guard=()->(empty_collection | ;ws_comma.collection_item+t)" +
+                ' ~punctuation="]"' +
+                " )",
         ),
         run: makeFormFunc(collectionValue),
         destructure: makeDestructureFunc(collectionDestructure),
@@ -1758,7 +1776,7 @@ see [[rich_collection]]
     empty_map: {
         doc: `Inside of an empty map literal.
 .parent empty_collection`,
-        def: parseCombinator('op(":")'),
+        def: parseCombinator('~operator=":"'),
     },
     collection_item: {
         doc: `One item of a collection literal.
@@ -1775,12 +1793,12 @@ This is the namesake of Backolon.
 .parent collection`,
         // Make sure this isn't a normal kw entry (where something is after the colon).
         def: parseCombinator(
-            `blank@(
-                ;quote
-                (indexing | par_exp)
-                op(":")
-                ;(?=blank? (comma | op("punctuation", "]")))
-            )`,
+            "blank@(" +
+                " ;quote" +
+                " (indexing | par_exp)" +
+                ' ~operator=":"' +
+                ' ;(?=blank? (comma | ~punctuation="]"))' +
+                " )",
         ),
     },
     quasiquote: {
@@ -1788,7 +1806,8 @@ This is the namesake of Backolon.
 Returns a template Block holding the forms, with ''$'' [[unquote]]s evaluated and spliced in during construction of the block.
 .parent atom`,
         def: parseCombinator(
-            `#quoted=(blank@(op("punctuation", "{") !2 &guard=()->exprs op("punctuation", "}")))`,
+            '#quoted=(blank@(~punctuation="{" !2 &guard=()->exprs ' +
+                '~punctuation="}"))',
         ),
         run: makeFormFunc(quasiquoteImpl),
     },
@@ -1797,7 +1816,7 @@ Returns a template Block holding the forms, with ''$'' [[unquote]]s evaluated an
 Can contain multiple statements. Its value is the last expression's value, similar to [[do]].
 .parent atom`,
         def: parseCombinator(
-            `blank@(op("punctuation", "(") !2 &guard=()->exprs op("punctuation", ")"))`,
+            'blank@(~punctuation="(" !2 &guard=()->exprs ~punctuation=")")',
         ),
         run: makeFormFunc(function* (ctx, node) {
             return new TailCall(node.children![0]!, ctx.env, ctx);
@@ -1842,7 +1861,7 @@ export const all_tags = new Set(
             [] as string[],
         ),
 );
-console.log({ all_tags });
-objectEntries(backolonGrammar).forEach(([rule, g]) => {
-    console.log(`${rule}: ${describeCombinator(Array.isArray(g) ? g[1] : g)}`);
-});
+// console.log({ all_tags });
+// objectEntries(backolonGrammar).forEach(([rule, g]) => {
+//     console.log(`${rule}: ${describeCombinator(g.def)}`);
+// });
