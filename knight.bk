@@ -1,3 +1,4 @@
+#! /usr/bin/env bunx github:@r47onfire/backolon
 let g = use import "core:grammar"
 
 let k = g.Grammar::()
