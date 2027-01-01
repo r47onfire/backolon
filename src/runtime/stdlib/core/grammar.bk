@@ -55,6 +55,7 @@ grammar().metagrammar_primary = [
         if name == "op" then return op "operator", arg
         if name == "lit" then return lit arg
         if name == "rule" then return rule arg
+        if name == "regex" then return regex arg
         fail "unknown combinator call \(name)(...)"
     end
 ]

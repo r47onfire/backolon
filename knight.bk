@@ -1,0 +1,18 @@
+let g = use import "core:grammar"
+
+let m = g.grammar()
+
+## define the grammar
+
+m.k_program = \rule{k_blank k_expr k_blank}
+m.k_expr = \rule{k_blank ("(" k_expr ")" | k_bare_expr) k_blank}
+m.k_blank = \rule{ignored(regex('\s*|#[^\n]+\n/'))}
+m.k_bare_expr = \rule{
+      k_atom
+    | k_nullary
+    | k_unary k_expr
+    | k_binary k_expr k_expr
+    | k_ternary k_expr k_expr k_expr
+    | k_quaternary k_expr k_expr k_expr k_expr
+}
+m.k_atom = \rule{k_identifier | k_integer | k_string}
