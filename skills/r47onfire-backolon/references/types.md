@@ -124,6 +124,9 @@ programs can add their own keys by declaration merging.
 - `backolon.eval.recursion_limit: []`
 - `backolon.eval.step_limit: [limit: number]`
 - `backolon.syntax.unparsed: [node: CSTNode<any>]`
+- `backolon.syntax.unexpected_eof: [expected: string, node: CSTNode<any>]`
+- `backolon.syntax.trailing: [found: string, node: CSTNode<any>]`
+- `backolon.syntax.expected: [expected: string, node: CSTNode<any>]`
 - `backolon.syntax.fatal: [message: string, node: CSTNode<any>]`
 - `backolon.eval.ellipsis_truthiness: []`
 - `backolon.eval.not_implemented_truthiness: []`
@@ -367,13 +370,5 @@ A value whose items can be read and written with `x.(key)` access.
 by `repr()`. Either a plain boolean, or a zero-argument method returning
 one, for types where boringness depends on the instance (interned symbols
 are boring, uninterned ones are not). The default on Object.prototype is
-false, so values are not considered boring until they explicitly opt in.
-
-### `Stringable`
-A value that can turn itself into a string, e.g. for interpolation.
-**Properties:**
-- `__str__: Callable<Signature<[], never, [], never>, string>`
-
-### `HasRepr`
 
 <!-- truncated -->

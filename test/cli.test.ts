@@ -225,9 +225,11 @@ describe("cli", () => {
             'let g = import "core:grammar"\nprint(g.parse("1 +", "expr"))',
         ]);
         expect(parsed.status).toBe(1);
-        expect(parsed.stderr).toContain("SyntaxError: syntax error");
-        expect(parsed.stderr).toMatch(/grammar:\d+:1:2/);
-        expect(parsed.stderr).toContain("1 +\n ^^");
+        expect(parsed.stderr).toContain(
+            'SyntaxError: expected end of input, found "+"',
+        );
+        expect(parsed.stderr).toMatch(/grammar:\d+:1:3/);
+        expect(parsed.stderr).toContain("1 +\n  ^");
         // and evaluating a g.parse tree keeps its source for tracebacks
         const tree = run([
             "-c",

@@ -44,6 +44,7 @@ import {
 } from "@r47onfire/nebula";
 import { condenseCST } from "@r47onfire/nebula/compile";
 import { isArray, last } from "lib0/array";
+import { stringify } from "lib0/json";
 import { keys } from "lib0/object";
 import {
     BSyntaxError,
@@ -733,32 +734,63 @@ function* parseWith(
             new RuntimeError("backolon.grammar.no_such_rule", [ruleName]),
         );
     const filename = ctx.task.vm.registerAnonymousSource("grammar", source);
-    const syntaxError = (bad: CSTNode<any>) => {
+    const positionAt = (offset: number) => {
+        const before = source.slice(0, offset);
+        const line = before.split("\n").length - 1;
+        return { line, col: offset - (before.lastIndexOf("\n") + 1) };
+    };
+    const pointSpan = (offset: number) => {
+        const { line, col } = positionAt(offset);
+        return new Span(filename, offset, offset, line, col, line, col);
+    };
+    const syntaxError = (bad: CSTNode<any>, trailing?: string) => {
         // A recovery node can span everything consumed before the failure
         // (a whole Knight program, say); pointing at its first line would
         // point at the start of the input, so a multi-line span frames
-        // its end, where parsing actually got stuck.
+        // its end, where parsing actually got stuck. At end of input that
+        // end is often a blank line after a trailing newline, so frame
+        // the end of the last non-whitespace text instead.
         const { span } = bad;
-        const frame =
-            span.endLine === span.startLine
-                ? span
-                : new Span(
-                      filename,
-                      span.end,
-                      span.end,
-                      span.endLine,
-                      span.endCol,
-                      span.endLine,
-                      span.endCol,
-                  );
-        return handleError(
-            ctx.addTraceback(ruleName, frame, StackEntryKind.SYNTAX),
+        const trimmedEnd = source.trimEnd().length;
+        const atEof = trailing === undefined && span.end >= trimmedEnd;
+        const frame = atEof
+            ? pointSpan(trimmedEnd)
+            : span.endLine === span.startLine
+              ? span
+              : pointSpan(span.end);
+        let expected: string | undefined;
+        if (bad.errorExpected && bad.errorExpected.op !== "die") {
+            try {
+                expected = describeCombinator(bad.errorExpected);
+            } catch {
+                expected = undefined;
+            }
+        }
+        const error =
             bad.errorExpected?.op === "die"
                 ? new BSyntaxError("backolon.syntax.fatal", [
                       (bad.errorExpected as any).message,
                       bad,
                   ])
-                : new BSyntaxError("backolon.syntax.unparsed", [bad]),
+                : trailing !== undefined
+                  ? new BSyntaxError("backolon.syntax.trailing", [
+                        trailing,
+                        bad,
+                    ])
+                  : atEof
+                    ? new BSyntaxError("backolon.syntax.unexpected_eof", [
+                          expected ?? "more input",
+                          bad,
+                      ])
+                    : expected !== undefined
+                      ? new BSyntaxError("backolon.syntax.expected", [
+                            expected,
+                            bad,
+                        ])
+                      : new BSyntaxError("backolon.syntax.unparsed", [bad]);
+        return handleError(
+            ctx.addTraceback(ruleName, frame, StackEntryKind.SYNTAX),
+            error,
         );
     };
     let form: CSTNode<any>;
@@ -809,25 +841,34 @@ function* parseWith(
     }
     // Trailing text first: where parsing stopped is a better pointer
     // than a recovery node spanning the consumed prefix before it.
-    if (form.span.end < source.length) {
-        const { span } = form;
+    // Whitespace alone after the form is not trailing text.
+    const tail = source.slice(form.span.end);
+    const tailText = tail.trim();
+    if (tailText) {
+        const begin = form.span.end + (tail.length - tail.trimStart().length);
+        const end = source.trimEnd().length;
+        const start = positionAt(begin);
+        const finish = positionAt(end);
+        const found =
+            tailText.length > 40 ? tailText.slice(0, 37) + "..." : tailText;
         return yield* syntaxError(
             new CSTNode(
                 new Span(
                     filename,
-                    span.end,
-                    source.length,
-                    span.endLine,
-                    span.endCol,
-                    span.endLine,
-                    span.endCol + (source.length - span.end),
+                    begin,
+                    end,
+                    start.line,
+                    start.col,
+                    finish.line,
+                    finish.col,
                 ),
                 "BAD",
                 [],
                 false,
                 null,
-                source.slice(span.end),
+                source.slice(begin, end),
             ),
+            stringify(found),
         );
     }
     const bad = findBad(form);

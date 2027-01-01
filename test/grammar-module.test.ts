@@ -123,13 +123,13 @@ testTest(
         for (const [name, src, message] of [
             [
                 "parse-bad.bk",
-                'g.parse("1 +", "expr")',
-                "backolon.syntax.unparsed",
+                'g.parse("(1 +", "expr")',
+                "backolon.syntax.unexpected_eof",
             ],
             [
                 "parse-trailing.bk",
                 'g.parse("1 2", "int")',
-                "backolon.syntax.unparsed",
+                "backolon.syntax.trailing",
             ],
             [
                 "parse-norule.bk",
@@ -233,45 +233,82 @@ testTest(test, "Grammar from entries, describe round-trip", async (vm) => {
     ).rejects.toThrow("backolon.grammar.no_such_rule");
 });
 
+testTest(test, "invalid input points into the parsed text", async (vm) => {
+    let error: any;
+    try {
+        await runMain(
+            vm,
+            "knight-invalid.bk",
+            KNIGHT + '\nlet tree = kg.parse("+ foo ) bar", "k_expr")',
+        );
+    } catch (e) {
+        error = e;
+    }
+    expect(error?.message).toBe("backolon.syntax.trailing");
+    expect(error?.offense[0]).toBe('"bar"');
+    const frame = LinkedList_toArray(error.traceback).find(
+        (node: any) => node.leaf,
+    ) as any;
+    expect(frame.location.file.href).toMatch(/^grammar:\d+$/);
+    // recorded on the VM, keyed by href: a reconstructed span naming
+    // the same href (a different URL object) finds the same source
+    expect(vm.sources[frame.location.file.href]).toBe("+ foo ) bar");
+    const { begin, end, startLine, startCol, endLine, endCol } = frame.location;
+    const snippet = sourceSnippet(
+        vm.sources,
+        new Span(
+            new URL(frame.location.file.href),
+            begin,
+            end,
+            startLine,
+            startCol,
+            endLine,
+            endCol,
+        ),
+    );
+    expect(snippet?.line).toBe("+ foo ) bar");
+    expect(snippet?.carets).toContain("^");
+    // the caret sits under the unconsumed tail, not the start
+    expect(snippet!.carets.indexOf("^")).toBeGreaterThan(0);
+});
+
 testTest(
     test,
-    "invalid input points into the parsed text",
+    "unexpected EOF and trailing text name what was expected",
     async (vm) => {
-        let error: any;
-        try {
-            await runMain(
-                vm,
-                "knight-invalid.bk",
-                KNIGHT + '\nlet tree = kg.parse("+ foo ) bar", "k_expr")',
-            );
-        } catch (e) {
-            error = e;
-        }
-        expect(error?.message).toBe("backolon.syntax.unparsed");
-        const frame = LinkedList_toArray(error.traceback).find(
-            (node: any) => node.leaf,
-        ) as any;
-        expect(frame.location.file.href).toMatch(/^grammar:\d+$/);
-        // recorded on the VM, keyed by href: a reconstructed span naming
-        // the same href (a different URL object) finds the same source
-        expect(vm.sources[frame.location.file.href]).toBe("+ foo ) bar");
-        const { begin, end, startLine, startCol, endLine, endCol } =
-            frame.location;
-        const snippet = sourceSnippet(
-            vm.sources,
-            new Span(
-                new URL(frame.location.file.href),
-                begin,
-                end,
-                startLine,
-                startCol,
-                endLine,
-                endCol,
-            ),
+        const grab = async (name: string, src: string) => {
+            let error: any;
+            try {
+                await runMain(vm, name, KNIGHT + src);
+            } catch (e) {
+                error = e;
+            }
+            const frame = LinkedList_toArray(error.traceback).find(
+                (node: any) => node.leaf,
+            ) as any;
+            return {
+                error,
+                frame,
+                snippet: sourceSnippet(vm.sources, frame.location),
+            };
+        };
+        // EOF after a trailing newline frames the last line with text,
+        // caret at its end, not the blank final line
+        const eof = await grab(
+            "knight-eof.bk",
+            '\nlet tree = kg.parse("+ foo\\n", "k_expr")',
         );
-        expect(snippet?.line).toBe("+ foo ) bar");
-        expect(snippet?.carets).toContain("^");
-        // the caret sits under the unconsumed tail, not the start
-        expect(snippet!.carets.indexOf("^")).toBeGreaterThan(0);
+        expect(eof.error?.message).toBe("backolon.syntax.unexpected_eof");
+        expect(eof.error?.offense[0]).toBeTruthy();
+        expect(eof.snippet?.line).toBe("+ foo");
+        expect(eof.snippet?.carets).toBe("     ^");
+        const trailing = await grab(
+            "knight-trailing.bk",
+            '\nlet tree = kg.parse("foo bar", "k_expr")',
+        );
+        expect(trailing.error?.message).toBe("backolon.syntax.trailing");
+        expect(trailing.error?.offense[0]).toBe('"bar"');
+        expect(trailing.snippet?.line).toBe("foo bar");
+        expect(trailing.snippet?.carets).toBe("    ^^^");
     },
 );

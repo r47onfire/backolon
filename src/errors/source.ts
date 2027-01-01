@@ -18,8 +18,22 @@ export const sourceSnippet = (
 ): { line: string; carets: string } | undefined => {
     const text = sources[location.file.href];
     if (text === undefined) return undefined;
-    const line = text.split("\n")[location.startLine];
+    const lines = text.split("\n");
+    let line = lines[location.startLine];
     if (line === undefined) return undefined;
+    // A span at end of input after a trailing newline points at a blank
+    // final line; show the last line with text, caret at its end, instead.
+    if (line === "" && location.startCol === 0 && location.startLine > 0) {
+        for (let i = location.startLine - 1; i >= 0; i--) {
+            if (lines[i]!.trim()) {
+                line = lines[i]!;
+                return {
+                    line,
+                    carets: " ".repeat(line.length) + "^",
+                };
+            }
+        }
+    }
     const end =
         location.endLine === location.startLine ? location.endCol : line.length;
     const prefix = line.slice(0, location.startCol).replace(/[^\t]/g, " ");

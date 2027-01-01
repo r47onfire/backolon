@@ -68,6 +68,9 @@ export interface BackolonErrorArgs {
     "backolon.eval.recursion_limit": [];
     "backolon.eval.step_limit": [limit: number];
     "backolon.syntax.unparsed": [node: CSTNode<any>];
+    "backolon.syntax.unexpected_eof": [expected: string, node: CSTNode<any>];
+    "backolon.syntax.trailing": [found: string, node: CSTNode<any>];
+    "backolon.syntax.expected": [expected: string, node: CSTNode<any>];
     "backolon.syntax.fatal": [message: string, node: CSTNode<any>];
     "backolon.eval.ellipsis_truthiness": [];
     "backolon.eval.not_implemented_truthiness": [];
@@ -225,6 +228,9 @@ export const english: NestedCatalog<BackolonKey> = {
         },
         syntax: {
             unparsed: "syntax error",
+            unexpected_eof: "unexpected end of input, expected {0}",
+            trailing: "expected end of input, found {0}",
+            expected: "syntax error, expected {0}",
             fatal: "{0}",
         },
         string: {

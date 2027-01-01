@@ -552,12 +552,15 @@ describe("LazyBuiltinModule", () => {
     test("body runs on first import, once", () => {
         const vm = makeVMWithBuiltins();
         let calls = 0;
-        const mod = moduleHelper(vm, "core:lazy", { native: 41 }, {}, () => {
-            calls++;
-            return parseSource(
-                'let answer = native + 1\nlet double = fn(x)\n    "Doubles x."\n    x * 2\nend\nexport [`answer:, `double:]',
-            );
-        });
+        const source = () =>
+            'let answer = native + 1\nlet double = fn(x)\n    "Doubles x."\n    x * 2\nend\nexport [`answer:, `double:]';
+        const mod = moduleHelper(vm, "core:lazy", { native: 41 }, {}, [
+            () => {
+                calls++;
+                return parseSource(source());
+            },
+            source,
+        ]);
         expect(mod).toBeInstanceOf(LazyBuiltinModule);
         expect(mod.loaded).toBeFalse();
         expect(calls).toBe(0);
@@ -576,9 +579,11 @@ describe("LazyBuiltinModule", () => {
 
     test("pure Backolon module: empty natives", () => {
         const vm = makeVMWithBuiltins();
-        const mod = moduleHelper(vm, "core:pure", {}, {}, () =>
-            parseSource("let greeting = 'hello'\nexport greeting"),
-        );
+        const source = () => "let greeting = 'hello'\nexport greeting";
+        const mod = moduleHelper(vm, "core:pure", {}, {}, [
+            () => parseSource(source()),
+            source,
+        ]);
         expect(mod.loaded).toBeFalse();
         expect(evalIn(vm, 'import("core:pure").greeting')).toBe("hello");
         expect(mod.loaded).toBeTrue();
@@ -593,9 +598,11 @@ describe("LazyBuiltinModule", () => {
 
     test("body importing itself is a circular import", () => {
         const vm = makeVMWithBuiltins();
-        const mod = moduleHelper(vm, "core:selfish", {}, {}, () =>
-            parseSource('let me = import("core:selfish")'),
-        );
+        const source = () => 'let me = import("core:selfish")';
+        const mod = moduleHelper(vm, "core:selfish", {}, {}, [
+            () => parseSource(source()),
+            source,
+        ]);
         expect(() => evalIn(vm, 'import("core:selfish")')).toThrow();
         expect(mod.loaded).toBeFalse();
     });
@@ -603,14 +610,17 @@ describe("LazyBuiltinModule", () => {
     test("error in body propagates and a later import retries", () => {
         const vm = makeVMWithBuiltins();
         let calls = 0;
-        const mod = moduleHelper(vm, "core:flaky", {}, {}, () => {
-            calls++;
-            return parseSource(
-                calls === 1
-                    ? "let x = 1\nthrow ValueError::()"
-                    : "let x = 2\nexport x",
-            );
-        });
+        const source = () =>
+            calls === 1
+                ? "let x = 1\nthrow ValueError::()"
+                : "let x = 2\nexport x";
+        const mod = moduleHelper(vm, "core:flaky", {}, {}, [
+            () => {
+                calls++;
+                return parseSource(source());
+            },
+            source,
+        ]);
         expect(() => evalIn(vm, 'import "core:flaky"')).toThrow();
         expect(mod.loaded).toBeFalse();
         expect(evalIn(vm, 'import("core:flaky").x')).toBe(2);
