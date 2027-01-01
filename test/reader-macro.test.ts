@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { BackolonVM } from "../src";
+import { BackolonVM, BSyntaxError } from "../src";
 import { evalIn, testTest, vfs } from "./utils";
 
 const runMain = async (vm: BackolonVM, name: string, src: string) => {
@@ -22,7 +22,7 @@ describe("reader macros", () => {
             } catch (e) {
                 error = e;
             }
-            expect(error?.name).toBe("BSyntaxError");
+            expect(error).toBeInstanceOf(BSyntaxError);
             expect(error?.message).toBe("backolon.syntax.fatal");
             expect(error?.offense[0]).toBe("unknown reader macro");
             // frame spans the backslash where the macro name was expected
