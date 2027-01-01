@@ -1,4 +1,4 @@
-#! /usr/bin/env bunx github:@r47onfire/backolon
+#! /usr/bin/env bunx github:r47onfire/backolon
 let g = use import "core:grammar"
 
 let k = g.Grammar::()
@@ -9,9 +9,9 @@ let kr = k.rules
 let kk = fn(name)
     "Helper for Knight keyword, where only a prefix is required"
     if /[A-Z]/.test name.0
-        g.kw("keyword", ...(range #name |*> name.slice 0, it + 1))
+        g.kw "keyword", ...(range #name |*> name.slice 0, it + 1)
     else
-        g.op("operator", name)
+        g.op "operator", name
     end
 end
 

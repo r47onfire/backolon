@@ -7,7 +7,7 @@
     "keywords": [],
     "author": "dragoncoder047",
     "bin": {
-        "backolon": "dist/cli.js"
+        "backolon": "src/cli.ts"
     },
     "exports": {
         ".": {

@@ -1,8 +1,9 @@
 #!/usr/bin/env bun
 /**
  * The `backolon` command-line entrypoint: run a file, a `-c`/`-e` string, or
- * standard input, python-style. Built to `dist/cli.js` (the package's `bin`);
- * not part of the library API.
+ * standard input, python-style. The package `bin` points here directly, so
+ * `bunx github:r47onfire/backolon` works without a prepare build (dist/cli.js
+ * is also built for bundling); not part of the library API.
  */
 import { LinkedList_toArray } from "@r47onfire/game-math";
 import { format } from "@r47onfire/lyra";
