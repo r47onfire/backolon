@@ -129,7 +129,7 @@ let cst = k.parse test, "program"
 
 let toAST = fn(top)
     let recur = fn(cst)
-        if cst.errorExpected then [cst.type, g.describeCombinator(cst.errorExpected), cst.span.end, cst.text]
+        if cst.errorExpected then [cst.type, g.describe_combinator(cst.errorExpected), cst.span.end, cst.text]
         else if cst.type then [cst.type, ...(cst.children |*> recur it)]
         else cst.text or void
     end
