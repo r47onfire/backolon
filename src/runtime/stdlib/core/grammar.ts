@@ -775,20 +775,9 @@ function* parseWith(
             );
         throw e;
     }
-    const bad = findBad(form);
-    if (bad)
-        return yield* handleError(
-            ctx,
-            bad.errorExpected?.op === "die"
-                ? new BSyntaxError("backolon.syntax.fatal", [
-                      (bad.errorExpected as any).message,
-                      bad,
-                  ])
-                : new BSyntaxError("backolon.syntax.unparsed", [bad]),
-        );
     if (form.span.end < source.length) {
         const { span } = form;
-        const rest = new CSTNode(
+        form = new CSTNode(
             new Span(
                 filename,
                 span.end,
@@ -803,10 +792,6 @@ function* parseWith(
             false,
             null,
             source.slice(span.end),
-        );
-        return yield* handleError(
-            ctx,
-            new BSyntaxError("backolon.syntax.unparsed", [rest]),
         );
     }
     return form;
