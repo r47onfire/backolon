@@ -1,18 +1,123 @@
 let g = use import "core:grammar"
 
-let m = g.grammar()
+let k = g.Grammar::()
+let kr = k.rules
 
 ## define the grammar
 
-m.k_program = \rule{k_blank k_expr k_blank}
-m.k_expr = \rule{k_blank ("(" k_expr ")" | k_bare_expr) k_blank}
-m.k_blank = \rule{;/\s*|#[^\n]+\n/}
-m.k_bare_expr = \rule{
-    | k_atom
-    | k_nullary
-    | k_unary k_expr
-    | k_binary k_expr k_expr
-    | k_ternary k_expr k_expr k_expr
-    | k_quaternary k_expr k_expr k_expr k_expr
+let kk = fn(name)
+    "Helper for Knight keyword, where only a prefix is required"
+    g.kw("keyword", ...(range #name |*> name.slice 0, it + 1))
+end
+
+kr.program = \rule{blank expr blank}
+kr.expr = \rule{blank ("(" expr ")" | bare_expr) blank}
+kr.blank = \rule{;/\s*|#[^\n]+\n/}
+kr.bare_expr = \rule{
+    | atom
+    | nullary ## cSpell: ignore nullary
+    | unary expr
+    | binary expr expr
+    | ternary expr expr expr
+    | quaternary expr expr expr expr
 }
-m.k_atom = \rule{k_identifier | k_integer | k_string}
+kr.atom = \rule{identifier | integer | string}
+kr.identifier = \rule{/[\p{Ll}\p{Nd}_]+/u}
+kr.integer = \rule{/\d+/}
+kr.string = \rule{/'[^']*'|"[^"]*"/}
+
+kr.nullary = \rule{
+    | emptylist
+    | true
+    | false
+    | null
+    | prompt
+    | random
+}
+kr.emptylist = kk "@"
+kr.true = kk "TRUE"
+kr.false = kk "FALSE"
+kr.null = kk "NULL"
+kr.prompt = kk "PROMPT"
+kr.random = kk "RANDOM"
+
+kr.unary = \rule{
+    | id
+    | not
+    | to_int
+    | nested
+    | head
+    | tail
+    | block
+    | call
+    | quit
+    | dump
+    | output
+    | length
+    | ascii
+}
+kr.id = kk ":"
+kr.not = kk "!"
+kr.to_int = kk "~"
+kr.nested = kk ","
+kr.head = kk "["
+kr.tail = kk "]"
+kr.block = kk "BLOCK"
+kr.call = kk "CALL"
+kr.quit = kk "QUIT"
+kr.dump = kk "DUMP"
+kr.output = kk "OUTPUT"
+kr.length = kk "LENGTH"
+kr.ascii = kk "ASCII"
+
+kr.binary = \rule{
+    | add
+    | sub
+    | mul
+    | div
+    | mod
+    | pow_join
+    | less
+    | greater
+    | equal
+    | and
+    | or
+    | sequence
+    | assign
+    | while
+}
+kr.add = kk "+"
+kr.sub = kk "-"
+kr.mul = kk "*"
+kr.div = kk "/"
+kr.mod = kk "%"
+kr.pow_join = kk "^"
+kr.less = kk "<"
+kr.greater = kk ">"
+kr.equal = kk "?"
+kr.and = kk "&"
+kr.or = kk "|"
+kr.sequence = kk ";"
+kr.assign = kk "="
+kr.while = kk "WHILE"
+
+kr.ternary = \rule{
+    | if
+    | get
+}
+kr.if = kk "IF"
+kr.get = kk "GET"
+
+kr.quaternary = \rule{
+    | set
+}
+kr.set = kk "SET"
+
+let test = "
+# Simple guessing game
+; = secret RANDOM
+; = guess + 0 PROMPT
+  OUTPUT IF (? secret guess) \"correct!\" \"wrong!\"
+"
+
+print k.parse test, "program"
