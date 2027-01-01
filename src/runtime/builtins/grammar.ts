@@ -151,7 +151,7 @@ Block comments nest.
     line_comment: {
         doc: `A comment running to the end of the line.
 .parent comment`,
-        def: parseCombinator("/##(?!\\[\\[)[^\\n]*(\\n|$)/"),
+        def: parseCombinator("/##(?!\\[\\[)[^\\n]*(\\n|$)/ | /^#![^\\n]*/"),
     },
     expr_sep: {
         doc: `A statement separator.
