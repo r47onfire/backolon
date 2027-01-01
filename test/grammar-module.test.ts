@@ -91,3 +91,143 @@ testTest(test, "we got everything, right?", async (vm) => {
         expect(typeof g.get(name)).toBe("function");
     expect(nebula.seq).toBe(COMBINATORS.seq);
 });
+
+const KNIGHT = [
+    'let g = use import "core:grammar"',
+    "let kg = g.Grammar::()",
+    "kg.rules.blank = \\rule{;/(?:\\s|#[^\\n]*(?:\\n|$))*/}",
+    'kg.rules.k_expr = \\rule{blank (k_atom | "+" k_expr k_expr) blank}',
+    "kg.rules.k_atom = \\rule{#atom=(/[a-z]+/)}",
+].join("\n");
+
+testTest(test, "parse with a named rule of the module grammar", async (vm) => {
+    const mod = await runMain(
+        vm,
+        "parse-rule.bk",
+        [
+            'let g = import "core:grammar"',
+            'let tree = g.parse("1 + 2", "sum")',
+            'let whole = g.parse("1 + 2")',
+        ].join("\n"),
+    );
+    expect(mod.get("tree").type).toBe("add");
+    expect(mod.get("tree").children).toHaveLength(2);
+    expect(mod.get("whole").type).toBe("exprs");
+});
+
+testTest(
+    test,
+    "parse rejects bad input, trailing text, unknown rules",
+    async (vm) => {
+        for (const [name, src, message] of [
+            [
+                "parse-bad.bk",
+                'g.parse("1 +", "expr")',
+                "backolon.syntax.unparsed",
+            ],
+            [
+                "parse-trailing.bk",
+                'g.parse("1 2", "int")',
+                "backolon.syntax.unparsed",
+            ],
+            [
+                "parse-norule.bk",
+                'g.parse("1", "nope")',
+                "backolon.grammar.no_such_rule",
+            ],
+        ] as const)
+            await expect(
+                runMain(
+                    vm,
+                    name,
+                    'let g = import "core:grammar"\nlet t = ' + src,
+                ),
+            ).rejects.toThrow(message);
+    },
+);
+
+testTest(test, "isolated Grammar parses a Knight-like fragment", async (vm) => {
+    const mod = await runMain(
+        vm,
+        "knight-fragment.bk",
+        KNIGHT +
+            '\nlet tree = kg.parse("+ foo # comment\\n bar", "k_expr")' +
+            "\nlet described = g.describe_combinator(kg.rules.k_expr.entry.def)",
+    );
+    const tree = mod.get("tree");
+    expect(tree.type).toBe("k_expr");
+    // condensed: blank dropped, "+" text leaf, then the two sub-expressions
+    expect(tree.children.map((c: any) => c.type ?? c.text)).toEqual([
+        "+",
+        "k_expr",
+        "k_expr",
+    ]);
+    expect(tree.children[1].children[0].type).toBe("k_atom");
+    expect(tree.children[1].children[0].children[0].text).toBe("foo");
+    expect(mod.get("described")).toContain("k_atom");
+});
+
+testTest(
+    test,
+    "isolated Grammar does not pollute the module grammar",
+    async (vm) => {
+        const mod = await runMain(
+            vm,
+            "isolated.bk",
+            KNIGHT +
+                "\nlet before = #__module__.patches" +
+                '\nlet tree = kg.parse("foo", "k_expr")' +
+                // k_expr is not a rule of this module, and defining it in kg
+                // recorded no patch here
+                "\nlet after = #__module__.patches",
+        );
+        expect(mod.get("after")).toBe(mod.get("before"));
+        await expect(
+            runMain(
+                vm,
+                "isolated-leak.bk",
+                KNIGHT + '\nlet t = g.parse("foo", "k_expr")',
+            ),
+        ).rejects.toThrow("backolon.grammar.no_such_rule");
+        // and a fresh Grammar has none of kg's rules
+        await expect(
+            runMain(
+                vm,
+                "isolated-fresh.bk",
+                KNIGHT + '\nlet t = g.Grammar::().parse("foo", "k_expr")',
+            ),
+        ).rejects.toThrow("backolon.grammar.no_such_rule");
+    },
+);
+
+testTest(test, "Grammar from entries, describe round-trip", async (vm) => {
+    const mod = await runMain(
+        vm,
+        "grammar-entries.bk",
+        [
+            'let g = use import "core:grammar"',
+            "let kg = g.Grammar::([word: \\rule{/[a-z]+/}, pair: \\rule{word word}])",
+            "kg.rules.blank = \\rule{;/\\s*/}",
+            'let tree = kg.parse("foo bar", "pair")',
+            "let text = g.describe_combinator(kg.rules.pair.entry.def)",
+            "let again = g.parse_combinator(text)",
+            "let same = g.describe_combinator(again) == text",
+        ].join("\n"),
+    );
+    expect(mod.get("tree").type).toBe("pair");
+    expect(mod.get("same")).toBe(true);
+    await expect(
+        runMain(
+            vm,
+            "grammar-bad-entry.bk",
+            'let g = import "core:grammar"\nlet kg = g.Grammar::([a: 42])',
+        ),
+    ).rejects.toThrow("backolon.grammar.not_an_entry");
+    await expect(
+        runMain(
+            vm,
+            "grammar-missing-ref.bk",
+            'let g = use import "core:grammar"\nlet kg = g.Grammar::([a: \\rule{missing}])\nlet t = kg.parse("x", "a")',
+        ),
+    ).rejects.toThrow("backolon.grammar.no_such_rule");
+});

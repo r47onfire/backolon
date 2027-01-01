@@ -12,7 +12,9 @@ test("all resolve", async () => {
         ),
     );
     // no separate Grammar heading: syntax rules sit in module sections
-    expect(sidebar).not.toContain(">Grammar<");
+    // (the core:grammar Grammar class entry is a member, not a heading)
+    expect(sidebar).not.toContain("<summary>Grammar</summary>");
+    expect(sidebar).toContain('href="#core:grammar.Grammar"');
     expect(html).not.toContain('id="core:builtins.__grammar__"');
     for (const el of parseHTML(sidebar + html).document.querySelectorAll(
         "[href]",

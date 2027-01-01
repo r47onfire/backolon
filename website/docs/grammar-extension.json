@@ -368,6 +368,58 @@
         {
             "cell_type": "markdown",
             "source": [
+                "## Parsing with a grammar\n",
+                "\n",
+                "`g.parse(source, rule)` parses a whole string with the current module's\n",
+                "grammar, starting at the named rule (`\"exprs\"` by default), and returns the\n",
+                "condensed CST -- nodes with `type`, `children`, `text`, and `span`, ignored\n",
+                "text dropped. Bad input and trailing text raise `SyntaxError`; nothing is\n",
+                "evaluated.\n",
+                "\n",
+                "For a sub-language whose syntax must not leak into the host program,\n",
+                "`g.Grammar::()` constructs a grammar isolated from every module's: it starts\n",
+                "empty (or from an entry record, `g.Grammar::([name: entry, ...])`), is\n",
+                "patched through `.rules` with the same operations as `g.grammar()`, and\n",
+                "parses with `.parse(source, rule)`. It does not start from Backolon's\n",
+                "grammar, so rules it references must be defined in it -- including `blank`,\n",
+                "which `\\rule{...}` juxtaposition inserts between items:\n",
+                "\n"
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": 7,
+            "source": [
+                "let g = use import \"core:grammar\"\n",
+                "let kg = g.Grammar::()\n",
+                "kg.rules.blank = \\rule{;/\\s*/}\n",
+                "kg.rules.k_expr = \\rule{blank (k_atom | \"+\" k_expr k_expr) blank}\n",
+                "kg.rules.k_atom = \\rule{#atom=(/[a-z]+/)}\n",
+                "let tree = kg.parse(\"+ foo bar\", \"k_expr\")\n",
+                "tree.children.0.text"
+            ],
+            "outputs": [
+                {
+                    "output_type": "execute_result",
+                    "execution_count": 7,
+                    "data": {
+                        "text/plain": ["\"+\""]
+                    }
+                }
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
+                "`g.describe_combinator(combinator)` renders a combinator in canonical\n",
+                "metagrammar syntax, and `g.parse_combinator` parses that syntax back\n",
+                "from a string.\n",
+                "\n"
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "source": [
                 "## How use() composes\n",
                 "\n",
                 "- Patches apply in declaration order, and `use`ing several syntax\n",

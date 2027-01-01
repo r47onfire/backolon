@@ -1,16 +1,4 @@
-import {
-    alt,
-    cut,
-    ignored,
-    joined,
-    kw,
-    op,
-    opt,
-    rule,
-    seq,
-    ssep,
-    yes,
-} from "@r47onfire/nebula";
+import { parseCombinator } from "@r47onfire/nebula";
 import { isArray } from "lib0/array";
 import { BTypeError } from "../../../errors/classes";
 import {
@@ -134,14 +122,8 @@ Through some Proxy wackery, a Backolon class is also a real Javascript construct
 Multiple inheritance searches depth-first, first parent first, with no memoization, so patching a parent class affects existing subclass instances. ''super()'' inside a method continues that search after the defining class, and ''^name'' is shorthand for ''super().name'' (see [[super_or_block#core:builtins.__grammar__.super_or_block]]). If the body's first element is a pure literal string, it is the class's docstring.
 .parent block_expr
 .injected super() - proxy continuing the attribute search after the defining class`,
-            def: ssep(
-                rule("blank"),
-                kw("keyword", "class"),
-                cut(2),
-                seq(
-                    opt(rule("class_bases")),
-                    rule("body_exprs", kw("keyword", "end"), yes()),
-                ),
+            def: parseCombinator(
+                `blank@(kw("class"), !2, class_bases? rule(body_exprs, kw("end"), yes()))`,
             ),
             run: makeFormFunc(classImpl),
         },
@@ -152,32 +134,15 @@ Multiple inheritance searches depth-first, first parent first, with no memoizati
         entry: {
             doc: `The parenthesized base classes of a class expression.
 .parent class`,
-            def: seq(
-                op("punctuation", "("),
-                cut(2),
-                alt(
-                    joined(
-                        ignored(
-                            seq(
-                                opt(rule("blank_sameline")),
-                                rule("comma"),
-                                opt(rule("blank_sameline")),
-                            ),
-                        ),
-                        rule("expr"),
-                        false,
-                        false,
-                    ),
-                    seq(),
-                ),
-                op("punctuation", ")"),
+            def: parseCombinator(
+                `(op("punctuation", "(") !2 (;(blank_sameline? comma blank_sameline?).expr+ | seq()) op("punctuation", ")"))`,
             ),
         },
     },
     {
         op: "addAlt",
         rule: "block_expr",
-        body: rule("class"),
+        body: parseCombinator("class"),
     },
 ];
 

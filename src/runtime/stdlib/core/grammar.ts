@@ -6,6 +6,7 @@ import {
     bind,
     CSTNode,
     cut,
+    describeCombinator,
     die,
     donate,
     if_,
@@ -24,12 +25,15 @@ import {
     opt,
     param,
     parseCombinator,
+    parseToCST,
+    PathologicalError,
     regex,
     renameGrammar,
     rep,
     rule,
     sameline,
     seq,
+    Span,
     ssep,
     tag,
     try_,
@@ -38,17 +42,24 @@ import {
     type GrammarCombinator,
     type GrammarEntry,
 } from "@r47onfire/nebula";
-import { last } from "lib0/array";
+import { condenseCST } from "@r47onfire/nebula/compile";
+import { isArray, last } from "lib0/array";
 import { keys } from "lib0/object";
-import { BTypeError, ValueError } from "../../../errors/classes";
+import {
+    BSyntaxError,
+    BTypeError,
+    RuntimeError,
+    ValueError,
+} from "../../../errors/classes";
 import {
     Builtin,
+    NO_ARGS_SIG,
     ONE_ARG_SIG,
     ONE_NODE_SIG,
     Signature,
 } from "../../../obj/builtin_function";
 import { Ref } from "../../../obj/ref";
-import { prototypeDefaults } from "../../../utils";
+import { objectEntries, prototypeDefaults } from "../../../utils";
 import { stringValue } from "../../builtins/grammar_handlers";
 import type { BackolonGrammarHooks } from "../../builtins/hooks";
 import type { Context } from "../../context";
@@ -94,6 +105,15 @@ import grammarAst from "./grammar.bk";
  * `{def, doc, run, ...}` carrying {@link BackolonGrammarHooks} metadata.
  * Selectors are built with `rule_selector(name)`, `kind_selector(kind)`, and
  * `payload_selector(text)`.
+ *
+ * Parsing without evaluating: `parse(source, rule)` parses a whole string with
+ * the current module's grammar starting at a rule and returns the condensed
+ * CST, raising SyntaxError on bad input. `Grammar` is an explicitly constructed
+ * grammar isolated from every module's: construct it empty or from an entry
+ * record, patch it through `.rules` (same operations, nothing recorded), and
+ * parse with `.parse(source, rule)`. `describe_combinator(combinator)` renders
+ * a combinator in canonical metagrammar syntax, which `parse_combinator` parses
+ * back.
  */
 
 type Entry = GrammarEntry<string, BackolonGrammarHooks>;
@@ -108,17 +128,40 @@ const toEntry = (v: any): Entry | undefined =>
           ? v
           : undefined;
 
-/** Record a patch on the target module and apply it to its grammar now. */
-function* record(ctx: Context, target: Module, op: PatchOp): TaskGen<any> {
-    let grammar;
+/**
+ * What a rule handle patches: a module's grammar (recorded for importers) or an
+ * isolated {@link IsolatedGrammar} (recorded nowhere).
+ */
+interface GrammarTarget {
+    grammar: Record<string, Entry>;
+    /** Apply patch operations atomically, throwing a Backolon error. */
+    applyPatches(ops: PatchOp[]): void;
+}
+
+/** The patch target for a module: apply now, record for `use`rs. */
+const moduleTarget = (mod: Module): GrammarTarget => ({
+    get grammar() {
+        return mod.grammar as Record<string, Entry>;
+    },
+    applyPatches(ops) {
+        const grammar = applyGrammarPatches(mod.grammar, ops);
+        mod.patches.push(...ops);
+        mod.grammar = grammar;
+        mod.memo = {};
+    },
+});
+
+/** Apply a patch to the target, surfacing failures as Backolon errors. */
+function* record(
+    ctx: Context,
+    target: GrammarTarget,
+    op: PatchOp,
+): TaskGen<any> {
     try {
-        grammar = applyGrammarPatches(target.grammar, [op]);
+        target.applyPatches([op]);
     } catch (e: any) {
         return yield* handleError(ctx, e);
     }
-    target.patches.push(op);
-    target.grammar = grammar;
-    target.memo = {};
     return null;
 }
 
@@ -149,7 +192,7 @@ export class RuleHandle extends Ref {
         return this;
     }
     constructor(
-        readonly target: Module,
+        readonly target: GrammarTarget,
         readonly name: string,
     ) {
         super();
@@ -356,18 +399,14 @@ export class RuleHandle extends Ref {
 /** Record several patches atomically: validate all, then record all. */
 function* recordMany(
     ctx: Context,
-    target: Module,
+    target: GrammarTarget,
     ops: PatchOp[],
 ): TaskGen<any> {
-    let grammar;
     try {
-        grammar = applyGrammarPatches(target.grammar, ops);
+        target.applyPatches(ops);
     } catch (e: any) {
         return yield* handleError(ctx, e);
     }
-    target.patches.push(...ops);
-    target.grammar = grammar;
-    target.memo = {};
     return null;
 }
 
@@ -384,7 +423,8 @@ const withDefaultRun = (entry: Entry): Entry =>
 
 const registerReaderMacroBuiltin = new Builtin(
     function* (ctx, name, entryOrRule): TaskGen<any> {
-        const target = currentModule(ctx);
+        const mod = currentModule(ctx);
+        const target = mod && moduleTarget(mod);
         if (!target || typeof name !== "string" || !/^[^\d\W]\w*$/u.test(name))
             return yield* handleError(
                 ctx,
@@ -454,7 +494,7 @@ export class GrammarHandle extends Ref {
     override get this_() {
         return this;
     }
-    constructor(readonly target: Module) {
+    constructor(readonly target: GrammarTarget) {
         super();
     }
     override *get(_ctx: Context): TaskGen<any> {
@@ -527,7 +567,7 @@ const grammarBuiltin = new Builtin(
                 ctx,
                 new BTypeError("backolon.import.use_type", [target]),
             );
-        return new GrammarHandle(mod);
+        return new GrammarHandle(moduleTarget(mod));
     },
     {
         head: ["target"],
@@ -653,6 +693,250 @@ const metagrammarRun = new Builtin(function* (
     }
 }, ONE_NODE_SIG);
 
+/** First error-recovery node in a condensed CST, if any. */
+const findBad = (node: CSTNode<any>): CSTNode<any> | undefined => {
+    if (node.type === "BAD" || node.errorExpected !== undefined) return node;
+    for (const child of node.children) {
+        const bad = findBad(child);
+        if (bad) return bad;
+    }
+    return undefined;
+};
+
+/**
+ * Parse `source` as a whole with `grammar`, starting at `ruleName`, and return
+ * the condensed CST. A syntax error (an error-recovery node, or trailing text
+ * the rule did not consume) raises SyntaxError instead of returning a tree
+ * containing BAD nodes. The memo is fresh every call: memo keys carry
+ * positions, not the text, so a memo is only reusable for the same source.
+ */
+function* parseWith(
+    ctx: Context,
+    grammar: Record<string, Entry>,
+    filename: URL,
+    source: any,
+    ruleName: any,
+): TaskGen<any> {
+    if (typeof source !== "string" || typeof ruleName !== "string")
+        return yield* handleError(
+            ctx,
+            new BTypeError("backolon.grammar.bad_rule", [
+                "parse needs a source string and a rule name",
+            ]),
+        );
+    if (!grammar[ruleName])
+        return yield* handleError(
+            ctx,
+            new RuntimeError("backolon.grammar.no_such_rule", [ruleName]),
+        );
+    let form: CSTNode<any>;
+    try {
+        form = condenseCST(
+            parseToCST(
+                source,
+                filename,
+                0,
+                ruleName,
+                grammar as any,
+                ruleName,
+                "BAD",
+                {},
+            ),
+        );
+    } catch (e: any) {
+        const missing = /^unknown named rule (\S+) at /.exec(e?.message ?? "");
+        if (missing)
+            return yield* handleError(
+                ctx,
+                new RuntimeError("backolon.grammar.no_such_rule", [
+                    missing[1]!,
+                ]),
+            );
+        if (e instanceof PathologicalError)
+            return yield* handleError(
+                ctx,
+                new BSyntaxError(
+                    "backolon.syntax.fatal",
+                    [
+                        e.message,
+                        new CSTNode(
+                            e.span,
+                            "BAD",
+                            [],
+                            false,
+                            null,
+                            source.slice(e.span.begin, e.span.end),
+                        ),
+                    ],
+                    undefined,
+                    [],
+                    { cause: e },
+                ),
+            );
+        throw e;
+    }
+    const bad = findBad(form);
+    if (bad)
+        return yield* handleError(
+            ctx,
+            bad.errorExpected?.op === "die"
+                ? new BSyntaxError("backolon.syntax.fatal", [
+                      (bad.errorExpected as any).message,
+                      bad,
+                  ])
+                : new BSyntaxError("backolon.syntax.unparsed", [bad]),
+        );
+    if (form.span.end < source.length) {
+        const { span } = form;
+        const rest = new CSTNode(
+            new Span(
+                filename,
+                span.end,
+                source.length,
+                span.endLine,
+                span.endCol,
+                span.endLine,
+                span.endCol + (source.length - span.end),
+            ),
+            "BAD",
+            [],
+            false,
+            null,
+            source.slice(span.end),
+        );
+        return yield* handleError(
+            ctx,
+            new BSyntaxError("backolon.syntax.unparsed", [rest]),
+        );
+    }
+    return form;
+}
+
+const parseSig = {
+    head: ["source", "rule"],
+    tail: [],
+    byName: {
+        source: { kind: "normal" },
+        rule: { kind: "normal", opt: true },
+    },
+} as Signature<["source", "rule"], never, [], never>;
+
+/**
+ * An explicitly constructed grammar, isolated from every module's grammar: it
+ * starts with only the entries it is given (none by default), patching it
+ * through `.rules` records nothing and affects no module, and `.parse` parses
+ * with it alone. This is for embedding a sub-language (a Knight interpreter,
+ * say) whose syntax must not leak into the host program.
+ */
+export class IsolatedGrammar implements GrammarTarget {
+    grammar: Record<string, Entry> = {};
+    /** Rule handles for this grammar, same operations as `grammar()`. */
+    readonly rules = new GrammarHandle(this);
+    constructor(entries?: Record<string, any> | null) {
+        if (entries == null) return;
+        if (typeof entries !== "object" || isArray(entries))
+            throw new BTypeError("backolon.grammar.not_an_entry", [entries]);
+        for (const [name, value] of objectEntries(entries)) {
+            const entry = toEntry(value);
+            if (!entry)
+                throw new BTypeError("backolon.grammar.not_an_entry", [value]);
+            this.grammar[name] = entry;
+        }
+    }
+    applyPatches(ops: PatchOp[]): void {
+        this.grammar = applyGrammarPatches(this.grammar as any, ops) as Record<
+            string,
+            Entry
+        >;
+    }
+    declare parse: Builtin<any, any>;
+    declare __repr__: Builtin<any, any>;
+    static {
+        prototypeDefaults(this, {
+            parse: new Builtin(
+                function* (
+                    this: IsolatedGrammar,
+                    ctx: Context,
+                    source: any,
+                    ruleName: any,
+                ): TaskGen<any> {
+                    if (ruleName === undefined)
+                        return yield* handleError(
+                            ctx,
+                            new BTypeError("backolon.grammar.bad_rule", [
+                                "parse needs a rule name",
+                            ]),
+                        );
+                    return yield* parseWith(
+                        ctx,
+                        this.grammar,
+                        new URL("grammar:"),
+                        source,
+                        ruleName,
+                    );
+                },
+                parseSig,
+                `Parse source text with this grammar alone, starting at the named rule, and return the condensed CST (''type''/''children''/''text''/''span'' nodes, ignored text dropped). The whole string must parse; a syntax error raises SyntaxError.
+    .func parse(source, rule)
+    ..param {string} source - the text to parse
+    ..param {string} rule - the rule to start at
+    ..returns {CSTNode} the condensed parse tree`,
+            ),
+            __repr__: new Builtin(function* (this: IsolatedGrammar) {
+                const names = keys(this.grammar);
+                return `<grammar${names.length ? " " + names.join(", ") : ""}>`;
+            }, NO_ARGS_SIG),
+        });
+    }
+}
+
+const parseBuiltin = new Builtin(
+    function* (ctx: Context, source: any, ruleName: any): TaskGen<any> {
+        const mod = currentModule(ctx);
+        if (!mod)
+            return yield* handleError(
+                ctx,
+                new BTypeError("backolon.import.use_type", [undefined]),
+            );
+        return yield* parseWith(
+            ctx,
+            mod.grammar as Record<string, Entry>,
+            mod.id,
+            source,
+            ruleName ?? "exprs",
+        );
+    },
+    parseSig,
+    `Parse source text with the current module's grammar, starting at the named rule (''exprs'' by default), and return the condensed CST (''type''/''children''/''text''/''span'' nodes, ignored text dropped). The whole string must parse; a syntax error raises SyntaxError. For a grammar isolated from the module's, construct [[Grammar]] and use its ''parse''.
+.func parse(source, rule)
+..param {string} source - the text to parse
+..param {string} [rule="exprs"] - the rule to start at
+..returns {CSTNode} the condensed parse tree`,
+);
+
+const describeCombinatorBuiltin = new Builtin(
+    function* (ctx: Context, combinator: any): TaskGen<any> {
+        if (!isCombinator(combinator))
+            return yield* handleError(
+                ctx,
+                new BTypeError("backolon.grammar.not_an_entry", [combinator]),
+            );
+        try {
+            return describeCombinator(combinator);
+        } catch (e: any) {
+            return yield* handleError(
+                ctx,
+                new ValueError("backolon.grammar.bad_rule", [e.message]),
+            );
+        }
+    },
+    ONE_ARG_SIG,
+    `Render a combinator in canonical metagrammar syntax: every flag shown, children parenthesized, so [[parse_combinator]] of the result is an equivalent combinator.
+.func describe_combinator(combinator)
+..param {combinator} combinator - the combinator to render
+..returns {string} canonical metagrammar syntax`,
+);
+
 const parseCombinatorBuiltin = new Builtin(
     function* (ctx: Context, source: any): TaskGen<any> {
         if (typeof source !== "string")
@@ -713,6 +997,9 @@ export const createGrammarModule = (vm: BackolonVM) => {
         "core:grammar",
         {
             grammar: grammarBuiltin,
+            Grammar: IsolatedGrammar,
+            parse: parseBuiltin,
+            describe_combinator: describeCombinatorBuiltin,
             register_reader_macro: registerReaderMacroBuiltin,
             parse_combinator: parseCombinatorBuiltin,
             ...COMBINATORS,
@@ -771,6 +1058,12 @@ export const createGrammarModule = (vm: BackolonVM) => {
             ),
         },
         {
+            Grammar: `An explicitly constructed grammar, isolated from every module's grammar, for embedding a sub-language whose syntax must not leak into the host program.
+''Grammar::()'' starts empty; ''Grammar::([name: entry, ...])'' starts with those rules (combinators or entry records). It does not start from Backolon's grammar: rules it references must be defined in it.
+Patch it through ''.rules'', with the same operations as [[grammar]] (''kg.rules.k_expr = \\\\rule{...}'', ''+='', ''del'', ...); nothing is recorded and no module is affected. ''kg.parse(source, rule)'' parses with it alone and returns the condensed CST.
+Note ''\\\\rule{...}'' juxtaposition inserts ''blank'' rule references between items, so a grammar whose rules are written that way defines its own ''blank'' rule (its whitespace/comments); parenthesized sequences are exact and insert nothing.
+.class
+..param {record} [entries] - initial rules, name to combinator or entry`,
             ...Object.fromEntries(
                 keys(COMBINATORS).map((name) => [name, combinatorDoc(name)]),
             ),
