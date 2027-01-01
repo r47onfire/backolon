@@ -1,128 +1,80 @@
 ##[[
-    The metagrammar behind \rule{...}, defined in Backolon with the Nebula
-    combinators this module exposes, and installed as grammar patches on
-    this module. use()ing core:grammar pulls the rules and the reader
-    macro in; importing alone does not.
+    The \rule{...} reader macro. The metagrammar itself lives in
+    Nebula (its `metagrammar` grammar fragment); core:grammar spreads
+    it renamed with an `mg_` prefix as recorded grammar patches, and
+    this body only registers the reader macro dispatching to
+    mg_alternative. use()ing core:grammar pulls the rules and the
+    reader macro in; importing alone does not.
 
-    \rule{...} is combinator-level: it returns a combinator directly, so
-    it composes with every patch operation:
+    \rule{...} is combinator-level: it returns a combinator directly,
+    so it composes with every patch operation:
 
         grammar().shout = \rule{ kw("shout") ":" expr }
         grammar().block_expr += before(rule_selector("strong_block"), \rule{ shout })
 
-    Inside the braces: alternatives separated by |, sequences of postfix
-    items (blanks inserted between them, as hand-written rules do),
-    postfix ?/*/+ , and primaries: a string literal (lit), a name (rule
-    reference), kw("x")/op("x")/lit("x")/rule(name) calls, or ( alt ).
-    No run/doc hooks: an entry needing those is written as a record with
-    \rule{...} as its def.
+    No run/doc hooks: an entry needing those is written as a record
+    with \rule{...} as its def. parse_combinator(source) parses the
+    same syntax from a string.
+
+    Symbolic syntax (D is a child combinator; this is the canonical
+    form describeCombinator emits, and every form below parses back
+    to exactly the combinator it describes):
+
+        "x"                     lit, a JSON string
+        /src/flags              regex literal (also regex(/src/flags)
+                                and regex("src", "flags") / regex("src"))
+        %tag="a"/"b"            keyword, options joined by / with no
+                                blanks; %tag= is zero options
+        ~tag="sym"              opsym
+        ;(D)  >(D)  <(D)       ignored, donate, adopt
+        name                    rule reference, bare when unambiguous;
+        <name>  <name(D, D)>    angle brackets when quoted, taking
+                                arguments, or a combinator call name
+        $name  $name:(D)        param, with optional default
+        @name  @name:(D)        ambient, with optional default
+        &name=(D)->(D)         bind; &+name=(D)->(D) extends
+        (D D D)  (,)  (D,)      sequence, space-separated (no blanks
+                                inserted); comma empty/single forms
+        (Dsep)@(D D)            sequence with separator; (Dsep)@(,)
+                                and (Dsep)@(D,) empty/single forms
+        (D | D)  (D || D)       alternatives; || is first-match.
+                                Single (D |) / (D ||), empty (|) /
+                                (||). A leading pipe is allowed, for
+                                one alternative per line; a second
+                                pipe makes an empty first alternative
+        (D)?  (D)*  (D)+        optional, repeat
+        (D D, D, D)+            repeat over several items, each item
+                                a space-separated sequence; (,)* /
+                                (,)+ repeat over no items
+        (Djoiner).(Delement)+   joined, with optional suffix 2
+                                (require two) then t (trailing)
+        (?(Dcond) (Dtrue) // (Dfalse))
+                                if
+        #tag=(D)                tag
+        !depth                  cut; depth is a decimal integer
+        (?=(D))  (?!(D))        positive / negative lookahead
+        (+D)  (=D)              nonempty, sameline
+        ()                      nothing
+        [(D)]                   try
+        ^"msg"                  die
+
+    A tag or name is a bare name or a JSON string. Human forms are
+    looser: at the top level juxtaposition inserts blanks between
+    items (inside delimiters sequences are exact), | and ||
+    separate alternatives at any level (mixing them is an error),
+    postfix ?/*/+ applies to the preceding primary, a bare name is
+    a rule reference, a string is a lit, /re/flags is a regex,
+    [alternative] is try, and kw("x") / op("x") / lit("x") /
+    rule(name) / regex(...) calls still work. The prefixes ; > <
+    and #tag= bind tighter than postfix, as do $name:primary and
+    @name:primary. ! alone is cut(1), ^ alone is die("").
 ##]]
 
 let named_children = fn(node) node.children |?> it.type != ()
-let leaf_text = fn(node)
-    let out = node.text == () ? "" : node.text
-    for child = node.children
-        out += leaf_text(child)
-    end
-    out
-end
-let fail = fn(detail) throw ValueError::("backolon.grammar.bad_rule", [detail])
 
-grammar().metagrammar_primary = [
-    doc: "A string literal, rule name, kw()/op()/lit()/rule() call, or grouped alternative inside ''\\\\rule{...}''.
-.parent metagrammar_postfix",
-    def: altFirst(
-        seq(lit("("), rule("blank"), rule("metagrammar_alternative"), rule("blank"), lit(")")),
-        seq(rule("name"), rule("blank"), lit("("), rule("blank"), alt(rule("string"), rule("name")), rule("blank"), lit(")")),
-        rule("string"),
-        rule("name"),
-    ),
-    run: fn(node)
-        let c = named_children(node)
-        let grouped = c |?> it.type == "metagrammar_alternative"
-        if #grouped > 0 then return macro grouped.0
-        let strings = c |?> it.type == "i_string" or it.type == "r_string"
-        let names = c |?> it.type == "name"
-        if #names == 0
-            let text = macro strings.0
-            return lit text
-        end
-        let name = leaf_text names.0
-        let is_call = any(node.children |*> it.text == "(")
-        if !is_call then return rule name
-        let arg = #strings > 0 ? macro(strings.0) : leaf_text(names.1)
-        if name == "kw" then return kw "keyword", arg
-        if name == "op" then return op "operator", arg
-        if name == "lit" then return lit arg
-        if name == "rule" then return rule arg
-        if name == "regex" then return regex arg
-        fail "unknown combinator call \(name)(...)"
-    end
-]
-grammar().metagrammar_postfix = [
-    doc: "A primary with ''?''/''\\*''/''+'' postfixes inside ''\\\\rule{...}''.
-.parent metagrammar_sequence",
-    def: seq(
-        rule("metagrammar_primary"),
-        rep(false, seq(rule("blank"), alt(lit("?"), lit("*"), lit("+")))),
-    ),
-    run: fn(node)
-        ## a lone string/name primary condenses away, leaving that node
-        let primary = named_children(node).0
-        let combinator = primary.type == "i_string" or primary.type == "r_string"
-            ? lit(macro(primary))
-            : primary.type == "name"
-                ? rule(leaf_text(primary))
-                : macro(primary)
-        for child = node.children
-            if child.text == "?" then combinator = opt(combinator)
-            else if child.text == "*" then combinator = rep(false, combinator)
-            else if child.text == "+" then combinator = rep(true, combinator)
-        end
-        combinator
-    end
-]
-grammar().metagrammar_sequence = [
-    doc: "A sequence of postfix items inside ''\\\\rule{...}''; blanks are inserted between items.
-.parent metagrammar_alternative",
-    def: seq(
-        rule("metagrammar_postfix"),
-        rep(false, seq(rule("blank"), rule("metagrammar_postfix"))),
-    ),
-    run: fn(node)
-        let items = []
-        for kid = named_children node
-            items += [macro(kid)]
-        end
-        if #items == 1 then return items.0
-        let spaced = []
-        for i = range #items
-            if i > 0 then spaced += [rule("blank")]
-            spaced += [items.(i)]
-        end
-        seq ...spaced
-    end
-]
-grammar().metagrammar_alternative = [
-    doc: "Alternatives separated by ''|'' inside ''\\\\rule{...}''.
-.parent reader_macro",
-    def: seq(
-        rule("metagrammar_sequence"),
-        rep(false, seq(rule("blank"), lit("|"), rule("blank"), rule("metagrammar_sequence"))),
-    ),
-    run: fn(node)
-        let alts = []
-        for kid = named_children node
-            alts += [macro(kid)]
-        end
-        #alts == 1 ? alts.0 : alt(...alts)
-    end
-]
 register_reader_macro("rule", [
-    doc: "Metagrammar syntax for one combinator, returned directly.
-''grammar().shout = \\\\rule{ kw(\"shout\") \":\" expr }'' defines a rule; the combinator composes with any patch operation.
-.parent reader_macro",
-    def: ssep(rule("blank"), ignored(lit("{")), rule("metagrammar_alternative"), ignored(lit("}"))),
+    doc: "Metagrammar syntax for one combinator, returned directly.\n''grammar().shout = \\\\rule{ kw(\"shout\") \":\" expr }'' defines a rule; the combinator composes with any patch operation. Symbolic forms cover every combinator: ''\"x\"'' lit, ''/src/flags'' regex, ''%tag=\"a\"/\"b\"'' keyword, ''~tag=\"sym\"'' opsym, '';(D)''/''>(D)''/''<(D)'' ignored/donate/adopt, ''name''/''<name(D, D)>'' rule, ''$name:(D)'' param, ''@name:(D)'' ambient, ''&name=(D)->(D)'' bind (''&+'' extends), ''(D D)'' sequence, ''(Dsep)@(D D)'' separator sequence, ''(D | D)''/''(D || D)'' alternatives (leading pipe allowed), ''(D)?''/''(D)\\\\*''/''(D)+'' optional/repeat, ''(D D, D, D)+'' multi-item repeat, ''(Djoiner).(Delement)+2t'' joined, ''(?(Dcond) (Dtrue) // (Dfalse))'' if, ''#tag=(D)'' tag, ''!depth'' cut, ''(?=(D))''/''(?!(D))'' lookahead, ''(+D)'' nonempty, ''(=D)'' sameline, ''()'' nothing, ''[(D)]'' try, ''^\"msg\"'' die. Juxtaposition inserts blanks at the top level, and ''kw(\"x\")''/''op(\"x\")''/''lit(\"x\")''/''rule(name)''/''regex(...)'' calls still work.\n.parent reader_macro",
+    def: ssep(rule("blank"), ignored(lit("{")), rule("mg_alternative"), ignored(lit("}"))),
     run: fn(node)
         macro(named_children(node).0)
     end

@@ -77,10 +77,9 @@ export class Module extends Env implements HasRepr {
         parent: Module | null,
         /**
          * What relative import specifiers in this module resolve against.
-         * Usually the module's own id; directoryless code (a CLI -c/-e
-         * string, stdin) has a synthetic id like `cli:-e` that no relative
-         * URL can resolve against, so it passes the working directory here
-         * instead.
+         * Usually the module's own id; directoryless code (a CLI -c/-e string,
+         * stdin) has a synthetic id like `cli:-e` that no relative URL can
+         * resolve against, so it passes the working directory here instead.
          */
         public baseURL: URL = id,
     ) {

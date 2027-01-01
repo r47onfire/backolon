@@ -144,6 +144,10 @@ Notes on the hooks:
   and add your own traits -- a loaded plugin's id, say -- with
   `vm.features.add(...)`, at construction or later; scripts see the change.
   Mutate rather than replace: `core:sys` holds the original objects.
+- `vm.argv` is the argument array scripts read as `core:sys`'s `argv` (`argv[0]`
+  the program, the rest its arguments), empty unless the host fills it -- the
+  `backolon` CLI does, from its own command line. It is the same live array;
+  push into it rather than replacing it.
 
 ### Sandboxing with createTask
 
@@ -340,15 +344,5 @@ Custom event names are allowed; the event map has an index signature.
 const events: string[] = [];
 vm.on("object_get_prop", ([key, obj]) => events.push(String(key)));
 vm.on("eval", ([source]) => events.push("eval:" + source));
-await vm.evalText(mod, url, 'eval("1 + 1")');
-// events is ["eval:1 + 1"]
-
-await vm.evalText(
-    mod,
-    url,
-    "let seen = []\nlet hook = fn(event, payload) seen.push event",
-);
-vm.addAuditHook(mod.get("hook"));
-vm.emit("eval", ["1 + 1"]);
 
 <!-- truncated -->

@@ -86,7 +86,11 @@ to load this URL.
 given Module. Should push opcodes to do so.
 
 ### `BackolonSourceModuleLoader`
-Loader that handles loading Backolon source code
+Loader that handles loading Backolon source code. `.bk` is only the suggested
+extension (and the one resolution adds automatically); any explicitly named
+text file is Backolon source, whatever its extension or lack of one. This
+loader is last in the default list, so the special `.js` and `.bk.json`
+loaders keep precedence over it.
 *extends `Loader`*
 ```ts
 constructor(): BackolonSourceModuleLoader
@@ -105,7 +109,7 @@ created and cached by BackolonVM.createAndCacheModule.
 *extends `Env`*
 *implements `HasRepr`*
 ```ts
-constructor(builtins: Env[], id: URL, parent: Module | null): Module
+constructor(builtins: Env[], id: URL, parent: Module | null, baseURL: URL): Module
 ```
 **Properties:**
 - `exports: Set<Identifier>` — Names exported from this module: export calls add to it, and
@@ -115,6 +119,10 @@ binding). Default: some of the reserved dunders.
 attempting to do something (access properties, etc) of a module when it's
 not finished loading.
 - `id: URL`
+- `baseURL: URL` — What relative import specifiers in this module resolve against.
+Usually the module's own id; directoryless code (a CLI -c/-e string,
+stdin) has a synthetic id like `cli:-e` that no relative URL can
+resolve against, so it passes the working directory here instead.
 - `__getattribute__: Builtin<any, any>` — Member access from outside checks the export list.
 - `__repr__: Builtin<any, any>` — The unambiguous form of the value, as `repr()` returns it. Container
 implementations format their elements by calling `repr()` back, so shared
@@ -174,7 +182,7 @@ throws, the module stays unloaded and a later import retries from the thunk
 ```ts
 constructor(builtins: Env[], id: URL, parent: Module | null, loadBody?: () => CSTNode<any>): LazyBuiltinModule
 ```
-*Inherits 14 properties from `Module` — see [`Module`](../module.md)*
+*Inherits 15 properties from `Module` — see [`Module`](../module.md)*
 **Methods:**
 - `ensureLoaded(ctx: Context): TaskGen<void>` — Run the body if it has not run yet. Called by the importer on first
 import; re-entering while the body is running (the body importing itself,

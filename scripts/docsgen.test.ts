@@ -37,11 +37,7 @@ test("module grammar patches show up in docs", async () => {
     // core:grammar's \\rule registration and metagrammar rules under it
     expect(builtins.rules.map((r) => r.name)).toContain("reader_macro");
     expect(builtins.rules.map((r) => r.name)).toContain("some_reader_macro");
-    for (const name of [
-        "reader_macro_rule",
-        "metagrammar_alternative",
-        "metagrammar_primary",
-    ])
+    for (const name of ["reader_macro_rule", "mg_alternative", "mg_primary"])
         expect(grammarModule.rules.map((r) => r.name)).toContain(name);
     expect(grammarModule.patches.map((p) => p.op)).toContain("addAlt");
     expect(grammarModule.patches.map((p) => p.op)).toContain("addRule");
@@ -73,6 +69,6 @@ test("module grammar patches show up in docs", async () => {
     expect(html).toContain('id="core:grammar.__grammar__.reader_macro_rule"');
     // sidebar: metagrammar rules nested under core:grammar, after builtins
     expect(sidebar.indexOf("core:grammar")).toBeLessThan(
-        sidebar.indexOf("metagrammar_primary"),
+        sidebar.indexOf("mg_primary"),
     );
 });

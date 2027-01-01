@@ -92,7 +92,7 @@ testTest(test, "grammar.bk utils are local, \\rule still works", async (vm) => {
         evalIn(vm, 'let g = import "core:grammar"\ng.named_children'),
     ).toThrow("backolon.eval.not_exported");
     expect(() =>
-        evalIn(vm, 'let [`leaf_text:] = import "core:grammar"'),
+        evalIn(vm, 'let [`named_children:] = import "core:grammar"'),
     ).toThrow("backolon.eval.not_exported");
     const mod = await runMain(
         vm,

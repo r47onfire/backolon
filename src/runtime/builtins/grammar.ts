@@ -24,10 +24,10 @@ import {
     opDefs,
     opt,
     param,
+    parseCombinator,
     regex,
     rep,
     rule,
-    sameline,
     seq,
     ssep,
     tag,
@@ -153,13 +153,13 @@ export const backolonGrammar = defineGrammar<BackolonGrammarHooks>({
         doc: `Whitespace and comments, at least one character of it.
 Use to separate tokens that would otherwise merge.
 .parent blank`,
-        def: nonempty(rule("blank")),
+        def: parseCombinator("(+blank)"),
     },
     blank_sameline: {
         doc: `Required whitespace and comments containing no newline.
 Keeps what follows on the same line.
 .parent blank_required`,
-        def: sameline(rule("blank_required")),
+        def: parseCombinator("(=blank_required)"),
     },
     comment: {
         doc: `A comment.
@@ -246,7 +246,7 @@ The module loader parses and evaluates one statement at a time with this rule, s
         doc: `Any expression.
 A block expression or a simple expression.
 .parent exprs`,
-        def: altFirst(rule("block_expr"), rule("simple_expr")),
+        def: parseCombinator("block_expr || simple_expr"),
     },
 
     // block_expr: let, if, while, foreach, trycatch, with, fn
@@ -2065,7 +2065,7 @@ See [''Symbol()''](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Refer
     number: {
         doc: `Number, in most widely-used notations.
 .parent atom`,
-        def: alt(rule("int"), rule("float")),
+        def: parseCombinator("int | float"),
     },
     int: {
         doc: `Integer literals.
@@ -2125,7 +2125,7 @@ Leading zeros are not allowed, but a leading decimal point is.
     string: {
         doc: `A string literal.
 .parent atom`,
-        def: alt(rule("r_string"), rule("i_string")),
+        def: parseCombinator("r_string | i_string"),
     },
     r_string: {
         doc: `A raw string.
@@ -2285,7 +2285,7 @@ Same syntax and flags as Javascript.
                 ignored(lit("/")),
                 regex(/(\[([^\]]|\\\])+\]|\\.|[^\\/\n])*/),
                 ignored(lit("/")),
-                regex(/[gimsuvy]*/), // cSpell: ignore gimsuvy
+                regex(/[dgimsuvy]*/), // cSpell: ignore dgimsuvy
             ),
         ),
         run: makeFormFunc(regexValue),

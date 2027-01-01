@@ -131,9 +131,9 @@ programs can add their own keys by declaration merging.
 - `backolon.string.unknown_escape: [esc: any]`
 - `backolon.regex.invalid: [pattern: string, flags: string, reason: string]`
 - `backolon.import.main_cycle: []`
-- `backolon.import.circular: [culprits: Module[]]`
-- `backolon.import.unresolvable: [url: URL]`
-- `backolon.import.not_found: [url: URL]`
+- `backolon.import.circular: [culprits: string[]]`
+- `backolon.import.unresolvable: [href: string]`
+- `backolon.import.not_found: [href: string]`
 - `backolon.import.specifier_type: [spec: any]`
 - `backolon.import.use_type: [obj: any]`
 - `backolon.import.frozen: []`

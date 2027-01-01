@@ -147,7 +147,9 @@ describe("cli", () => {
         expect(dflt.stderr).toContain("at name ");
         expect(dflt.stderr).not.toContain("at call ");
         expect(dflt.stderr).not.toContain("at next_expr ");
-        expect(run(["--error-verbosity", "2", "-c", code]).stderr).toBe(dflt.stderr);
+        expect(run(["--error-verbosity", "2", "-c", code]).stderr).toBe(
+            dflt.stderr,
+        );
         // 4 shows everything, as the CLI did before the option existed
         const all = run(["--error-verbosity", "4", "-c", code]);
         expect(all.stderr).toContain("at call ");
@@ -191,11 +193,7 @@ describe("cli", () => {
         expect(imp.status).toBe(0);
         expect(imp.stdout).toBe("42 cli:-c\n");
         // tracebacks name the synthetic cli: URL, not a file path in cwd
-        const rec = run(
-            ["-e", "let f = fn() f() + f() end; f()"],
-            "",
-            dir,
-        );
+        const rec = run(["-e", "let f = fn() f() + f() end; f()"], "", dir);
         expect(rec.status).toBe(1);
         expect(rec.stderr).toContain("RecursionError");
         expect(rec.stderr).toContain("cli:-e:1:14");

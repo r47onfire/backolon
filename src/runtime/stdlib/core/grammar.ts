@@ -14,13 +14,18 @@ import {
     kw,
     lit,
     lookahead,
+    metagrammar,
+    metagrammarCSTToCombinator,
+    MetagrammarError,
     no,
     nonempty,
     nothing,
     op,
     opt,
     param,
+    parseCombinator,
     regex,
+    renameGrammar,
     rep,
     rule,
     sameline,
@@ -35,7 +40,7 @@ import {
 } from "@r47onfire/nebula";
 import { last } from "lib0/array";
 import { keys } from "lib0/object";
-import { BTypeError } from "../../../errors/classes";
+import { BTypeError, ValueError } from "../../../errors/classes";
 import {
     Builtin,
     ONE_ARG_SIG,
@@ -44,6 +49,7 @@ import {
 } from "../../../obj/builtin_function";
 import { Ref } from "../../../obj/ref";
 import { prototypeDefaults } from "../../../utils";
+import { stringValue } from "../../builtins/grammar_handlers";
 import type { BackolonGrammarHooks } from "../../builtins/hooks";
 import type { Context } from "../../context";
 import { currentModule, Module } from "../../modules/module";
@@ -602,13 +608,113 @@ const combinatorDoc = (name: string) =>
 .func ${name}(...)
 ..returns {combinator} the combinator`;
 
-export const createGrammarModule = (vm: BackolonVM) =>
-    moduleHelper(
+/**
+ * Run handler shared by every spread metagrammar rule: convert the rule's CST
+ * subtree into the combinator it describes. Host strings are Backolon strings,
+ * so they are evaluated first (in the caller's environment) and handed to the
+ * converter by node: interpolation works, as in `lit("a\\(1 + 1)b")`, and
+ * escapes are Backolon's.
+ */
+const metagrammarRun = new Builtin(function* (
+    ctx: Context,
+    node: any,
+): TaskGen<any> {
+    const strings = new Map<CSTNode<any>, string>();
+    const found: CSTNode<any>[] = [];
+    const collect = (n: CSTNode<any>): void => {
+        if (n.type === "i_string" || n.type === "r_string") {
+            // do not descend: strings inside an interpolation are
+            // evaluated with the outer string
+            found.push(n);
+            return;
+        }
+        n.children.forEach(collect);
+    };
+    collect(node);
+    for (const stringNode of found)
+        strings.set(stringNode, yield* stringValue(ctx, stringNode));
+    try {
+        return metagrammarCSTToCombinator(node, {
+            stringValue: (n) => strings.get(n),
+        });
+    } catch (e) {
+        if (e instanceof MetagrammarError)
+            return yield* handleError(
+                ctx,
+                new ValueError(
+                    "backolon.grammar.bad_rule",
+                    [e.message],
+                    undefined,
+                    [],
+                    { cause: e },
+                ),
+            );
+        throw e;
+    }
+}, ONE_NODE_SIG);
+
+const parseCombinatorBuiltin = new Builtin(
+    function* (ctx: Context, source: any): TaskGen<any> {
+        if (typeof source !== "string")
+            return yield* handleError(
+                ctx,
+                new BTypeError("backolon.grammar.bad_rule", [
+                    "parse_combinator needs a string",
+                ]),
+            );
+        try {
+            return parseCombinator(source);
+        } catch (e) {
+            if (e instanceof MetagrammarError)
+                return yield* handleError(
+                    ctx,
+                    new ValueError("backolon.grammar.bad_rule", [e.message]),
+                );
+            throw e;
+        }
+    },
+    {
+        head: ["source"],
+        tail: [],
+        byName: { source: { kind: "normal" } },
+    } as Signature<["source"], never, [], never>,
+    `Parse one combinator from metagrammar syntax, as in \\rule{...} but from a string.
+.func parse_combinator(source)
+..param {string} source - metagrammar syntax for one combinator
+..returns {combinator} the combinator`,
+);
+
+/**
+ * The metagrammar, renamed with an `mg_` prefix and spread as recorded grammar
+ * patches: importing core:grammar records them, use()ing it installs them (with
+ * the \rule reader macro grammar.bk registers). References to host rules
+ * (blank, blank_required, name, string) are untouched by the rename and resolve
+ * against Backolon's grammar.
+ */
+const metagrammarPatches = (): PatchOp[] => {
+    const renamed = renameGrammar(metagrammar, (name) => "mg_" + name);
+    const own = new Set(keys(metagrammar));
+    return Object.entries(renamed).map(([name, entry]) => ({
+        op: "addRule" as const,
+        name,
+        entry: {
+            def: entry.def as any,
+            doc: entry.doc.replace(/\.parent (\w+)/, (_m, parent) =>
+                own.has(parent) ? ".parent mg_" + parent : ".parent " + parent,
+            ),
+            run: metagrammarRun,
+        },
+    }));
+};
+
+export const createGrammarModule = (vm: BackolonVM) => {
+    const mod = moduleHelper(
         vm,
         "core:grammar",
         {
             grammar: grammarBuiltin,
             register_reader_macro: registerReaderMacroBuiltin,
+            parse_combinator: parseCombinatorBuiltin,
             ...COMBINATORS,
             rule_selector: selectorBuiltin(
                 "rule",
@@ -671,6 +777,12 @@ export const createGrammarModule = (vm: BackolonVM) =>
         },
         grammarCST,
     );
+    const ops = metagrammarPatches();
+    mod.grammar = applyGrammarPatches(mod.grammar, ops);
+    mod.patches.push(...ops);
+    mod.memo = {};
+    return mod;
+};
 
 const grammarCST: () => CSTNode<any> =
     typeof grammarAst !== "string"

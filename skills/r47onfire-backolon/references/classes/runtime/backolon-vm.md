@@ -23,6 +23,12 @@ the host does not report. This exact set is `core:sys`'s `features`,
 live: a host adds its own traits by mutating the set
 (`vm.features.add(...)`), at construction or later, and scripts see the
 change. Do not replace the set; `core:sys` holds this one.
+- `argv: string[]` — The command-line arguments scripts read as `core:sys`'s `argv`: by
+convention `argv[0]` is the program (the script file, or "-c"/"-e"/"-"
+for code run directly) and the rest are its arguments. Empty unless the
+host fills it -- the CLI does, from its own command line. This exact
+array is `core:sys`'s `argv`, live, so push into it rather than replacing
+it.
 - `importer: Importer`
 - `modules: Record<string, Module>`
 **Methods:**
@@ -52,7 +58,7 @@ recursion).
 handlers in subscription order.
 - `getModule(resolved: URL): Module | undefined`
 - `cacheModule<T>(mod: T): T` — Register a module in the cache under its id, and return it.
-- `createAndCacheModule(name: URL, parent: Module | null): Module`
+- `createAndCacheModule(name: URL, parent: Module | null, baseURL?: URL): Module`
 - `anonymousModule(): Module` — Creates a fresh module that belongs to no file and is registered nowhere,
 used for code run directly, with no module of its own (a form handed to
 call, a REPL line, a /command, etc).
@@ -91,7 +97,8 @@ not actually return any result for a task.
 to force recently-resolved promises to run their handlers and start up a
 suspended task.
 - `printhook(ctx: Context, items: unknown[], stream?: unknown): TaskGen<void>` — Called whenever the builtin function "print" is called.
-- `inputhook(ctx: Context, prompt?: unknown, stream?: unknown): TaskGen<string>` — Called whenever the builtin function "input" is called.
+- `inputhook(ctx: Context, prompt?: unknown, stream?: unknown): TaskGen<string | null>` — Called whenever the builtin function "input" is called. Returns null on
+EOF.
 - `on<N>(name: N, action: (arg: BackolonAuditEvents[N]) => void): EventSubscriptionController<void>` — Subscribes action to the named event; returns the subscription controller
 (pause/stop/owner). Returning STOP_EVENT from action also
 unsubscribes it.
