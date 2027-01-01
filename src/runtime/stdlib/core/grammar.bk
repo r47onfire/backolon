@@ -9,7 +9,7 @@
     \rule{...} is combinator-level: it returns a combinator directly,
     so it composes with every patch operation:
 
-        grammar().shout = \rule{ kw("shout") ":" expr }
+        grammar().shout = \rule{ %keyword="shout" ":" expr }
         grammar().block_expr += before(rule_selector("strong_block"), \rule{ shout })
 
     No run/doc hooks: an entry needing those is written as a record
@@ -73,7 +73,9 @@
 let named_children = fn(node) node.children |?> it.type != ()
 
 register_reader_macro("rule", [
-    doc: "Metagrammar syntax for one combinator, returned directly.\n''grammar().shout = \\\\rule{ kw(\"shout\") \":\" expr }'' defines a rule; the combinator composes with any patch operation. Symbolic forms cover every combinator: ''\"x\"'' lit, ''/src/flags'' regex, ''%tag=\"a\"/\"b\"'' keyword, ''~tag=\"sym\"'' opsym, '';(D)''/''>(D)''/''<(D)'' ignored/donate/adopt, ''name''/''<name(D, D)>'' rule, ''$name:(D)'' param, ''@name:(D)'' ambient, ''&name=(D)->(D)'' bind (''&+'' extends), ''(D D)'' sequence, ''(Dsep)@(D D)'' separator sequence, ''(D | D)''/''(D || D)'' alternatives (leading pipe allowed), ''(D)?''/''(D)\\\\*''/''(D)+'' optional/repeat, ''(D D, D, D)+'' multi-item repeat, ''(Djoiner).(Delement)+2t'' joined, ''(?(Dcond) (Dtrue) // (Dfalse))'' if, ''#tag=(D)'' tag, ''!depth'' cut, ''(?=(D))''/''(?!(D))'' lookahead, ''(+D)'' nonempty, ''(=D)'' sameline, ''()'' nothing, ''[(D)]'' try, ''^\"msg\"'' die. Juxtaposition inserts blanks at the top level, and ''kw(\"x\")''/''op(\"x\")''/''lit(\"x\")''/''rule(name)''/''regex(...)'' calls still work.\n.parent reader_macro",
+    doc: "Metagrammar syntax for one combinator, returned directly.
+''grammar().shout = \\\\rule{ %keyword=\"shout\" \":\" expr }'' defines a rule; the combinator composes with any patch operation. Symbolic forms cover every combinator: ''\"x\"'' lit, ''/src/flags'' regex, ''%tag=\"a\"/\"b\"'' keyword, ''~tag=\"sym\"'' opsym, '';(D)''/''>(D)''/''<(D)'' ignored/donate/adopt, ''name''/''<name(D, D)>'' rule, ''$name:(D)'' param, ''@name:(D)'' ambient, ''&name=(D)->(D)'' bind (''&+'' extends), ''(D D)'' sequence, ''(Dsep)@(D D)'' separator sequence, ''(D | D)''/''(D || D)'' alternatives (leading pipe allowed), ''(D)?''/''(D)\\\\*''/''(D)+'' optional/repeat, ''(D D, D, D)+'' multi-item repeat, ''(Djoiner).(Delement)+2t'' joined, ''(?(Dcond) (Dtrue) // (Dfalse))'' if, ''#tag=(D)'' tag, ''!depth'' cut, ''(?=(D))''/''(?!(D))'' lookahead, ''(+D)'' nonempty, ''(=D)'' sameline, ''()'' nothing, ''[(D)]'' try, ''^\"msg\"'' die. Juxtaposition inserts blanks at the top level, and ''kw(\"x\")''/''op(\"x\")''/''lit(\"x\")''/''rule(name)''/''regex(...)'' calls still work.
+.parent reader_macro",
     def: ssep(rule("blank"), ignored(lit("{")), rule("mg_alternative"), ignored(lit("}"))),
     run: fn(node)
         macro(named_children(node).0)

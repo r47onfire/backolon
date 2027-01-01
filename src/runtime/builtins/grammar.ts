@@ -440,7 +440,10 @@ Accepts a single expression on the same line, or a statement list running to the
         // the same line closes it -- an end on a later
         // line belongs to the enclosing block
         def: parseCombinator(
-            `&guard=(?!$end)->(blank_sameline &end_sep=blank_sameline->(;@guard:() expr) ;(?!blank_sameline? semi blank_sameline? expr) ;(?($consume) (@end_sep:blank? $end)? // ()) || &end_sep=blank_sameline->exprs ;(?($consume) (blank $end)? // ()))`,
+            "&guard=(?!$end)->(blank_sameline &end_sep=blank_sameline->(;@guard:() expr) " +
+                ";(?!blank_sameline? semi blank_sameline? expr) " +
+                ";(?($consume) (@end_sep:blank? $end)? // ()) || " +
+                "&end_sep=blank_sameline->exprs ;(?($consume) (blank $end)? // ()))",
         ),
         run: makeFormFunc(bodyExprsImpl),
     },
@@ -710,7 +713,10 @@ The left side may be a destructuring pattern.
         doc: `An assignment operator, plain or augmented.
 .parent assignment`,
         def: parseCombinator(
-            `old_assign | logical_and_assign | logical_or_assign | bitwise_and_assign | bitwise_or_assign | bitwise_xor_assign | shift_left_assign | shift_right_assign | add_assign | sub_assign | mul_assign | div_assign | mod_assign | format_assign | pow_assign | normal_assign`,
+            "old_assign | logical_and_assign | logical_or_assign | bitwise_and_assign | " +
+                "bitwise_or_assign | bitwise_xor_assign | shift_left_assign | " +
+                "shift_right_assign | add_assign | sub_assign | mul_assign | " +
+                "div_assign | mod_assign | format_assign | pow_assign | normal_assign",
         ),
     },
     old_assign: {
@@ -1428,7 +1434,7 @@ Never produced by parsing.
     reader_macro: {
         doc: `TeX-style reader macro.
 ''\\name'' followed by whatever syntax the macro's rule defines.
-New reader macros should be added as an alternative of [[some_reader_macro]] of the form ''(;(%keyword=name) ...)'', with the ''...'' containing the actual grammar of what is to be parsed next (see [[register_reader_macro#core:grammar.register_reader_macro]]).
+New reader macros should be added as an alternative of [[some_reader_macro]] of the form ''(;(%keyword="name") ...)'', with the ''...'' containing the actual grammar of what is to be parsed next (see [[register_reader_macro#core:grammar.register_reader_macro]]).
 .parent atom`,
         def: parseCombinator('#reader_macro=(;"\\\\" some_reader_macro)'),
         run: makeFormFunc(readerMacroImpl),

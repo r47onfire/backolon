@@ -1,7 +1,7 @@
 import * as nebula from "@r47onfire/nebula";
-import { describe, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { COMBINATORS } from "../src/runtime/stdlib/core/grammar";
-import { evalIn, makeVMWithBuiltins, testTest, vfs } from "./utils";
+import { evalIn, testTest, vfs } from "./utils";
 
 const runMain = async (vm: any, name: string, src: string) => {
     const task = vm.startThread(new URL(`test:///${name}`), src);
