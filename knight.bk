@@ -14,29 +14,29 @@ let kk = fn(name)
     end
 end
 
-kr.program = \rule{blank expr blank}
-kr.expr = \rule{blank ("(" expr ")" | bare_expr) blank}
+kr.program = \rule{;blank expr ;blank}
+kr.expr = \rule{;"(" expr ;")" | bare_expr}
 kr.blank = \rule{;/(\s|#[^\n]*(\n|$))*/}
-kr.bare_expr = \rule{
+kr.bare_expr = \rule{<(
     | atom
     | nullary ## cSpell: ignore nullary
-    | unary expr
-    | binary expr expr
-    | ternary expr expr expr
-    | quaternary expr expr expr expr
-}
+    | blank@(unary expr)
+    | blank@(binary expr expr)
+    | blank@(ternary expr expr expr)
+    | blank@(quaternary expr expr expr expr)
+)}
 kr.atom = \rule{identifier | integer | string}
-kr.identifier = \rule{/[\p{Ll}\p{Nd}_]+/u}
+kr.identifier = \rule{/[\p{Ll}_][\p{Ll}\p{Nd}_]*/u}
 kr.integer = \rule{/\d+/}
-kr.string = \rule{/'[^']*'|"[^"]*"/}
+kr.string = \rule{;"'" /[^']*/ ;"'" | ;'"'/[^"]*/ ;'"'}
 
 kr.nullary = \rule{
-    | emptylist
-    | true
-    | false
-    | null
-    | prompt
-    | random
+    | >emptylist
+    | >true
+    | >false
+    | >null
+    | >prompt
+    | >random
 }
 kr.emptylist = kk "@"
 kr.true = kk "TRUE"
@@ -46,19 +46,19 @@ kr.prompt = kk "PROMPT"
 kr.random = kk "RANDOM"
 
 kr.unary = \rule{
-    | id
-    | not
-    | to_int
-    | nested
-    | head
-    | tail
-    | block
-    | call
-    | quit
-    | dump
-    | output
-    | length
-    | ascii
+    | >id
+    | >not
+    | >to_int
+    | >nested
+    | >head
+    | >tail
+    | >block
+    | >call
+    | >quit
+    | >dump
+    | >output
+    | >length
+    | >ascii
 }
 kr.id = kk ":"
 kr.not = kk "!"
@@ -75,20 +75,20 @@ kr.length = kk "LENGTH"
 kr.ascii = kk "ASCII"
 
 kr.binary = \rule{
-    | add
-    | sub
-    | mul
-    | div
-    | mod
-    | pow_join
-    | less
-    | greater
-    | equal
-    | and
-    | or
-    | sequence
-    | assign
-    | while
+    | >add
+    | >sub
+    | >mul
+    | >div
+    | >mod
+    | >pow_join
+    | >less
+    | >greater
+    | >equal
+    | >and
+    | >or
+    | >sequence
+    | >assign
+    | >while
 }
 kr.add = kk "+"
 kr.sub = kk "-"
@@ -106,14 +106,14 @@ kr.assign = kk "="
 kr.while = kk "WHILE"
 
 kr.ternary = \rule{
-    | if
-    | get
+    | >if
+    | >get
 }
 kr.if = kk "IF"
 kr.get = kk "GET"
 
 kr.quaternary = \rule{
-    | set
+    | >set
 }
 kr.set = kk "SET"
 
@@ -124,4 +124,15 @@ let test = "
   OUTPUT IF (? secret guess) \"correct!\" \"wrong!\"
 "
 
-print k.parse test, "program"
+let cst = k.parse test, "program"
+
+let toAST = fn(top)
+    let recur = fn(cst)
+        if cst.errorExpected then [cst.type, g.describeCombinator(cst.errorExpected), cst.span.end, cst.text]
+        else if cst.type then [cst.type, ...(cst.children |*> recur it)]
+        else cst.text or void
+    end
+    recur top
+end
+
+print toAST cst
