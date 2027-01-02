@@ -2,6 +2,7 @@
 let g = use import "core:grammar"
 let t = import "core:types"
 let oop = use import "core:oop"
+let random = import "core:random"
 
 let k = g.Grammar::()
 let kr = k.rules
@@ -11,7 +12,6 @@ let kr = k.rules
 ##]]
 
 let kk = fn(name)
-    "Helper for Knight keyword, where only a prefix is required"
     if /[A-Z]/.test name.0
         g.kw "keyword", ...(range #name |*> name.slice 0, it + 1)
     else
@@ -128,43 +128,111 @@ kr.set = kk "SET"
 
 let knight_typeof = fn(obj)
     if t.is_integer(obj) or t.is_bigint(obj)
-        :integer
+        "integer"
     else if t.is_string(obj)
-        :string
+        "string"
     else if t.is_bool(obj)
-        :boolean
+        "boolean"
     else if obj == ()
-        :null
+        "null"
     else if t.is_list(obj)
-        :list
-    else if oop.isinstance(obj, KnightBlock)
-        :block
+        "list"
+    else if t.is_callable(obj)
+        "block"
     end
 end
 
 let identity = fn(x) x
-let demons = fn(x) throw RuntimeError::("nasal demons")
+let demons = fn(...x) throw RuntimeError::("nasal demons")
 let nonzero = fn(x) x != 0
 let length = fn(x) #x
 let nonempty = fn(x) nonzero length x
 let int_digits = fn(x) if x >= 0 then [...t.to_list(t.to_string(x))] else demons()
 let boolean_int = fn(x) x ? 1 : 0
-let list_str = fn(x) (x |*> knight_coerce it, :string).join "\n"
+let listjoin = fn(list, joiner) (x |*> knight_coerce it, "string").join joiner
+let list_str = fn(x) listjoin x, "\n"
 let null = fn(x) ()
 let emptystring = fn(x) ""
 let false_ = fn(x) false
 let emptylist = fn(x) []
 let coercion_table = [
-    :integer: [:integer: identity,    :string: t.to_string, :boolean: nonzero,  :list: int_digits],
-    :string:  [:integer: t.to_int,    :string: identity,    :boolean: nonempty, :list: t.to_list],
-    :boolean: [:integer: boolean_int, :string: t.to_string, :boolean: identity, :list: demons],
-    :list:    [:integer: length,      :string: list_str,    :boolean: nonempty, :list: identity],
-    :null:    [:integer: null,        :string: emptystring, :boolean: false_,   :list: emptylist],
-    :block:   [:integer: demons,      :string: demons,      :boolean: demons,   :list: demons]
+    integer: [integer: identity,    string: t.to_string, boolean: nonzero,  list: int_digits, block: demons],
+    string:  [integer: t.to_int,    string: identity,    boolean: nonempty, list: t.to_list,  block: demons],
+    boolean: [integer: boolean_int, string: t.to_string, boolean: identity, list: demons,     block: demons],
+    list:    [integer: length,      string: list_str,    boolean: nonempty, list: identity,   block: demons],
+    null:    [integer: null,        string: emptystring, boolean: false_,   list: emptylist,  block: demons],
+    block:   [integer: demons,      string: demons,      boolean: demons,   list: demons,     block: identity]
 ]
 
 let knight_coerce = fn(x, to)
     coercion_table.(knight_typeof x).(to)(x)
 end
 
-print knight_coerce "hello", :list
+##[[
+        EVALUATION
+##]]
+
+let evaluator = fn(rule, body, lazy=[], needs_ctx=false)
+    kr.(rule).attrs.run = fn(node, ctx)
+        let children = node.children
+        let values = needs_ctx ? [ctx] : []
+        for i = range #children
+            values.push(if i in lazy
+                create_block ctx, children.(i)
+            else
+                ctx.eval children.(i)
+            end)
+        end
+        body ...values
+    end
+end
+
+let create_block = fn(ctx, node)
+    fn() ctx.tail_eval node
+end
+
+evaluator "emptylist", fn() []
+evaluator "true", fn() true
+evaluator "false", fn() false
+evaluator "null", fn() ()
+evaluator "prompt", fn() input()
+evaluator "random", fn() random.randrange 32767
+
+let coerced = fn(to, body) fn(x) body(knight_coerce x, to)
+let multiple_dispatch = fn(table) fn(x, ...rest) (table.(knight_typeof x) or demons)(x, ...rest)
+
+evaluator "id", identity
+evaluator "block", identity, [0]
+evaluator "call", coerced("block", fn(x) x())
+evaluator "quit", coerced("integer", fn(x) throw KnightStop::(x))
+evaluator "output", coerced("string", fn(x) print(x); ())
+evaluator "dump", fn(x) print(x); x
+evaluator "length", coerced("list", length)
+evaluator "not", coerced("boolean", fn(x) !x)
+evaluator "neg", coerced("integer", fn(x) -x)
+evaluator "ascii", multiple_dispatch [integer: chr, string: fn(x) ord(x.0) end]
+evaluator "nested", fn(x) [x]
+let first = fn(x) x.0
+let rest = fn(x) x.slice(1)
+evaluator "head", multiple_dispatch [string: first, list: first]
+evaluator "tail", multiple_dispatch [string: rest, list: rest]
+
+let md2 = fn(to, f) fn(x, y) f(x, knight_coerce(y, to))
+let add = fn(x, y) x + y
+evaluator "add", multiple_dispatch [string: md2("string", add), integer: md2("integer", add), list: md2("list", add)]
+evaluator "sub", multiple_dispatch [integer: md2("integer", fn(x, y) x - y)]
+let mul = fn(x, y) x * y
+evaluator "mul", multiple_dispatch [string: md2("string", mul), integer: md2("integer", mul), list: md2("list", mul)]
+evaluator "div", multiple_dispatch [integer: md2("integer", fn(x, y) (x / y) | 0)]
+evaluator "mod", multiple_dispatch [integer: md2("integer", fn(x, y) x % y)]
+evaluator "pow_join", multiple_dispatch [integer: md2("integer", fn(x, y) x ** y), list: md2("string", listjoin)]
+let lt = fn(x, y) x < y
+let gt = fn(x, y) x > y
+let br = fn(f) fn(x, y) all(zip x, y |*> f it.0, it.1)
+evaluator "less", multiple_dispatch [integer: md2("integer", lt), string: md2("string", lt), list: md2("list", br(lt))]
+evaluator "greater", multiple_dispatch [integer: md2("integer", gt), string: md2("string", gt), list: md2("list", br(gt))]
+let eq = fn(x, y) knight_typeof(x) == "list" ? br(eq)(x, y) : x == y
+evaluator "equal", multiple_dispatch [integer: eq, string: eq, boolean: eq, null: eq, list: eq]
+evaluator "and", fn(x, y) x and y() end, [1]
+evaluator "or", fn(x, y) x or y() end, [1]
+evaluator "sequence", fn(x, y) y

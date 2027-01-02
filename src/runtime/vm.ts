@@ -14,10 +14,7 @@ import {
 import { StackEntryKind } from "../errors/compress";
 import { type SourceMap } from "../errors/source";
 import {
-    Builtin,
-    CST_ENV_SIG,
-    NO_ARGS_SIG,
-    SIGNATURE,
+    SIGNATURE
 } from "../obj/builtin_function";
 import { type Callable, type WrapperClass } from "../obj/protocol";
 import { isWrapper, MacroWrapper, TailCall } from "../obj/wrapper";
