@@ -94,6 +94,35 @@ length(ctx: Context, value: any): TaskGen<number>
 - `value: any`
 **Returns:** `TaskGen<number>`
 
+### `str`
+The string form of a value: its `__str__`, as string interpolation uses. The
+default `__str__` is the host conversion, so numbers, booleans, null and
+plain objects stringify as Javascript would; a value with its own `__str__`
+decides for itself. A `__str__` that returns a non-string is host-converted
+in turn, so returning a number or symbol works, but returning an object does
+not (you'll just get the infamous "[object Object]").
+```ts
+str(ctx: Context, value: any): TaskGen<string>
+```
+**Parameters:**
+- `ctx: Context`
+- `value: any`
+**Returns:** `TaskGen<string>`
+
+### `identifierKey`
+The identifier a computed key stands for where only a string or symbol key
+can go (a plain-object entry, a keyword argument): a string or symbol is
+itself, anything else is `__str__`ified -- so a number keys by its digits and
+an object by its `__str__` form, not Javascript's `[object Object]` unless
+that is what its `__str__` says.
+```ts
+identifierKey(ctx: Context, key: any): TaskGen<Identifier>
+```
+**Parameters:**
+- `ctx: Context`
+- `key: any`
+**Returns:** `TaskGen<Identifier>`
+
 ### `runBinaryMethod`
 Runs a binary method handler on the two left and right objects, by first
 trying `left.__op__(right)` and then `right.__rop__(left)` and throwing if

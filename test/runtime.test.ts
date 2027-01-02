@@ -873,16 +873,47 @@ describe("collections", () => {
         expectEval(vm, "repr (%[:foo: 1])", "%[:foo: 1]", []);
     });
     testTest(test, "computed keys in map literals", (vm) => {
+        // Only a bare name is a static key; it is not evaluated, so an
+        // unbound name still keys by itself. Everything else is computed.
+        expectEval(vm, "dir [unbound_name: 2]", ["unbound_name"], []);
+        expectEval(vm, "dir [`foo: 2]", ["foo"], []);
+        expectEval(vm, "dir [6: 2]", ["6"], []);
         expectEval(vm, "dir [(1 + 1): 2]", ["2"], []);
         expectEval(vm, 'repr [("a" + "b"): 2]', "[ab: 2]", []);
         expectEval(vm, "let k = :foo; dir [(k): 2]", [Symbol.for("foo")], []);
         expectEval(vm, 'let k = "bar"; repr [(k): 2]', "[bar: 2]", []);
         expectEval(vm, "let foo = 5; repr [`foo:]", "[foo: 5]", []);
         expectEval(vm, "repr [`(:foo):]", "[:foo: :foo]", []);
+        // A computed key that is neither string nor symbol is __str__ified:
+        // numbers and booleans by their digits/word, an object by its own
+        // __str__, not Javascript's [object Object].
+        expectEval(vm, "dir [(true): 2]", ["true"], []);
+        expectEval(vm, "dir [(()): 2]", ["null"], []);
+        expectEval(
+            vm,
+            'let o = [__str__: fn() "K" end]; dir [(o): 2]',
+            ["K"],
+            [],
+        );
+        expectEval(
+            vm,
+            'let o = [__str__: fn() "K" end]; repr [`(o):]',
+            "[K: K]",
+            [],
+        );
+        // An option form is computed too, so it is only valid where an
+        // option is.
+        expectEvalError(vm, "dir [.foo: 1]", "backolon.call.no_such_option");
     });
     testTest(test, "symbol and computed keys destructure", (vm) => {
         expectEval(vm, "let [:foo: x] = [:foo: 7]; x", 7, []);
         expectEval(vm, "let k = :foo; let [(k): x] = [:foo: 7]; x", 7, []);
+        expectEval(
+            vm,
+            'let o = [__str__: fn() "K" end]; let [(o): x] = [K: 7]; x',
+            7,
+            [],
+        );
     });
     testTest(test, "symbol and computed keyword arguments", (vm) => {
         expectEval(
@@ -892,6 +923,19 @@ describe("collections", () => {
             [],
         );
         expectEval(vm, "let f = fn(foo) foo end; f((`foo): 4)", 4, []);
+        // A computed key is __str__ified before it claims a parameter.
+        expectEval(
+            vm,
+            'let f = fn(foo) foo end; let o = [__str__: fn() "foo" end]; f((o): 3)',
+            3,
+            [],
+        );
+        expectEval(
+            vm,
+            'let f = fn(...:kw) dir kw end; let o = [__str__: fn() "K" end]; let m = %[:]; m.(o) = 1; f(...:m)',
+            ["K"],
+            [],
+        );
     });
     testTest(test, "collections with dynamic values", (vm) => {
         expectEval(vm, "let x = 4; [x, x + 1, x + 2]", [4, 5, 6], []);

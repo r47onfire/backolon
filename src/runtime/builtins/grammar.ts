@@ -2,16 +2,14 @@
 
 import {
     defineGrammar,
-    describeCombinator,
     MixAction,
     opDefs,
     parseCombinator,
     walkCombinator,
 } from "@r47onfire/nebula";
-import { type Stringable } from "../../obj/protocol";
+import { str } from "../../obj/protocol";
 import { TailCall } from "../../obj/wrapper";
-import { objectEntries, objectValues } from "../../utils";
-import { callValue } from "../call";
+import { objectValues } from "../../utils";
 import {
     alwaysImpl,
     assignRevImpl,
@@ -639,6 +637,7 @@ Forces the default expression to be used.
         doc: `A keyword-value pair.
 A keyword argument to a function call, or a value entry in a collection literal.
 Only valid as a direct argument or collection item.
+A bare name on the left is the key itself, as a string, and is not evaluated; anything else on the left is a computed key, evaluated like any expression -- so '':foo: 1'' keys by the interned symbol, ''(k): 1'' by whatever ''k'' holds, and ''6: 1'' by the string ''"6"''. A computed key that is neither a string nor a symbol is ''__str__''ified.
 .parent implicit_args`,
         def: parseCombinator(
             "<(blank@((member | quote_prefix | member_prefix) >kw_arg_op expr))",
@@ -1693,13 +1692,7 @@ The expressions are evaluated and their text spliced in.
         ),
         run: makeFormFunc(function* (ctx, node) {
             const value = yield* ctx.task.eval(node.children![0]!, ctx, []);
-            return yield* callValue(
-                ctx,
-                (Object(value) as Stringable).__str__,
-                value,
-                [],
-                true,
-            );
+            return yield* str(ctx, value);
         }),
     },
     i_body: {

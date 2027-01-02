@@ -132,19 +132,19 @@ doargs<P>(ctx: Context, sig: P, args: readonly CSTNode<any>[], computed?: false)
 doargs<P>(ctx: Context, sig: P, args: readonly any[], computed: true): TaskGen<[any[], ArgForms | null]>
 ```
 
-### `staticKeyOf`
-The key a `kw` left-hand side denotes without evaluating anything, or
-undefined when the key is computed (a parenthesized expression, a symbol or
-option of one, ...) and must be evaluated to be known. A bare name or integer
-is its own text; `:name`/`::name` are the interned/unique symbol of that
-description; a quoted or option name (`` `name ``, `.name`) is the name as a
-string.
+### `bareNameOf`
+The key a `kw` left-hand side denotes without evaluating anything: a bare
+name is the key itself, as a string. Anything else -- `:name`, `` `name ``,
+an integer, a parenthesized expression -- is a computed key and is evaluated
+like any expression (so the symbol forms make their symbol in the one place
+that knows how, their own run handler), then turned into an identifier by
+identifierKey.
 ```ts
-staticKeyOf(form: CSTNode<any>): Identifier | undefined
+bareNameOf(form: CSTNode<any>): string | undefined
 ```
 **Parameters:**
 - `form: CSTNode<any>`
-**Returns:** `Identifier | undefined`
+**Returns:** `string | undefined`
 
 ### `gensym`
 Returns a new unique symbol with a unique number description (to

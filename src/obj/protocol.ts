@@ -3,7 +3,7 @@ import { BTypeError } from "../errors/classes";
 import type { Context, TaskGen } from "../runtime";
 import { callValue } from "../runtime/call";
 import { handleError } from "../runtime/trycatch";
-import { prototypeDefaults } from "../utils";
+import { prototypeDefaults, type Identifier } from "../utils";
 import {
     Builtin,
     NativelyCallable,
@@ -185,6 +185,38 @@ export function* length(ctx: Context, value: any): TaskGen<number> {
             new BTypeError("backolon.eval.bad_length", [value, res]),
         );
     return res as number;
+}
+
+/**
+ * The string form of a value: its `__str__`, as string interpolation uses. The
+ * default `__str__` is the host conversion, so numbers, booleans, null and
+ * plain objects stringify as Javascript would; a value with its own `__str__`
+ * decides for itself. A `__str__` that returns a non-string is host-converted
+ * in turn, so returning a number or symbol works, but returning an object does
+ * not (you'll just get the infamous "[object Object]").
+ */
+export function* str(ctx: Context, value: any): TaskGen<string> {
+    const result = yield* callValue(
+        ctx,
+        (Object(value) as Stringable).__str__,
+        value,
+        [],
+        true,
+    );
+    return typeof result === "string" ? result : String(result);
+}
+
+/**
+ * The identifier a computed key stands for where only a string or symbol key
+ * can go (a plain-object entry, a keyword argument): a string or symbol is
+ * itself, anything else is `__str__`ified -- so a number keys by its digits and
+ * an object by its `__str__` form, not Javascript's `[object Object]` unless
+ * that is what its `__str__` says.
+ */
+export function* identifierKey(ctx: Context, key: any): TaskGen<Identifier> {
+    return typeof key === "string" || typeof key === "symbol"
+        ? key
+        : yield* str(ctx, key);
 }
 
 /**

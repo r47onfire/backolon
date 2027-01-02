@@ -3,6 +3,7 @@ import { id } from "lib0/function";
 import { BTypeError } from "../errors/classes";
 import { StackEntryKind } from "../errors/compress";
 import type { Signature, SignatureParam } from "../obj";
+import { identifierKey } from "../obj/protocol";
 import { Wrapper } from "../obj/wrapper";
 import { type Identifier, objectEntries } from "../utils";
 import { Block } from "./block";
@@ -64,7 +65,7 @@ export function* doargs<P extends Signature>(
         form: CSTNode<any>;
         /** The already-computed value; unused when not computed */
         value?: any;
-        /** The keyword name, for kind "kw" with a static key */
+        /** The keyword name, for kind "kw" with a bare-name key */
         name?: Identifier;
         /** The key form to evaluate, for kind "kw" with a computed key */
         keyForm?: CSTNode<any>;
@@ -85,7 +86,7 @@ export function* doargs<P extends Signature>(
         for (let i = 0; i < args.length; i++) {
             const a = args[i] as CSTNode<any>;
             if (a.type === "kw") {
-                const name = staticKeyOf(a.children[0]!);
+                const name = bareNameOf(a.children[0]!);
                 given.push({
                     kind: "kw",
                     form: a.children[1]!,
@@ -269,11 +270,11 @@ export function* doargs<P extends Signature>(
             if (g.keyForm !== undefined) {
                 // A computed keyword claims its parameter dynamically, like
                 // a kw-splat entry: the key is only known once evaluated.
-                const key = yield* ctx.task.eval(g.keyForm, ctx, []);
-                if (
-                    (typeof key === "string" || typeof key === "symbol") &&
-                    isParam(key)
-                ) {
+                const key = yield* identifierKey(
+                    ctx,
+                    yield* ctx.task.eval(g.keyForm, ctx, []),
+                );
+                if (isParam(key)) {
                     if (claimed.has(key))
                         return yield* handleError(
                             tbParam(key, g.form.span),
@@ -297,12 +298,7 @@ export function* doargs<P extends Signature>(
                     );
                 } else
                     return yield* handleError(
-                        tbParam(
-                            typeof key === "string" || typeof key === "symbol"
-                                ? key
-                                : undefined,
-                            g.form.span,
-                        ),
+                        tbParam(key, g.form.span),
                         new BTypeError("backolon.call.unknown_keyword", [key]),
                     );
             } else if (g.dest === REST) {
@@ -398,7 +394,8 @@ export function* doargs<P extends Signature>(
                     ),
                 );
             for (let e = 0; e < entries.length; e++) {
-                const { 0: key, 1: v } = entries[e]!;
+                const { 0: rawKey, 1: v } = entries[e]!;
+                const key = yield* identifierKey(ctx, rawKey);
                 if (isParam(key)) {
                     if (claimed.has(key))
                         return yield* handleError(
@@ -534,40 +531,15 @@ export function* doargs<P extends Signature>(
 }
 
 /**
- * The key a `kw` left-hand side denotes without evaluating anything, or
- * undefined when the key is computed (a parenthesized expression, a symbol or
- * option of one, ...) and must be evaluated to be known. A bare name or integer
- * is its own text; `:name`/`::name` are the interned/unique symbol of that
- * description; a quoted or option name (`` `name ``, `.name`) is the name as a
- * string.
+ * The key a `kw` left-hand side denotes without evaluating anything: a bare
+ * name is the key itself, as a string. Anything else -- `:name`, `` `name ``,
+ * an integer, a parenthesized expression -- is a computed key and is evaluated
+ * like any expression (so the symbol forms make their symbol in the one place
+ * that knows how, their own run handler), then turned into an identifier by
+ * {@link identifierKey}.
  */
-export const staticKeyOf = (form: CSTNode<any>): Identifier | undefined => {
-    const memberText = (node: CSTNode<any> | undefined) =>
-        node !== undefined && (node.type === "name" || node.type === "int")
-            ? leafTextOf(node)
-            : undefined;
-    switch (form.type) {
-        case "name":
-        case "int":
-            return leafTextOf(form);
-        case "sym": {
-            const text = memberText(form.children?.[0]);
-            return text === undefined ? undefined : Symbol.for(text);
-        }
-        case "unique_sym": {
-            const text = memberText(form.children?.[0]);
-            return text === undefined ? undefined : Symbol(text);
-        }
-        case "quote":
-        case "option":
-            return memberText(form.children?.[0]);
-        default:
-            return undefined;
-    }
-};
-
-/** The text of a leaf form's innermost first child chain. */
-const leafTextOf = (form: CSTNode<any>): string => {
+export const bareNameOf = (form: CSTNode<any>): string | undefined => {
+    if (form.type !== "name") return undefined;
     let node = form;
     while (node.text === null && node.children.length > 0)
         node = node.children[0]!;

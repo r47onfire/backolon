@@ -20,6 +20,7 @@ import { Ellipsis, NotImplemented } from "../../obj/no_truth_value";
 import {
     bool,
     compare,
+    identifierKey,
     length,
     nodeToRef,
     None,
@@ -39,7 +40,7 @@ import {
 import { Block, BLOCK_SIG, formValue, makeValueForm } from "../block";
 import { callValue, constructValue } from "../call";
 import type { Context } from "../context";
-import { OPTIONS_KEY, staticKeyOf } from "../doargs";
+import { bareNameOf, OPTIONS_KEY } from "../doargs";
 import { Env, gensym } from "../env";
 import { getIterator, iterateAll, lazyIterate, nextItem } from "../iterate";
 import { Lambda, THIS_KEY } from "../lambda";
@@ -124,14 +125,20 @@ const memberNameOf = (node: CSTNode<any>): string | undefined => {
 };
 
 /**
- * The key a `kw` item's left-hand side denotes: its static key when it has one
- * (a bare name is the string of itself, `:name` the interned symbol), otherwise
- * the value the form evaluates to, so `[(:foo): 1]` and `[(k): 1]` key by the
- * symbol `k` holds.
+ * The key a `kw` item's left-hand side denotes: a bare name is the string of
+ * itself and is not evaluated; anything else is a computed key, evaluated like
+ * any expression and turned into an identifier, so `[:foo: 1]` keys by the
+ * interned symbol, `[(k): 1]` by whatever `k` holds, and `[6: 1]` by the string
+ * `"6"`.
  */
-function* collectionKey(ctx: Context, keyNode: CSTNode<any>): TaskGen<any> {
-    const key = staticKeyOf(keyNode);
-    return key !== undefined ? key : yield* ctx.task.eval(keyNode, ctx, []);
+function* collectionKey(
+    ctx: Context,
+    keyNode: CSTNode<any>,
+): TaskGen<Identifier> {
+    const name = bareNameOf(keyNode);
+    return name !== undefined
+        ? name
+        : yield* identifierKey(ctx, yield* ctx.task.eval(keyNode, ctx, []));
 }
 
 /**
@@ -141,16 +148,17 @@ function* collectionKey(ctx: Context, keyNode: CSTNode<any>): TaskGen<any> {
  * [`foo.(k):] ``), and a parenthesized target by its own value (`` [`(:foo):]
  * `` keys by the symbol).
  */
-function* shorthandKey(ctx: Context, node: CSTNode<any>): TaskGen<any> {
+function* shorthandKey(ctx: Context, node: CSTNode<any>): TaskGen<Identifier> {
     if (node.type === "this" || node.type === "super_or_block")
         return memberNameOf(node) ?? leafText(node);
     if (node.type === "indexing") {
         const member = last(node.children!);
         return member.type === "name" || member.type === "int"
             ? leafText(member)
-            : yield* ctx.task.eval(member, ctx, []);
+            : yield* identifierKey(ctx, yield* ctx.task.eval(member, ctx, []));
     }
-    if (node.type === "par_exp") return yield* ctx.task.eval(node, ctx, []);
+    if (node.type === "par_exp")
+        return yield* identifierKey(ctx, yield* ctx.task.eval(node, ctx, []));
     return leafText(node);
 }
 
@@ -617,7 +625,7 @@ export const collectionValue: FormImpl = function* (ctx, node) {
                     // The target's value is both key and value; evaluate
                     // it once.
                     const value = yield* ctx.task.eval(keyNode, ctx, []);
-                    obj[value] = value;
+                    obj[yield* identifierKey(ctx, value)] = value;
                 } else {
                     const key = yield* shorthandKey(ctx, keyNode);
                     obj[key] = yield* ctx.task.eval(keyNode, ctx, []);
@@ -625,7 +633,8 @@ export const collectionValue: FormImpl = function* (ctx, node) {
             } else {
                 const value = yield* ctx.task.eval(item.children![0]!, ctx, []);
                 if (value instanceof Map)
-                    for (const { 0: k, 1: v } of value) obj[k] = v;
+                    for (const { 0: k, 1: v } of value)
+                        obj[yield* identifierKey(ctx, k)] = v;
                 else if (
                     value !== null &&
                     typeof value === "object" &&
