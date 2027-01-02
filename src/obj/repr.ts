@@ -57,6 +57,7 @@ export function* ownPropertiesRepr(ctx: Context, value: any): TaskGen<string> {
     if (entries.length === 0) return "[:]";
     const parts: string[] = [];
     for (const { 0: key, 1: entryValue } of entries) {
+        if (!{}.propertyIsEnumerable.call(value, key)) continue;
         parts.push(`${keyRepr(key)}: ${yield* reprOf(ctx, entryValue)}`);
     }
     return `[${parts.join(", ")}]`;

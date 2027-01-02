@@ -49,6 +49,9 @@ constructor(target: GrammarTarget): GrammarHandle
 - `__getattr__: Builtin<any, any>`
 - `__setattr__: Builtin<any, any>`
 - `__delattr__: Builtin<any, any>`
+- `__getitem__: Builtin<any, any>`
+- `__setitem__: Builtin<any, any>`
+- `__delitem__: Builtin<any, any>`
 - `__get__: Builtin<Signature<[], never, [], never>, any>` — Default: dispatch directly to get.
 - `__set__: Builtin<Signature<["value"], never, [], never>, any>` — Default: dispatch directly to assign. (Does not dispatch to
 set since that expects the value to be evaluated first; the
@@ -80,6 +83,8 @@ constructor(entries?: Record<string, any> | null): IsolatedGrammar
 - `grammar: Record<string, Entry>`
 - `rules: GrammarHandle` — Rule handles for this grammar, same operations as `grammar()`.
 - `parse: Builtin<any, any>`
+- `eval: Builtin<any, any>`
+- `tail_eval: Builtin<any, any>`
 - `__repr__: Builtin<any, any>` — The unambiguous form of the value, as `repr()` returns it. Container
 implementations format their elements by calling `repr()` back, so shared
 and cyclic structure gets datum labels.

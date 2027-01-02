@@ -1,23 +1,19 @@
 import { RemovableSet } from "@r47onfire/game-math";
-import { AttributeError, NameError, BTypeError } from "../errors/classes";
+import { freeze } from "lib0/object";
+import { AttributeError, BTypeError, NameError } from "../errors/classes";
 import {
     Container,
     Subscriptable,
     type Callable,
     type NO_ARGS_SIG,
 } from "../obj";
-import {
-    Builtin,
-    NativelyCallable,
-    ONE_ARG_SIG,
-    TWO_ARGS_SIG,
-} from "../obj/builtin_function";
-import { type Identifier, prototypeDefaults } from "../utils";
+import { Builtin, ONE_ARG_SIG, TWO_ARGS_SIG } from "../obj/builtin_function";
+import { prototypeDefaults, type Identifier } from "../utils";
 import { callValue } from "./call";
 import type { Context } from "./context";
 import { handleError } from "./trycatch";
 
-const NO_PARENTS: readonly Env[] = Object.freeze([]);
+const NO_PARENTS: readonly Env[] = freeze([]);
 
 /**
  * Key-value store for managing an environment, with inheritance from parent
@@ -133,7 +129,7 @@ export class Env implements Subscriptable, Container {
         const exist = this.find(name);
         if (exist && exist.#unshadowables?.has(name))
             return yield* handleError(
-                ctx.setEnv(this),
+                ctx.setScope(this),
                 new BTypeError("backolon.variable.unshadowable", [name]),
             );
         this.add(name, value);
@@ -178,12 +174,12 @@ export class Env implements Subscriptable, Container {
         const res = this.find(name);
         if (!res)
             return yield* handleError(
-                ctx.setEnv(this),
+                ctx.setScope(this),
                 new NameError("backolon.variable.nonexistent", [name]),
             );
         if (res.#constants?.has(name))
             return yield* handleError(
-                ctx.setEnv(this),
+                ctx.setScope(this),
                 new BTypeError("backolon.variable.readonly", [name]),
             );
         if (value?.__set_name__)
@@ -206,12 +202,12 @@ export class Env implements Subscriptable, Container {
         const res = this.find(name);
         if (!res)
             return yield* handleError(
-                ctx.setEnv(this),
+                ctx.setScope(this),
                 new NameError("backolon.variable.nonexistent", [name]),
             );
         if (res.#constants?.has(name))
             return yield* handleError(
-                ctx.setEnv(this),
+                ctx.setScope(this),
                 new BTypeError("backolon.variable.readonly", [name]),
             );
         res.bindings.delete(name);
@@ -221,7 +217,7 @@ export class Env implements Subscriptable, Container {
         const w = this.#watchers?.get(name);
         if (w) {
             for (const watcher of w) {
-                yield* callValue(ctx.setEnv(this), watcher, undefined, []);
+                yield* callValue(ctx.setScope(this), watcher, undefined, []);
             }
         }
     }

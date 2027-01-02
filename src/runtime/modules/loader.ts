@@ -53,7 +53,7 @@ export class JSONModuleLoader extends Loader {
         module.frozen = true;
         return yield* ctx.task.eval(
             yield* importer.getJSON(ctx, url),
-            ctx.setEnv(module),
+            ctx.setScope(module),
             [],
         );
     }
@@ -74,7 +74,7 @@ export function* loadModuleText(
     // before parsing, so even a syntax error in this file can show the
     // source line it points at
     ctx.task.vm.registerSource(url, text);
-    const modCtx = ctx.setEnv(module);
+    const modCtx = ctx.setScope(module);
     let index = 0;
     let result: any = undefined;
     while (index < text.length) {

@@ -522,7 +522,7 @@ A class is a constructor function, so it counts as callable, though calling it w
 
 export const dirBuiltin = new Builtin(
     function* (ctx, obj) {
-        if (obj == null) return [...envNames(ctx.env)].sort();
+        if (obj == null) return [...envNames(ctx.scope)].sort();
         return Reflect.ownKeys(Object(obj));
     },
     ONE_ARG_OPT_SIG,
@@ -536,7 +536,7 @@ With no argument, the names visible in the current scope, sorted.
 
 export const globalsBuiltin = new Builtin(
     function* (ctx) {
-        return currentModule(ctx) ?? ctx.env;
+        return currentModule(ctx) ?? ctx.scope;
     },
     { head: [], tail: [], byName: {} } as Signature<[], never, [], never>,
     `The current module's environment.
@@ -547,7 +547,7 @@ Mutable, so setting keys on it is the same as assigning variables.
 
 export const localsBuiltin = new Builtin(
     function* (ctx) {
-        return ctx.env;
+        return ctx.scope;
     },
     { head: [], tail: [], byName: {} } as Signature<[], never, [], never>,
     `The current scope's environment.

@@ -122,7 +122,11 @@ export class Lambda
                     ? StackEntryKind.CONTROL_FLOW
                     : StackEntryKind.FUNCTION,
             )
-            .setEnv(new Env([this.closureEnv], bindings));
+            .setScope(new Env([this.closureEnv], bindings))
+            // a lambda body is Backolon forms, whatever grammar mode the
+            // caller was evaluating in (a foreign rule's run handler is
+            // Backolon code; it re-enters its grammar with ctx.eval)
+            .setMode(null);
         // Destructuring parameters distribute their argument into the
         // pattern in the invocation scope -- declaring the pattern's
         // names, assigning its @member/^member/member targets -- and do
@@ -139,7 +143,7 @@ export class Lambda
         // Tail-call optimization, yayyy!!
         return new TailCall(
             this.body,
-            bodyCtx.env,
+            bodyCtx.scope,
             bodyCtx,
             this[IS_INTERNAL] ? undefined : tag,
         );

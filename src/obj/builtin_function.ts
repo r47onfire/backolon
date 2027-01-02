@@ -1,5 +1,5 @@
 import { AnyTuple, Tuple } from "@r47onfire/game-math";
-import { CSTNode } from "@r47onfire/nebula";
+import { CSTNode, Span } from "@r47onfire/nebula";
 import type { Documented } from "../doc";
 import { NotImplementedError } from "../errors/classes";
 import type { Context, Env, TaskGen } from "../runtime";
@@ -170,6 +170,30 @@ export const oneOptArg = <N extends string>(
  * to undefined.
  */
 export const ONE_ARG_OPT_SIG = oneOptArg("arg");
+
+/**
+ * The signature of a CST evaluation entry point (Grammar.eval, ctx.eval, and
+ * their tail forms): a tree and an optional environment value. The env default
+ * is a synthetic value form, which evaluates to undefined, because an optional
+ * parameter otherwise defaults to null -- and null is a real environment a
+ * caller may pass (''()''), distinct from omitting it (or passing ''void'').
+ */
+export const CST_ENV_SIG: Signature<["cst", "env"], never, [], never> = {
+    head: ["cst", "env"],
+    tail: [],
+    byName: {
+        cst: { kind: "normal" },
+        env: {
+            kind: "normal",
+            opt: true,
+            defaultForm: new CSTNode(
+                new Span(new URL("backolon:signature"), 0, 0, 1, 1, 1, 1),
+                "value",
+                [],
+            ),
+        },
+    },
+};
 
 /** A signature collecting every argument into one rest parameter. */
 export const restArgs = <N extends string>(

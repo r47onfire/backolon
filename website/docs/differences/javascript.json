@@ -93,31 +93,16 @@
             "source": [
                 "## JavaScript\n",
                 "\n",
-                "Backolon runs inside a JavaScript host and deliberately stays close to JS\n",
-                "semantics where it borrows: objects are prototype-based, property descriptors\n",
-                "behave as in JS, classes (below) are real JS constructor functions, and both\n",
-                "`null`-like `()` and an undefined value (`void`, also what `print` returns)\n",
-                "exist. Host values and script values interoperate through the same operators,\n",
-                "because JS values implement Backolon's dunder protocols through prototype\n",
-                "monkeypatching.\n",
+                "Backolon runs inside a JavaScript host and deliberately stays close to JS semantics where it borrows: objects are prototype-based, property descriptors behave as in JS, classes (below) are real JS constructor functions, and both `null`-like `()` and an undefined value (`void`, also what `print` returns) exist. Host values and script values interoperate through the same operators, because JS values implement Backolon's dunder protocols through prototype monkeypatching.\n",
                 "\n",
                 "Where it departs:\n",
                 "\n",
-                "- `==` is value equality, dispatched through `__eq__`, and never coerces:\n",
-                "  `1 == \"1\"` is false and `[1, 2] == [1, 2]` is true. There is no `===`\n",
-                "  operator; the word `is` is a predicate flip, so `x is callable` means\n",
-                "  `callable(x)` (and `x is not callable` negates it).\n",
-                "- Indexing is member access: `xs.0` and `xs.(key)`. There is no bracket\n",
-                "  indexing, which frees `[...]` to be only a collection literal (and `[...]`\n",
-                "  spread inside one).\n",
-                "- Calls can be implicit -- `print \"hi\"`, `double 21` -- and keyword arguments\n",
-                "  use a colon: `greet(name, punct: \"?\")`. Defaults, rest and keyword-rest\n",
-                "  parameters exist, as in JS, plus macro, block and reference parameters,\n",
-                "  which JS does not have.\n",
-                "- `let` is the only declaration form; assignment is an expression. There is\n",
-                "  no `var`/`const` split and no hoisting story to learn.\n",
-                "- String interpolation is `\\(name)` inside an ordinary double-quoted string,\n",
-                "  not a separate template-literal syntax, and single-quoted strings exist too."
+                "- `==` is value equality, dispatched through `__eq__`, and never coerces: `1 == \"1\"` is false and `[1, 2] == [1, 2]` is true. There is no `===` operator.\n",
+                "- The word `is` is a predicate flip, so `x is callable` means `callable(x)` (and `x is not callable` means `!callable(x)`).\n",
+                "- Indexing is not member access: `xs.0` and `xs.(key)` mean two different things (`x.__getattr__(0)` and `x.__getitem__(key)` respectively).\n",
+                "- Calls can be implicit -- `print \"hi\"`, `double 21` -- and keyword arguments exist: `greet(name, punct: \"?\")`. Defaults, rest and keyword-rest parameters exist, plus macro, block and reference parameters, all of which JS does not have.\n",
+                "- `let` is the only declaration form; assignment is an expression. There is no `var`/`const` split and no hoisting rules to learn. Variables only exist once their declaration has been executed; once they exist, they exist everywhere in the scope, and so functions that close over the same scope can also access them.\n",
+                "- String interpolation is `\\(name)` inside an ordinary double-quoted string, not a separate template-literal syntax; single-quoted strings exist too but do not support escapes or interpolation. Strings can span multiple lines."
             ]
         },
         {
@@ -198,17 +183,7 @@
             "source": [
                 "### Classes\n",
                 "\n",
-                "Class syntax is opt-in. `use import \"core:oop\"` installs the `class`\n",
-                "expression into the importing module's grammar (plain `import` does not), and\n",
-                "also brings names such as `property` and `isinstance` into scope if you\n",
-                "destructure them. A class is an expression with no name in the syntax;\n",
-                "assignment names it. `@x` is the receiver's member (a `@member` parameter\n",
-                "assigns its argument, so the constructor below is the whole body), `^name`\n",
-                "is shorthand for `super().name`, and construction is `Point::(3, 4)` -- plain\n",
-                "JS `new` under the hood, so a Backolon class is constructible from the host\n",
-                "and can extend plain JS classes. Multiple inheritance is allowed and searched\n",
-                "depth-first, first parent first, with no memoization, so patching a parent\n",
-                "class affects existing subclass instances; the parents list stays patchable."
+                "Class syntax is opt-in. `use import \"core:oop\"` installs the `class` expression into the importing module's grammar (plain `import` does not), and also brings names such as `property` and `isinstance` into scope if you destructure them. A class is always an expression with no name in the syntax; assignment names it. `@x` is the receiver's member (a `@member` parameter assigns its argument, so the constructor below is the whole body), `^name` is shorthand for `super().name`, and construction is `Point::(3, 4)` -- plain JS `new` under the hood, so a Backolon class is constructible from the host and can extend plain JS classes. Multiple inheritance is allowed and searched depth-first, first parent first, with no memoization, so patching a class's parents list instantly affects all its instances."
             ]
         },
         {
@@ -259,11 +234,7 @@
             "cell_type": "markdown",
             "metadata": {},
             "source": [
-                "`property` is a duck-typed reference (a Ref with `__get__`/`__set__`/`__del__`)\n",
-                "stored as an ordinary class attribute: reading it through an instance\n",
-                "auto-unwraps, writing delegates to the setter instead of shadowing it, and\n",
-                "access through the class returns the property object itself so it can be\n",
-                "patched live.\n",
+                "`property` is a duck-typed reference (a Ref with `__get__`/`__set__`/`__del__`) stored as an ordinary class attribute: reading it through an instance auto-unwraps, writing delegates to the setter instead of shadowing it, and access through the class returns the property object itself so it can be patched live.\n",
                 "\n",
                 "### Errors, generators, code as data"
             ]
@@ -350,13 +321,7 @@
             "source": [
                 "### TypeScript\n",
                 "\n",
-                "TypeScript adds static types, interfaces, generics and enums on top of\n",
-                "JavaScript, all erased at compile time. Backolon has no static type system\n",
-                "and no type annotations in the stock grammar: values are checked at runtime\n",
-                "and behavior is duck-typed through dunder methods. The trade is deliberate --\n",
-                "because the grammar is extensible, a project that wants annotation-like syntax\n",
-                "can add it as a grammar patch (for documentation, contracts or code\n",
-                "generation) rather than waiting for the language to grow it:"
+                "TypeScript adds static types, interfaces, generics and enums on top of JavaScript, all erased at compile time. Backolon has no static type system and no type annotations in the stock grammar: values are checked at runtime and behavior is duck-typed through dunder methods. The trade is deliberate -- because the grammar is extensible, a project that wants annotation-like syntax can simply add it to the grammar (for documentation, contracts or code generation) rather than waiting for the language to grow it:"
             ]
         },
         {
@@ -382,9 +347,7 @@
             "cell_type": "markdown",
             "metadata": {},
             "source": [
-                "Embedding is the other half of the comparison: Backolon is designed to be\n",
-                "embedded in a TypeScript application, subclassing the VM and implementing its\n",
-                "I/O hooks, with audit hooks to police what scripts do:"
+                "Embedding is the other half of the comparison: Backolon is designed to be embedded in a TypeScript application, subclassing the VM and implementing its I/O hooks, with audit hooks to police what scripts do:"
             ]
         },
         {
@@ -412,15 +375,7 @@
             "source": [
                 "### JSX and TSX\n",
                 "\n",
-                "JSX/TSX embed XML-like element syntax in JavaScript/TypeScript, compiled away\n",
-                "by a build step into function calls; the syntax is fixed by the toolchain and\n",
-                "only means something to a framework that consumes the resulting element\n",
-                "objects. Backolon has no built-in markup syntax, but it does not need a build\n",
-                "step to get one: a library can define element syntax as a grammar patch plus\n",
-                "reader macros, shipped with the library and applied with `use`, and quasiquote\n",
-                "gives the same \"template with values spliced in\" shape as data the program can\n",
-                "inspect and transform. The difference is who owns the syntax: in JSX the\n",
-                "compiler does, in Backolon the importing module does, scoped to that module.\n",
+                "JSX/TSX embed XML-like element syntax in JavaScript/TypeScript, compiled away by a build step into function calls; the syntax is fixed by the toolchain and only means something to a framework that consumes the resulting element objects. Backolon has no built-in markup syntax, but it does not need a build step to get one: a library can define element syntax as a grammar patch plus reader macros, shipped with the library and applied with `use`, and quasiquote gives the same \"template with values spliced in\" shape as data the program can inspect and transform. The difference is who owns the syntax: in JSX the compiler does, in Backolon the importing module does, scoped to that module.\n",
                 "\n",
                 "\n",
                 "See also the [index of comparisons](/repl/?notebook=/docs/differences/index.json)."

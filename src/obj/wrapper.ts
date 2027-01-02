@@ -117,7 +117,9 @@ export class TailCall extends Wrapper {
         try {
             return yield* ctx.task.eval(
                 this.form,
-                ctx.setEnv(this.env),
+                ctx
+                    .setScope(this.env)
+                    .setMode(this.ctx ? this.ctx.mode : ctx.mode),
                 this.returnToken !== undefined ? [MacroWrapper] : [],
             );
         } catch (e) {
@@ -154,11 +156,15 @@ export class MacroWrapper extends Wrapper {
     protected *unwrap(ctx: Context): TaskGen<any> {
         return yield* ctx.task.eval(
             this.form,
-            ctx.addTraceback(
-                this.name,
-                this.form.span,
-                StackEntryKind.MACRO_EXPANSION_RESULT,
-            ),
+            // the expansion is a Backolon form, wherever it lands: clear
+            // any foreign grammar mode the receiving evaluation was in
+            ctx
+                .addTraceback(
+                    this.name,
+                    this.form.span,
+                    StackEntryKind.MACRO_EXPANSION_RESULT,
+                )
+                .setMode(null),
             [],
         );
     }

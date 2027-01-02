@@ -1,3 +1,4 @@
+import { freeze } from "lib0/object";
 import { version } from "../../../../package.json";
 import { Builtin, ONE_ARG_SIG } from "../../../obj/builtin_function";
 import type { Callable } from "../../../obj/protocol";
@@ -55,7 +56,7 @@ export const createSysModule = (vm: BackolonVM) => {
             modules: vm.modules,
             add_audit_hook: addAuditHookBuiltin,
             audit: raiseAuditEventBuiltin,
-            implementation: Object.freeze({
+            implementation: freeze({
                 name: "backolon",
                 version,
             }),

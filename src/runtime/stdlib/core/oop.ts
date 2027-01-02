@@ -62,7 +62,7 @@ const classImpl = function* (ctx: Context, node: any): TaskGen<any> {
         function* (innerCtx: Context, args: any[]) {
             if (args.length === 2 && isClassValue(args[0]))
                 return new SuperProxy(args[0], args[1]);
-            const { 0: thisValue, 1: found } = innerCtx.env.getC(THIS_KEY);
+            const { 0: thisValue, 1: found } = innerCtx.scope.getC(THIS_KEY);
             if (
                 args.length !== 0 ||
                 !holder.cls ||
@@ -83,10 +83,10 @@ const classImpl = function* (ctx: Context, node: any): TaskGen<any> {
 ..returns {super} a proxy for the next class in the search order`,
     );
     superBuiltin.name = "super";
-    const classEnv = new Env([ctx.env]);
+    const classEnv = new Env([ctx.scope]);
     classEnv.add("super", superBuiltin);
     const doc = yield* lambdaDocstring(ctx, body!);
-    yield* ctx.task.eval(body!, ctx.setEnv(classEnv), []);
+    yield* ctx.task.eval(body!, ctx.setScope(classEnv), []);
     const attrs = new Map<Identifier, any>();
     for (const { 0: key, 1: value } of classEnv.bindings) {
         if (key === "super") continue;
@@ -96,7 +96,7 @@ const classImpl = function* (ctx: Context, node: any): TaskGen<any> {
     }
     const cls = makeBackolonClass(bases, attrs, doc, {
         vm: ctx.task.vm,
-        env: ctx.env,
+        env: ctx.scope,
     });
     holder.cls = cls;
     return cls;
@@ -171,7 +171,7 @@ export const propertyBuiltin = new Builtin(
             args[1] ?? null,
             args[2] ?? null,
             args[3],
-            { vm: ctx.task.vm, env: ctx.env },
+            { vm: ctx.task.vm, env: ctx.scope },
         );
     },
     ARGUMENTS_SIG,
@@ -185,7 +185,7 @@ Access through the class does not unwrap: ''Foo.x'' is the property object itsel
 
 export const classmethodBuiltin = new Builtin(
     function* (ctx, fn) {
-        return new ClassMethod(fn, { vm: ctx.task.vm, env: ctx.env });
+        return new ClassMethod(fn, { vm: ctx.task.vm, env: ctx.scope });
     },
     ONE_ARG_SIG,
     `A class method.
@@ -197,7 +197,7 @@ When accessed through the class or an instance, ''@'' is always the class (the s
 
 export const staticmethodBuiltin = new Builtin(
     function* (ctx, fn) {
-        return new StaticMethod(fn, { vm: ctx.task.vm, env: ctx.env });
+        return new StaticMethod(fn, { vm: ctx.task.vm, env: ctx.scope });
     },
     ONE_ARG_SIG,
     `A static method: one shared function object, bound to no receiver however it is accessed, so ''@'' is absent when it is called.

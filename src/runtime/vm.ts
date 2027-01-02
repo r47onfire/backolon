@@ -13,11 +13,17 @@ import {
 } from "../errors/classes";
 import { StackEntryKind } from "../errors/compress";
 import { type SourceMap } from "../errors/source";
+import {
+    Builtin,
+    CST_ENV_SIG,
+    NO_ARGS_SIG,
+    SIGNATURE,
+} from "../obj/builtin_function";
 import { type Callable, type WrapperClass } from "../obj/protocol";
 import { isWrapper, MacroWrapper, TailCall } from "../obj/wrapper";
 import { prototypeDefaults } from "../utils";
 import { BackolonAuditEvents } from "./audit";
-import { callValue } from "./call";
+import { callValue, resolveNativeCallable } from "./call";
 import { Context } from "./context";
 import { Env } from "./env";
 import { recordFuzzCoverage } from "./fuzz-coverage";
@@ -468,6 +474,14 @@ export abstract class BackolonVM extends EventDispatcher<
     ): TaskGen<string | null>;
 }
 
+/** Whether a run handler's signature accepts the context argument. */
+const acceptsContext = (run: any, thisArg: any): boolean => {
+    const resolved = resolveNativeCallable(run, thisArg);
+    if ("error" in resolved) return true;
+    const sig = resolved.native[SIGNATURE];
+    return sig.posRest !== undefined || sig.head.length + sig.tail.length >= 2;
+};
+
 const enum ResumeStatus {
     NOT_WAITING,
     SUCCESS_VALUE,
@@ -672,8 +686,9 @@ export class Task extends EventDispatcher<TaskEvents> {
                 recordFuzzCoverage(currentForm);
             let x: any;
             try {
-                const rule =
-                    currentModule(currentCtx)!.grammar[currentForm.type];
+                const mode = currentCtx.mode;
+                const owner = mode?.owner ?? currentModule(currentCtx)!;
+                const rule = owner.grammar[currentForm.type];
                 if (!rule || !rule.run) {
                     currentForm = yield* handleError(
                         currentCtx.addTraceback(
@@ -707,15 +722,21 @@ export class Task extends EventDispatcher<TaskEvents> {
                     if (!(currentForm instanceof CSTNode)) return currentForm;
                     continue;
                 }
+                const dispatchCtx = currentCtx.addTraceback(
+                    currentForm.type ?? undefined,
+                    currentForm.span,
+                    StackEntryKind.CONTROL_FLOW,
+                );
                 x = yield* callValue(
-                    currentCtx.addTraceback(
-                        currentForm.type ?? undefined,
-                        currentForm.span,
-                        StackEntryKind.CONTROL_FLOW,
-                    ),
-                    rule.run,
+                    dispatchCtx,
+                    rule.run as any,
                     rule,
-                    [currentForm],
+                    // handlers that accept it also receive the dispatch
+                    // context itself, module grammar and isolated alike;
+                    // one-argument handlers are called as before
+                    acceptsContext(rule.run, rule)
+                        ? [currentForm, dispatchCtx]
+                        : [currentForm],
                     true,
                     // the handler's result forwards to this loop, tail
                     // calls included
@@ -782,8 +803,12 @@ export class Task extends EventDispatcher<TaskEvents> {
                                 StackEntryKind.CONTROL_FLOW,
                             );
                         }
+                        // the forwarded form evaluates in the mode its
+                        // TailCall was made in: a lambda body is Backolon
+                        // mode, a ctx.tail_eval form is that grammar's
+                        if (x.ctx) currentCtx = currentCtx.setMode(x.ctx.mode);
                         currentForm = x.form;
-                        currentCtx = currentCtx.setEnv(x.env);
+                        currentCtx = currentCtx.setScope(x.env);
                         continue formLoop;
                     }
                     // Not a tail call: every invocation this loop

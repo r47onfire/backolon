@@ -1,11 +1,12 @@
 import { LinkedList, LinkedList_toArray } from "@r47onfire/game-math";
+import { freeze } from "lib0/object";
+import { objectEntries } from "../utils";
 import { compressStackTree, StackTreeNode } from "./compress";
 import { formatStackTraceCompact } from "./format";
 import { BackolonErrorArgs, BackolonErrorMessageKey } from "./messages";
-import { objectEntries } from "../utils";
 
-const NO_OFFENSE: readonly never[] = Object.freeze([]);
-const NO_CHILDREN: readonly BaseBackolonError[] = Object.freeze([]);
+const NO_OFFENSE: readonly never[] = freeze([]);
+const NO_CHILDREN: readonly BaseBackolonError[] = freeze([]);
 
 /** Generic base class for an error thrown by a Backolon program. */
 export class BaseBackolonError<

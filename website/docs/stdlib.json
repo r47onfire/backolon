@@ -6,18 +6,9 @@
             "source": [
                 "# Standard library tour\n",
                 "\n",
-                "The standard library is seven `core:` modules. `core:builtins` is\n",
-                "always in scope; the rest load with `import`, for example\n",
-                "`let math = import \"core:math\"`. Modules are cached, so importing twice\n",
-                "returns the same module object and its body runs once. This tour covers\n",
-                "what is where; the [language reference](/docs) documents every member,\n",
-                "and `help(module)` lists a module's members with their docstrings from\n",
-                "inside a program.\n",
+                "The standard library is seven `core:` modules. `core:builtins` is always in scope; the rest load with `import`, for example `let math = import \"core:math\"`. Modules are cached, so importing twice returns the same module object and its body runs once. This tour covers what is where; the [language reference](/docs) documents every member, and `help(module)` lists a module's members with their docstrings from inside a program.\n",
                 "\n",
-                "Two of the modules also carry grammar patches, applied with `use`\n",
-                "rather than `import`: `core:oop` (the `class` syntax) and\n",
-                "`core:grammar` (the `\\rule{...}` metagrammar). See\n",
-                "[Extending the grammar](/repl/?notebook=/docs/grammar-extension.json)."
+                "Two of the modules also carry grammar patches, applied with `use` rather than `import`: `core:oop` (the `class` syntax) and `core:grammar` (the `\\rule{...}` metagrammar). See [Extending the grammar](/repl/?notebook=/docs/grammar-extension.json)."
             ]
         },
         {
@@ -28,32 +19,14 @@
                 "\n",
                 "In scope in every module. Alongside the language forms, it provides:\n",
                 "\n",
-                "- Module machinery: `import(spec)` (a string specifier resolves against\n",
-                "  the current module's URL; a `URL` object is used as-is) and\n",
-                "  `use(module)` for grammar patches. `export` declares a module's\n",
-                "  exports; only exported names are visible from outside.\n",
-                "- Host I/O: `print(...data, to: stream)` and `input(prompt, from)`,\n",
-                "  which call the host's hooks (see [Embedding](/js/documents/embedding.html)).\n",
-                "- Generators: `gen(fn)` turns a function into a generator function,\n",
-                "  `yield(value)` yields from one, and `yield from(iterable)` yields\n",
-                "  each item. An iterator's `__next__` returns the `Ellipsis` singleton\n",
-                "  when exhausted.\n",
-                "- Errors: `throw(error)` and the error classes (see\n",
-                "  [Error handling](/repl/?notebook=/docs/error-handling.json)).\n",
-                "- Macros and references: `macro(form)` evaluates a form where the\n",
-                "  result lands, and `del(target)` deletes a binding, member, or item.\n",
-                "- Introspection: `bool(x)`, `callable(obj)`, `hasattr(obj, name)`,\n",
-                "  `dir(obj)` (own keys; with no argument, the scope's names),\n",
-                "  `globals()` and `locals()` (the live environments, mutable),\n",
-                "  `eval(source)` (evaluate text or a quoted form in the current scope;\n",
-                "  raises an `eval` audit event), and `help(obj)`.\n",
-                "- Values: `bytes`, `URL`, `void` (JavaScript `undefined`),\n",
-                "  `NotImplemented` (the singleton a protocol method returns to decline\n",
-                "  an operation), and `Ellipsis`.\n",
-                "- The sequence and numeric helpers written in Backolon itself:\n",
-                "  `range`, `enumerate`, `zip`, `reversed`, `sorted`, `map`, `filter`,\n",
-                "  `all`, `any`, `sum`, `min`, `max`, `abs`, `divmod`, `ord`, `repr`.\n",
-                "  `sorted(iterable, key, reverse)` is merge sort from `core:sort`."
+                "- Module machinery: `import(spec)` (a string specifier resolves against the current module's URL; a `URL` object is used as-is) and `use(module)` for grammar patches. `export` declares a module's exports; only exported names are visible from outside.\n",
+                "- Host I/O: `print(...data, to: stream)` and `input(prompt, from)`, which call the host's hooks (see [Embedding](/js/documents/embedding.html)).\n",
+                "- Generators: `gen(fn)` turns a function into a generator function, `yield(value)` yields from one, and `yield from(iterable)` yields each item. An iterator's `__next__` returns the `Ellipsis` singleton when exhausted.\n",
+                "- Errors: `throw(error)` and the error classes (see [Error handling](/repl/?notebook=/docs/error-handling.json)).\n",
+                "- Macros and references: `macro(form)` evaluates a form where the result lands, and `del(target)` deletes a binding, member, or item.\n",
+                "- Introspection: `bool(x)`, `callable(obj)`, `hasattr(obj, name)`, `dir(obj)` (own keys; with no argument, the scope's names), `globals()` and `locals()` (the live environments, mutable), `eval(source)` (evaluate text or a quoted form in the current scope; raises an `eval` audit event), and `help(obj)`.\n",
+                "- Values: `bytes`, `URL`, `void` (JavaScript `undefined`), `NotImplemented` (the singleton a protocol method returns to decline an operation), and `Ellipsis`.\n",
+                "- The sequence and numeric helpers written in Backolon itself: `range`, `enumerate`, `zip`, `reversed`, `sorted`, `map`, `filter`, `all`, `any`, `sum`, `min`, `max`, `abs`, `divmod`, `ord`, `repr`. `sorted(iterable, key, reverse)` is merge sort from `core:sort`."
             ]
         },
         {
@@ -81,10 +54,7 @@
             "cell_type": "markdown",
             "metadata": {},
             "source": [
-                "This evaluates to\n",
-                "`[[1, 2, 3], 6, [1, 2, 3], [[0, \"a\"], [1, \"b\"]], '[1, \"a\"]', false, true, 2, [2, 1]]`.\n",
-                "Note `bool([])` is false: `false`, `null`, `void`, zero, and empty\n",
-                "containers are falsy. And:"
+                "This evaluates to `[[1, 2, 3], 6, [1, 2, 3], [[0, \"a\"], [1, \"b\"]], '[1, \"a\"]', false, true, 2, [2, 1]]`. Note `bool([])` is false: `false`, `null`, `void`, zero, and empty containers are falsy. And:"
             ]
         },
         {
@@ -112,10 +82,7 @@
             "cell_type": "markdown",
             "metadata": {},
             "source": [
-                "This evaluates to\n",
-                "`[[2, 4], [2], [[1, \"a\"], [2, \"b\"]], [2, 1], 1, 3, true, false]`.\n",
-                "`range`, `enumerate`, and `zip` are generators; spread them with\n",
-                "`[...]` or drive them with `for`."
+                "This evaluates to `[[2, 4], [2], [[1, \"a\"], [2, \"b\"]], [2, 1], 1, 3, true, false]`. `range`, `enumerate`, and `zip` are generators; spread them with `[...]` or drive them with `for`."
             ]
         },
         {
@@ -124,17 +91,7 @@
             "source": [
                 "## core:math\n",
                 "\n",
-                "The JavaScript `Math` functions under snake_case names, plus constants.\n",
-                "Constants: `pi`, `tau`, `e`, `ln2`, `ln10`, `log2e`, `log10e`,\n",
-                "`sqrt1_2`, `sqrt2`, `inf`, `nan`. Functions: the trig and hyperbolic\n",
-                "family (`sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `sinh`,\n",
-                "`cosh`, `tanh`, `asinh`, `acosh`, `atanh`), `exp`, `expm1`, `log`,\n",
-                "`log2`, `log10`, `log1p`, `pow`, `sqrt`, `cbrt`, rounding (`floor`,\n",
-                "`ceil`, `round` -- half up -- `trunc`, `fround`), `sign`, `clz32`,\n",
-                "`imul`, the variadic `hypot`, `max`, and `min`, and the predicates\n",
-                "`is_nan`, `is_finite`, and `is_inf`. Angles are radians. Arguments must\n",
-                "be numbers; a non-number is a `TypeError`. (`abs` is a builtin, not\n",
-                "here.)"
+                "The JavaScript `Math` functions under snake_case names, plus constants. Constants: `pi`, `tau`, `e`, `ln2`, `ln10`, `log2e`, `log10e`, `sqrt1_2`, `sqrt2`, `inf`, `nan`. Functions: the trig and hyperbolic family (`sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`), `exp`, `expm1`, `log`, `log2`, `log10`, `log1p`, `pow`, `sqrt`, `cbrt`, rounding (`floor`, `ceil`, `round` -- half up -- `trunc`, `fround`), `sign`, `clz32`, `imul`, the variadic `hypot`, `max`, and `min`, and the predicates `is_nan`, `is_finite`, and `is_inf`. Angles are radians. Arguments must be numbers; a non-number is a `TypeError`. (`abs` is a builtin, not here.)"
             ]
         },
         {
@@ -160,8 +117,7 @@
             "cell_type": "markdown",
             "metadata": {},
             "source": [
-                "This evaluates to `[1, 2, 4, 5, true, true, 9]`. Test for `nan` with\n",
-                "`is_nan`: it compares unequal to everything, including itself."
+                "This evaluates to `[1, 2, 4, 5, true, true, 9]`. Test for `nan` with `is_nan`: since `nan` is just a Javascript `NaN`, which is itself an IEEE-754 floating point quiet NaN, it compares unequal to everything, including itself."
             ]
         },
         {
@@ -170,20 +126,9 @@
             "source": [
                 "## core:random\n",
                 "\n",
-                "A seedable module-level random source and the usual operations.\n",
-                "`seed(value)` reseeds the source (a number or string; the same seed\n",
-                "always gives the same sequence; no value seeds from the host's\n",
-                "randomness). The source starts as an unseeded `alea`; `alea(...seeds)`,\n",
-                "`lcg(seed)`, and `xorshift32(seed)` make sources of your own, installed\n",
-                "with `set_source` and read back with `get_source`.\n",
+                "A seedable module-level random source and the usual operations. `seed(value)` reseeds the source (a number or string; the same seed always gives the same sequence; no value seeds from the host's randomness). The source starts as an unseeded `alea`; `alea(...seeds)`, `lcg(seed)`, and `xorshift32(seed)` make sources of your own, installed with `set_source` and read back with `get_source`.\n",
                 "\n",
-                "Operations: `random()` (a float in [0, 1)), `uniform(a, b)`,\n",
-                "`randint(a, b)` (inclusive both ends), `randrange(start, stop, step)`,\n",
-                "`choice(seq)` (a string's items are its characters), `shuffle(list)`\n",
-                "(in place, returns the list), `sample(population, k)` (k distinct\n",
-                "items, population unchanged), `chance(p)` (true with probability p),\n",
-                "and `weighted_choice(items)` (a list of `[item, weight]` pairs, a map,\n",
-                "or a record of weights by name; weight 0 is never chosen)."
+                "Operations: `random()` (a float in [0, 1)), `uniform(a, b)`, `randint(a, b)` (inclusive both ends), `randrange(start, stop, step)`, `choice(seq)` (a string's items are its characters), `shuffle(list)` (in place, returns the list), `sample(population, k)` (k distinct items, population unchanged), `chance(p)` (true with probability p), and `weighted_choice(items)` (a list of `[item, weight]` pairs, a map, or a record of weights by name; weight 0 is never chosen)."
             ]
         },
         {
@@ -213,10 +158,7 @@
             "cell_type": "markdown",
             "metadata": {},
             "source": [
-                "Seeded, this is reproducible: it evaluates to\n",
-                "`[5, \"b\", [3, 2], [3, 2, 1, 4], [3, 2, 1, 4]]` on every run. Note\n",
-                "`shuffle` mutates `xs` in place -- slice first for a shuffled copy --\n",
-                "while `sample` leaves its population alone."
+                "Seeded, this is reproducible: it evaluates to `[5, \"b\", [3, 2], [3, 2, 1, 4], [3, 2, 1, 4]]` on every run. Note `shuffle` mutates `xs` in place -- slice first for a shuffled copy -- while `sample` leaves its population alone."
             ]
         },
         {
@@ -225,15 +167,7 @@
             "source": [
                 "## core:sort\n",
                 "\n",
-                "Sorting algorithms written in Backolon: `mergesort`, `insertion_sort`,\n",
-                "`heapsort`, and `quicksort`. Each takes `(iterable, key, reverse)` and\n",
-                "returns a new list; the input is not changed. Items are ordered with\n",
-                "`<`, or by `key(item)` when a key is given (the key runs once per\n",
-                "item, and items themselves are never compared). `reverse: yes` flips\n",
-                "the comparison rather than reversing the finished list, so the stable\n",
-                "algorithms (`mergesort`, `insertion_sort`) keep equal items in their\n",
-                "original order in both directions. The builtin `sorted` is\n",
-                "`mergesort`."
+                "Sorting algorithms written in Backolon: `mergesort`, `insertion_sort`, `heapsort`, and `quicksort`. Each takes `(iterable, key, reverse)` and returns a new list; the input is not changed. Items are ordered with `<`, or by `key(item)` when a key function is given (if the key function is given, it is called once per item, and items themselves are never compared). `reverse: true` flips the comparison rather than reversing the finished list, so the stable algorithms (`mergesort`, `insertion_sort`) keep equal items in their original order in both directions. The builtin `sorted` is `mergesort`."
             ]
         },
         {
@@ -271,9 +205,7 @@
             "source": [
                 "## core:oop\n",
                 "\n",
-                "Classes. Importing gives `super`, `property`, `classmethod`,\n",
-                "`staticmethod`, `isinstance`, and `issubclass`; the `class` syntax\n",
-                "itself is grammar patches, so it needs `use`:"
+                "Classes. Importing gives `super`, `property`, `classmethod`, `staticmethod`, `isinstance`, and `issubclass`; the `class` syntax itself is grammar patches, so it needs `use`:"
             ]
         },
         {
@@ -297,11 +229,11 @@
                 "    let norm2 = fn() @x * @x + @y * @y\n",
                 "end\n",
                 "let Point3 = class(Point)\n",
-                "    let __init__ = fn(x, y, @z) super().__init__(x, y)\n",
-                "    let norm2 = fn() super().norm2() + @z * @z\n",
+                "    let __init__ = fn(x, y, @z) ^__init__(x, y)\n",
+                "    let norm2 = fn() ^norm2() + @z * @z\n",
                 "end\n",
                 "let p = Point3::(3, 4, 12)\n",
-                "[p.norm2(), isinstance(p, Point), issubclass(Point3, Point), Point.__doc__]"
+                "[p.norm2(), isinstance(p, Point), issubclass(Point3, Point), help(Point)]"
             ]
         },
         {
@@ -310,35 +242,13 @@
             "source": [
                 "This evaluates to `[169, true, true, \"A point.\"]`. The shape of it:\n",
                 "\n",
-                "- `class(Base1, Base2) ... end` is an expression; there is no name in\n",
-                "  the syntax, and assignment names the class. Bases may be Backolon\n",
-                "  classes or plain JavaScript classes. A leading string literal is the\n",
-                "  docstring.\n",
-                "- The body runs in its own scope; `let` bindings become class\n",
-                "  attributes. Methods are `let name = fn(...) ... end` using `@` for\n",
-                "  the receiver and `@member` for its members; an `@member` parameter\n",
-                "  assigns its argument, so `fn(@x, @y) end` is a whole constructor.\n",
-                "- Construct with `Name::(args)` -- plain JavaScript `new`, since a\n",
-                "  Backolon class is a real JavaScript constructor function -- which\n",
-                "  calls `__init__` if defined.\n",
-                "- Multiple inheritance searches depth-first, first parent first, with\n",
-                "  no memoization, so patching a parent class affects existing subclass\n",
-                "  instances. `super()` inside a method continues the search after the\n",
-                "  defining class (`^name` is shorthand for `super().name`); the\n",
-                "  explicit form is `super(cls, obj)`, which is what the imported\n",
-                "  `super` provides outside a class body.\n",
-                "- `property(fget, fset, fdel, doc)` is a descriptor stored as an\n",
-                "  ordinary class attribute: reading through an instance calls `fget`\n",
-                "  with the instance as `@`, writing delegates to `fset`, `del` to\n",
-                "  `fdel`. Access through the class does not unwrap, so\n",
-                "  `Foo.x = Foo.x.getter(f)` patches it live. Any object with\n",
-                "  `__get__`/`__set__` stored as an attribute behaves the same way.\n",
-                "- `classmethod(fn)` binds `@` to the class (the subclass, when\n",
-                "  accessed through one); `staticmethod(fn)` binds no receiver and\n",
-                "  shares one function object instead of a bound wrapper per instance.\n",
-                "- `isinstance(obj, cls)` and `issubclass(a, b)` accept a class or a\n",
-                "  list of classes, and work for JavaScript classes too. A class counts\n",
-                "  as a subclass of itself."
+                "- `class(Base1, Base2) ... end` is always an expression (as opposed to Python, where the name appears before the bases); assignment names the class. Bases may be Backolon classes or plain JavaScript classes. As with functions, a leading string literal is the docstring.\n",
+                "- The body runs in a new scope; `let` bindings become class attributes. Inside methods, `@` is the receiver/instance and `@member` is its members; a `@member` parameter assigns its argument, so `fn(@x, @y) end` is a whole constructor.\n",
+                "- Construct with `Name::(args)` -- plain JavaScript `new`, since a Backolon class is a real JavaScript constructor function -- which calls `__init__` if defined.\n",
+                "- Multiple inheritance searches depth-first, first parent first, with no memoization, so patching a parent class affects existing subclass instances. `super()` inside a method continues the search after the defining class (`^name` is shorthand for `super().name`); the explicit form is `super(cls, obj)`, which is what the imported `super` provides outside a class body.\n",
+                "- `property(fget, fset, fdel, doc)` is a descriptor stored as an ordinary class attribute: reading through an instance calls `fget` with the instance as `@`, writing delegates to `fset`, `del` to `fdel`. Access through the class does not unwrap, so `Foo.x = Foo.x.getter(f)` patches it live. Any object with `__get__`/`__set__` stored as an attribute behaves the same way.\n",
+                "- `classmethod(fn)` binds `@` to the class (the subclass, when accessed through one); `staticmethod(fn)` binds no receiver and shares one function object instead of a bound wrapper per instance.\n",
+                "- `isinstance(obj, cls)` and `issubclass(a, b)` accept a class or a list of classes, and work for JavaScript classes too. A class counts as a subclass of itself."
             ]
         },
         {
@@ -347,10 +257,7 @@
             "source": [
                 "## core:grammar\n",
                 "\n",
-                "Script-level grammar patching: `grammar()` rule handles,\n",
-                "`register_reader_macro`, the Nebula combinator factories, and the\n",
-                "`\\rule{...}` metagrammar that `use`ing the module installs. It has its\n",
-                "own guide: [Extending the grammar](/repl/?notebook=/docs/grammar-extension.json)."
+                "Script-level grammar patching: `grammar()` rule handles, `register_reader_macro`, the Nebula combinator factories, and the `\\rule{...}` metagrammar that `use`ing the module installs. It has its own guide: [Extending the grammar](/repl/?notebook=/docs/grammar-extension.json)."
             ]
         },
         {
@@ -359,26 +266,14 @@
             "source": [
                 "## core:sys\n",
                 "\n",
-                "Host and implementation information, plus the script side of audit\n",
-                "hooks:\n",
+                "Host and implementation information, plus the script side of audit hooks:\n",
                 "\n",
                 "- `modules`: the live registry of loaded modules, keyed by module URL.\n",
-                "- `implementation`: a frozen record with `name` (`\"backolon\"`) and\n",
-                "  `version`.\n",
-                "- `platform`: an object describing the host -- `host`, `runtime`,\n",
-                "  `version`, `os`, and `architecture` (for example `\"bun\"`, `\"jsc\"`, a\n",
-                "  version string, `\"linux\"`, `\"x86_64\"`; `\"unknown\"` for whatever\n",
-                "  the host does not report). It is the host's `vm.platform` object\n",
-                "  itself, so host patches to it are visible here.\n",
+                "- `implementation`: a frozen record with `name` (`\"backolon\"`) and `version`.\n",
+                "- `platform`: an object describing the host -- `host`, `runtime`, `version`, `os`, and `architecture` (for example `[host: \"bun\", runtime: \"jsc\", version: \"1.5.0\", os: \"macos\", architecture: \"arm64\"]`; any field may be `\"unknown\"` for whatever the host does not report). It is the host's `vm.platform` object itself, so host patches to it are visible here.\n",
                 "- `byteorder`: `\"little\"` or `\"big\"`.\n",
-                "- `features`: a set of trait names -- the implementation, host, runtime,\n",
-                "  operating system, and architecture, omitting whatever the\n",
-                "  host does not report, plus whatever traits the host adds. It is the\n",
-                "  host's `vm.features` set itself, live, so traits added after\n",
-                "  startup appear here. Test membership with `in`.\n",
-                "- `add_audit_hook(hook)` and `audit(event, payload)`: register a script\n",
-                "  audit hook, and raise an audit event. See\n",
-                "  [Embedding](/js/documents/embedding.html) for the event list."
+                "- `features`: a set of trait names -- the implementation, host, runtime, operating system, and architecture, omitting whatever the host does not report, plus whatever traits the host adds. It is the host's `vm.features` set itself, live, so traits added after startup appear here. Test membership with `in`.\n",
+                "- `add_audit_hook(hook)` and `audit(event, payload)`: register a script audit hook, and raise an audit event. See [Embedding](/js/documents/embedding.html) for the event list."
             ]
         },
         {
@@ -404,8 +299,7 @@
             "cell_type": "markdown",
             "metadata": {},
             "source": [
-                "On a little-endian host this evaluates to\n",
-                "`[\"backolon\", \"little\", true, true]`. Audit hooks from script code:\n",
+                "On a little-endian host this evaluates to `[\"backolon\", \"little\", true, true]`. Audit hooks from script code:\n",
                 "\n",
                 "Hooks fire on `loop_check` too, so a hook that records every event would append to `log` while `repr(log)` is still iterating it -- filter to the events you care about:\n"
             ]
@@ -437,8 +331,7 @@
             "cell_type": "markdown",
             "metadata": {},
             "source": [
-                "This evaluates to `[[\"my_event\", 123]]`. A hook that throws vetoes the\n",
-                "operation that raised the event -- here, `eval`:"
+                "This evaluates to `[[\"my_event\", 123]]`. A hook that throws vetoes the operation that raised the event -- here, `eval`:"
             ]
         },
         {

@@ -95,9 +95,7 @@
             "source": [
                 "## Where Backolon is Python-like\n",
                 "\n",
-                "- **Dunder protocols.** Behavior is duck-typed through `__call__`, `__new__`,\n",
-                "  `__getattribute__`, `__add__`, `__eq__`, `__iter__`/`__next__` and friends,\n",
-                "  and ordinary objects can grow them at runtime:"
+                "- **Dunder protocols.** Behavior is duck-typed through `__call__`, `__new__`, `__getattribute__`, `__add__`, `__eq__`, `__iter__`/`__next__` and friends, and ordinary objects can grow them at runtime:"
             ]
         },
         {
@@ -121,9 +119,7 @@
             "cell_type": "markdown",
             "metadata": {},
             "source": [
-                "- **`sorted` with `key` and `reverse`**, stable, returning a new list; the\n",
-                "  input is not changed. Keyword arguments generally use a colon where Python\n",
-                "  uses `=`:"
+                "- **`sorted` with `key` and `reverse`**, stable, returning a new list; the input is not changed. Keyword arguments generally use a colon where Python uses `=`:"
             ]
         },
         {
@@ -151,8 +147,7 @@
             "cell_type": "markdown",
             "metadata": {},
             "source": [
-                "- **Docstrings**: a lambda's or class body's first literal string is its\n",
-                "  `__doc__`, and `repr` produces a round-trippable representation:"
+                "- **Docstrings**: a lambda's or class body's first literal string is its `__doc__`, and `repr` produces a round-trippable representation:"
             ]
         },
         {
@@ -172,9 +167,7 @@
             "cell_type": "markdown",
             "metadata": {},
             "source": [
-                "- **Generators** with `yield`, `range`, `enumerate`, `zip`, `map`, `filter`,\n",
-                "  `sum`, `min`, `max` -- though `yield` is a builtin function you call, and a\n",
-                "  generator function is spelled `gen fn(...)`:"
+                "- **Generators** with `yield`, `range`, `enumerate`, `zip`, `map`, `filter`, `sum`, `min`, `max` -- though `yield` is a builtin function you call, and a generator function is spelled `gen fn(...)`:"
             ]
         },
         {
@@ -201,12 +194,8 @@
             "cell_type": "markdown",
             "metadata": {},
             "source": [
-                "- **`property`**, `classmethod`, `staticmethod`, `isinstance`, `issubclass`\n",
-                "  and `super()` -- but they live in `core:oop` and arrive with the `class`\n",
-                "  syntax when you `use` it, and a property is a duck-typed Ref\n",
-                "  (`__get__`/`__set__`/`__del__`) stored as an ordinary class attribute.\n",
-                "- **Standard library shape**: `core:math`, `core:random` (seedable) and\n",
-                "  `core:sort` mirror the Python modules of the same names:"
+                "- **`property`**, `classmethod`, `staticmethod`, `isinstance`, `issubclass` and `super()` -- but they live in `core:oop` and arrive with the `class` syntax when you `use` it, and a property is a duck-typed Ref (`__get__`/`__set__`/`__del__`) stored as an ordinary class attribute.\n",
+                "- **Standard library shape**: `core:math`, `core:random` (seedable) and `core:sort` mirror the Python modules of the same names:"
             ]
         },
         {
@@ -231,8 +220,7 @@
             "cell_type": "markdown",
             "metadata": {},
             "source": [
-                "- **Audit hooks** in the spirit of PEP 578: `core:sys` exposes\n",
-                "  `add_audit_hook`, called on property access, JS calls and loop iterations:"
+                "- **Audit hooks** in the spirit of PEP 578: `core:sys` exposes `add_audit_hook`, called on property access, JS calls and loop iterations:"
             ]
         },
         {
@@ -260,16 +248,9 @@
             "source": [
                 "## Where it is not Python\n",
                 "\n",
-                "- **No indentation blocks and no colons-for-blocks.** Bodies are expressions\n",
-                "  ended by `end`; `if c then a else b end` and the ternary `c ? a : b` are\n",
-                "  both expressions. There is no `elif` -- write `else if`.\n",
-                "- **`is` is not identity.** `x is pred` means `pred(x)`; identity-style\n",
-                "  checks are not spelled with a keyword. `==` is value equality, and the two\n",
-                "  absence values `()` (null) and `void` (undefined, from the JS host) are\n",
-                "  distinct, where Python has only `None`.\n",
-                "- **No bracket indexing and no `len()`.** `xs.0`, `xs.(key)` and `#xs`.\n",
-                "  Dicts split in two: `[k: v]` is a prototype-based object, `%[k: v]` is a\n",
-                "  real map, `%[1, 2]` a set, `[:]` the empty map:"
+                "- **No indentation blocks and no colons-for-blocks.** Bodies are expressions ended by `end`; `if c then a else b end` and the ternary `c ? a : b` are both expressions. There is no `elif` -- write `else if`.\n",
+                "- **`is` is not identity.** `x is pred` means `pred(x)`; identity-style checks are not spelled with a keyword. `==` is value equality, and the two absence values `()` (null) and `void` (undefined, from the JS host) are distinct, where Python has only `None`.\n",
+                "- **No bracket indexing and no `len()`.** `xs.0`, `xs.(key)` and `#xs`. Dicts split in two: `[k: v]` is a simple object, `%[k: v]` is a map, `%[1, 2]` a set, `[:]` the empty map:"
             ]
         },
         {
@@ -308,10 +289,7 @@
             "cell_type": "markdown",
             "metadata": {},
             "source": [
-                "- **Classes are expressions and JS-constructible.** `let Point = class(Base)\n",
-                "  ... end`, construct with `Point::(3, 4)` (plain JS `new`), `@x` for the\n",
-                "  receiver, `^name` for `super().name`, multiple inheritance searched\n",
-                "  depth-first with patchable parents:"
+                "- **Classes are expressions and JS-constructible.** `let Point = class(Base) ... end`, construct with `Point::(3, 4)` (plain JS `new`), `@x` for the receiver, `^name` for `super().name`, multiple inheritance searched depth-first with patchable parents:"
             ]
         },
         {
@@ -340,8 +318,7 @@
             "cell_type": "markdown",
             "metadata": {},
             "source": [
-                "- **Errors can resume** instead of only unwinding, and `throw` requires an\n",
-                "  error value:"
+                "- **Errors can resume** instead of only unwinding, and `throw` requires an error value:"
             ]
         },
         {
@@ -387,11 +364,7 @@
             "cell_type": "markdown",
             "metadata": {},
             "source": [
-                "- **Implicit calls and pipes** replace a lot of method-call and comprehension\n",
-                "  shapes: `print \"hi\"`, `xs |?> it % 2 == 0 |*> it * it`, folds with\n",
-                "  `|+>[seed]`. There are no comprehensions in the stock grammar -- but a\n",
-                "  library could add them, which is the deepest difference: **the grammar is\n",
-                "  extensible by programs**, via `core:grammar`, reader macros and `use`:"
+                "- **Implicit calls and pipes** replace a lot of method-call and comprehension shapes: `print \"hi\"`, `xs |?> it % 2 == 0 |*> it * it`, folds with `|+>[seed]`. There are no comprehensions in the stock grammar -- but a library could add them, which is the deepest difference: **the grammar is extensible by programs**, via `core:grammar`, reader macros and `use`:"
             ]
         },
         {
@@ -417,8 +390,7 @@
             "cell_type": "markdown",
             "metadata": {},
             "source": [
-                "- **Homoiconicity**: quote and quasiquote give you the AST as data; Python\n",
-                "  has `ast` as a library, not as syntax:"
+                "- **Homoiconicity**: quote and quasiquote give you the AST as data; Python has `ast` as a library, not as syntax:"
             ]
         },
         {
@@ -448,8 +420,7 @@
             "cell_type": "markdown",
             "metadata": {},
             "source": [
-                "- **Reference parameters** give a callee a pointer to an assignable location,\n",
-                "  something Python deliberately does not offer:"
+                "- **Reference parameters** give a callee a pointer to an assignable location, something Python deliberately does not offer:"
             ]
         },
         {
@@ -474,8 +445,7 @@
             "cell_type": "markdown",
             "metadata": {},
             "source": [
-                "- **Tail calls** are guaranteed not to grow the stack, where CPython raises\n",
-                "  `RecursionError`:"
+                "- **Tail calls** are guaranteed not to grow the stack, where CPython raises `RecursionError`:"
             ]
         },
         {
@@ -498,9 +468,7 @@
             "cell_type": "markdown",
             "metadata": {},
             "source": [
-                "- **Modules**: `import \"core:math\"` returns the module, `export let` marks an\n",
-                "  export, and `use` additionally applies the module's grammar patches to the\n",
-                "  importer. Destructuring covers both lists and objects:"
+                "- **Modules**: `import \"core:math\"` returns the module, `export let` marks an export, and `use` additionally applies the module's grammar patches to the importer. Destructuring covers both lists and objects:"
             ]
         },
         {

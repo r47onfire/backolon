@@ -220,7 +220,7 @@ export class Block extends NativelyCallable<typeof BLOCK_SIG, any> {
             if (newscope.size > 0) env = new Env([env], newscope);
         }
         let result: any = null;
-        const newEnv = ctx.setEnv(env);
+        const newEnv = ctx.setScope(env).setMode(null);
         for (const form of this.forms) {
             result = yield* ctx.task.eval(form, newEnv, []);
         }

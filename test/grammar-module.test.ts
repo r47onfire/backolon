@@ -312,3 +312,150 @@ testTest(
         expect(trailing.snippet?.carets).toBe("    ^^^");
     },
 );
+
+testTest(
+    test,
+    "isolated Grammar eval dispatches to run handlers with ctx",
+    async (vm) => {
+        const mod = await runMain(
+            vm,
+            "grammar-eval.bk",
+            [
+                'let g = use import "core:grammar"',
+                "let kg = g.Grammar::()",
+                "kg.rules.blank = \\rule{;/\\s*/}",
+                "kg.rules.expr = \\rule{blank (atom | call) blank}",
+                "kg.rules.atom = [def: \\rule{#atom=(/[a-z]+/)}, run: fn(node, ctx) ctx.env.(node.children.0.text) end]",
+                // handler is Backolon code (eval of a Backolon form works,
+                // despite the Knight rule also being named "call"); it jumps
+                // back into Knight mode with ctx.eval / ctx.tail_eval, and
+                // ctx carries the grammar and env it was dispatched with
+                'kg.rules.call = [def: \\rule{"+" expr expr}, run: fn(node, ctx)',
+                "    ctx.eval(node.children.1) + ctx.tail_eval(node.children.2) +",
+                "        eval(`(1 + 2)) + (ctx.grammar == kg ? 0 : 100) +",
+                "        (ctx.rules.call ? 0 : 100) +",
+                '        (repr(ctx) == "<context>" ? 0 : 100)',
+                "end]",
+                "let env = [x: 10, y: 32]",
+                'let answer = kg.eval(kg.parse("+ x y", "expr"), env)',
+            ].join("\n"),
+        );
+        expect(mod.get("answer")).toBe(45);
+    },
+);
+
+testTest(test, "ctx.tail_eval trampolines deep tail recursion", async (vm) => {
+    const mod = await runMain(
+        vm,
+        "grammar-tail.bk",
+        [
+            'let g = use import "core:grammar"',
+            "let kg = g.Grammar::()",
+            "kg.rules.blank = \\rule{;/\\s*/}",
+            "kg.rules.expr = \\rule{blank (num | down) blank}",
+            "kg.rules.num = [def: \\rule{/\\d+/}, run: fn(node, ctx) ctx.env.n end]",
+            'kg.rules.down = [def: \\rule{"D" expr}, run: fn(node, ctx)',
+            "    ctx.env.n -= 1",
+            "    ctx.env.n > 0 ? ctx.tail_eval(node) : 0",
+            "end]",
+            "let env = [n: 20000]",
+            'let answer = kg.eval(kg.parse("D 0", "expr"), env)',
+        ].join("\n"),
+    );
+    expect(mod.get("answer")).toBe(0);
+    expect(mod.get("env").n).toBe(0);
+});
+
+testTest(
+    test,
+    "grammar mode does not leak into handler defaults or macro expansion",
+    async (vm) => {
+        const mod = await runMain(
+            vm,
+            "grammar-boundary.bk",
+            [
+                'let g = use import "core:grammar"',
+                "let kg = g.Grammar::()",
+                "kg.rules.blank = \\rule{;/\\s*/}",
+                "kg.rules.expr = \\rule{blank (atom | add) blank}",
+                // a rule named like a Backolon form type: handler defaults
+                // and macro expansions are Backolon forms and must not
+                // dispatch through it
+                'kg.rules.add = [def: \\rule{"+" expr expr}, run: fn(node, ctx, x = 40 + 2) x end]',
+                "let y = 7",
+                "kg.rules.atom = [def: \\rule{/[a-z]+/}, run: fn(node, ctx)",
+                "    macro(`y)",
+                "end]",
+                'let a = kg.eval(kg.parse("+ q q", "expr"), [:])',
+                'let b = kg.eval(kg.parse("q", "expr"), [:])',
+            ].join("\n"),
+        );
+        expect(mod.get("a")).toBe(42);
+        expect(mod.get("b")).toBe(7);
+    },
+);
+
+testTest(
+    test,
+    "module grammar extension handlers receive ctx too",
+    async (vm) => {
+        const mod = await runMain(
+            vm,
+            "grammar-ctx.bk",
+            [
+                'let g = use import "core:grammar"',
+                "let x = 40",
+                // ctx.env is the lexical environment the form was
+                // evaluated in; ctx.eval evaluates a child there, and
+                // ctx.eval(child, env) threads a replacement env to
+                // the child's handler instead
+                'g.grammar().outer = [def: \\rule{%keyword="outer" blank expr}, run: fn(node, ctx)',
+                "    let kids = node.children |?> it.type != ()",
+                "    ctx.eval(kids.(#kids - 1)) + (ctx.env.x == 40 ? 1 : 100) +",
+                "        (ctx.scope == ctx.env ? 0 : 100) +",
+                "        (ctx.grammar == ctx.module ? 0 : 100) +",
+                "        (ctx.rules.outer ? 0 : 100)",
+                "end]",
+                'g.grammar().inner = [def: \\rule{%keyword="inner"}, run: fn(node, ctx) ctx.env.n end]',
+                'g.grammar().threaded = [def: \\rule{%keyword="threaded" blank inner}, run: fn(node, ctx)',
+                "    let kids = node.children |?> it.type != ()",
+                "    ctx.eval(kids.(#kids - 1), [n: 5])",
+                "end]",
+                'g.grammar().block_expr += g.before(g.rule_selector("strong_block"), g.rule("outer"))',
+                'g.grammar().block_expr += g.before(g.rule_selector("strong_block"), g.rule("threaded"))',
+                "let a = outer x",
+                "let b = threaded inner",
+            ].join("\n"),
+        );
+        expect(mod.get("a")).toBe(41);
+        expect(mod.get("b")).toBe(5);
+    },
+);
+
+testTest(
+    test,
+    "ctx.eval errors are caught by a try around the call; env () is kept",
+    async (vm) => {
+        const mod = await runMain(
+            vm,
+            "grammar-ctx-try.bk",
+            [
+                'let g = use import "core:grammar"',
+                "let kg = g.Grammar::()",
+                "kg.rules.blank = \\rule{;/\\s*/}",
+                "kg.rules.expr = \\rule{blank (atom | boom) blank}",
+                "kg.rules.atom = [def: \\rule{/[a-z]+/}, run: fn(node, ctx) ctx.env == () ? 7 : missing_name end]",
+                'kg.rules.boom = [def: \\rule{"!" expr}, run: fn(node, ctx)',
+                "    try ctx.eval(node.children.1) catch e = NameError do 42 end end",
+                "end]",
+                'let a = kg.eval(kg.parse("q", "expr"), ())',
+                'let b = kg.eval(kg.parse("! q", "expr"), [x: 1])',
+            ].join("\n"),
+        );
+        // atom with env () answers 7 (null is a real env, not an
+        // omitted one); boom's child raises NameError, caught by the
+        // try around ctx.eval in boom's handler
+        expect(mod.get("a")).toBe(7);
+        expect(mod.get("b")).toBe(42);
+    },
+);

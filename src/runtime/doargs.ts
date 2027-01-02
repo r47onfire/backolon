@@ -234,6 +234,10 @@ export function* doargs<P extends Signature>(
         param: SignatureParam,
         form: CSTNode<any>,
         inEnv: Env,
+        // a default form is the callee's own Backolon form, not a caller
+        // form: evaluate it in Backolon mode even when the call was made
+        // while evaluating a foreign grammar (a run handler's defaults)
+        ownForm = false,
     ): TaskGen<any> {
         if (param.kind === "macro") return form;
         // A parameter with enum options exposes them under OPTIONS_KEY
@@ -248,7 +252,9 @@ export function* doargs<P extends Signature>(
         if (param.kind === "block") return new Block([form], env);
         const value = yield* ctx.task.eval(
             form,
-            tbParam(name, form.span).setEnv(env),
+            tbParam(name, form.span)
+                .setScope(env)
+                .setMode(ownForm ? null : ctx.mode),
             param.wrappers ?? [],
         );
         return value instanceof Wrapper ? value.asReceived() : value;
@@ -262,7 +268,12 @@ export function* doargs<P extends Signature>(
                 kwRecord[g.name!] = computed
                     ? g.value
                     : kwRest !== undefined
-                      ? yield* supply(kwRest, byName[kwRest]!, g.form, ctx.env)
+                      ? yield* supply(
+                            kwRest,
+                            byName[kwRest]!,
+                            g.form,
+                            ctx.scope,
+                        )
                       : yield* ctx.task.eval(
                             g.form,
                             tbParam(g.name, g.form.span),
@@ -272,7 +283,7 @@ export function* doargs<P extends Signature>(
                 boundForms.set(g.dest!, g.form);
                 bound.set(
                     g.dest!,
-                    yield* supply(g.dest!, byName[g.dest!]!, g.form, ctx.env),
+                    yield* supply(g.dest!, byName[g.dest!]!, g.form, ctx.scope),
                 );
             }
         } else if (g.kind === "pos") {
@@ -287,7 +298,7 @@ export function* doargs<P extends Signature>(
                                   posRest,
                                   byName[posRest]!,
                                   g.form,
-                                  ctx.env,
+                                  ctx.scope,
                               )
                             : yield* ctx.task.eval(
                                   g.form,
@@ -306,7 +317,7 @@ export function* doargs<P extends Signature>(
                 boundForms.set(g.dest!, g.form);
                 bound.set(
                     g.dest,
-                    yield* supply(g.dest, byName[g.dest]!, g.form, ctx.env),
+                    yield* supply(g.dest, byName[g.dest]!, g.form, ctx.scope),
                 );
             }
         } else if (g.kind === "splat") {
@@ -445,7 +456,7 @@ export function* doargs<P extends Signature>(
     // way an argument would be, in a scope over the signature's closure
     // environment and the caller's.
     const defaultsEnv =
-        closureEnv !== undefined ? new Env([closureEnv, ctx.env]) : ctx.env;
+        closureEnv !== undefined ? new Env([closureEnv, ctx.scope]) : ctx.scope;
     function* fillDefault(name: Identifier): TaskGen<void> {
         const param = byName[name]!;
         if (!param.opt)
@@ -457,7 +468,13 @@ export function* doargs<P extends Signature>(
         bound.set(
             name,
             param.defaultForm
-                ? yield* supply(name, param, param.defaultForm, defaultsEnv)
+                ? yield* supply(
+                      name,
+                      param,
+                      param.defaultForm,
+                      defaultsEnv,
+                      true,
+                  )
                 : null,
         );
     }

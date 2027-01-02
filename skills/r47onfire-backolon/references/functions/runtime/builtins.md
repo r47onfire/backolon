@@ -117,11 +117,11 @@ Build a run handler from its implementation. The implementation receives the
 form as a CSTNode; the call machinery delivers arguments as unknown values,
 so the narrowing to a node happens here, once.
 ```ts
-makeFormFunc(impl: (ctx: Context, node: CSTNode<any>) => TaskGen<any>): Callable<Signature<["node"], Identifier, Identifier[], Identifier>, any> | undefined
+makeFormFunc(impl: (ctx: Context, node: CSTNode<any>) => TaskGen<any>): Callable<any, any> | undefined
 ```
 **Parameters:**
 - `impl: (ctx: Context, node: CSTNode<any>) => TaskGen<any>`
-**Returns:** `Callable<Signature<["node"], Identifier, Identifier[], Identifier>, any> | undefined`
+**Returns:** `Callable<any, any> | undefined`
 
 ### `leafText`
 The text a leaf form wraps: a name's identifier, a number's digits, a string
@@ -150,11 +150,11 @@ Run implementation for hex/bin literals. The cut after 0x/0b means a missing
 digit run error-recovers, so if such a child exist then just run it like
 usual (which throws the error).
 ```ts
-integerLiteral(base: number): Callable<Signature<["node"], Identifier, Identifier[], Identifier>, any> | undefined
+integerLiteral(base: number): Callable<any, any> | undefined
 ```
 **Parameters:**
 - `base: number`
-**Returns:** `Callable<Signature<["node"], Identifier, Identifier[], Identifier>, any> | undefined`
+**Returns:** `Callable<any, any> | undefined`
 
 ### `integerValue`
 The exact value of an integer literal's digits in the given base.
@@ -199,26 +199,26 @@ makeCaptureFunc(impl: CaptureImpl): Callable<Signature<["node"], never, [], neve
 ### `makeAugmentedAssignment`
 A ready run handler for an assignment operator node.
 ```ts
-makeAugmentedAssignment(op: string): Callable<Signature<["node"], Identifier, Identifier[], Identifier>, any> | undefined
+makeAugmentedAssignment(op: string): Callable<any, any> | undefined
 ```
 **Parameters:**
 - `op: string`
-**Returns:** `Callable<Signature<["node"], Identifier, Identifier[], Identifier>, any> | undefined`
+**Returns:** `Callable<any, any> | undefined`
 
 ### `makeBinaryMethod`
 A ready run handler for a binary operator node.
 ```ts
-makeBinaryMethod(op: string): Callable<Signature<["node"], Identifier, Identifier[], Identifier>, any> | undefined
+makeBinaryMethod(op: string): Callable<any, any> | undefined
 ```
 **Parameters:**
 - `op: string`
-**Returns:** `Callable<Signature<["node"], Identifier, Identifier[], Identifier>, any> | undefined`
+**Returns:** `Callable<any, any> | undefined`
 
 ### `makeLogicalMethod`
 A ready run handler for a logical operator node.
 ```ts
-makeLogicalMethod(isAnd: boolean): Callable<Signature<["node"], Identifier, Identifier[], Identifier>, any> | undefined
+makeLogicalMethod(isAnd: boolean): Callable<any, any> | undefined
 ```
 **Parameters:**
 - `isAnd: boolean`
-**Returns:** `Callable<Signature<["node"], Identifier, Identifier[], Identifier>, any> | undefined`
+**Returns:** `Callable<any, any> | undefined`

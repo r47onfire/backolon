@@ -272,7 +272,7 @@ export const exprsImpl = makeFormFunc(function* (ctx, node) {
     for (let i = 0; i + 1 < children.length; i++)
         yield* ctx.task.eval(children[i]!, ctx, []);
     return children.length > 0
-        ? new TailCall(last(children), ctx.env, ctx)
+        ? new TailCall(last(children), ctx.scope, ctx)
         : null;
 });
 
@@ -280,7 +280,7 @@ export const exprsImpl = makeFormFunc(function* (ctx, node) {
 export const nextExprImpl = makeFormFunc(function* (ctx, node) {
     const children = node.children!;
     return children.length > 0
-        ? new TailCall(last(children), ctx.env, ctx)
+        ? new TailCall(last(children), ctx.scope, ctx)
         : Ellipsis;
 });
 
@@ -358,7 +358,7 @@ export const regexValue: FormImpl = function* (ctx, node) {
 };
 
 export const nameValue: FormImpl = function* (ctx, node) {
-    return new RefWrapper(new NameRef(ctx.env, leafText(node)), ctx);
+    return new RefWrapper(new NameRef(ctx.scope, leafText(node)), ctx);
 };
 
 type CaptureImpl = (ctx: Context, node: CSTNode<any>) => TaskGen<any>;
@@ -389,9 +389,9 @@ export const nameDestructure: DestructureImpl = function* (
         // declare as null, then assign normally through a Ref, so a
         // declaration gets everything an assignment gets (__set_name__,
         // callable naming, watchers)
-        yield* ctx.env.addG(name, null, ctx);
+        yield* ctx.scope.addG(name, null, ctx);
     }
-    yield* new NameRef(ctx.env, name).set(ctx, value);
+    yield* new NameRef(ctx.scope, name).set(ctx, value);
 };
 
 /**
@@ -862,7 +862,7 @@ const logicalFactory = (isAnd: boolean): FormImpl =>
         const { 0: leftNode, 1: rightNode } = node.children!;
         const left = yield* ctx.task.eval(leftNode!, ctx, []);
         if ((yield* bool(ctx, left)) === isAnd)
-            return new TailCall(rightNode!, ctx.env, ctx);
+            return new TailCall(rightNode!, ctx.scope, ctx);
         return left;
     };
 
@@ -877,7 +877,7 @@ export const ternaryImpl: FormImpl = function* (ctx, node) {
     const cond = yield* ctx.task.eval(condNode!, ctx, []);
     return new TailCall(
         (yield* bool(ctx, cond)) ? thenNode! : elseNode!,
-        ctx.env,
+        ctx.scope,
         ctx,
     );
 };
@@ -917,7 +917,7 @@ export const quoteImpl: FormImpl = function* (ctx, node) {
     const form = node.children![0]!;
     if (form.type === "name") return leafText(form);
     if (isLiteralForm(ctx, form)) return yield* ctx.task.eval(form, ctx, []);
-    return new Block([form], ctx.env);
+    return new Block([form], ctx.scope);
 };
 
 /**
@@ -981,7 +981,7 @@ export const optionImpl: FormImpl = function* (ctx, node) {
         member.type === "name"
             ? leafText(member)
             : yield* ctx.task.eval(member, ctx, []);
-    const { 0: options } = ctx.env.getC(OPTIONS_KEY);
+    const { 0: options } = ctx.scope.getC(OPTIONS_KEY);
     if (options === undefined || !Reflect.has(options, name))
         return yield* handleError(
             ctx,
@@ -1043,7 +1043,7 @@ function* memberRefOf(
  * all of them are the no_this error.
  */
 export const thisImpl: FormImpl = function* (ctx, node) {
-    const { 0: thisValue, 1: found } = ctx.env.getC(THIS_KEY);
+    const { 0: thisValue, 1: found } = ctx.scope.getC(THIS_KEY);
     if (!found || thisValue === undefined || thisValue === null)
         return yield* handleError(
             ctx,
@@ -1066,7 +1066,7 @@ export const thisImpl: FormImpl = function* (ctx, node) {
  * marker.)
  */
 export const superOrBlockImpl: FormImpl = function* (ctx, node) {
-    const { 0: superFn, 1: found } = ctx.env.getC("super");
+    const { 0: superFn, 1: found } = ctx.scope.getC("super");
     if (!found)
         return yield* handleError(
             ctx,
@@ -1189,7 +1189,7 @@ export const quasiquoteImpl: FormImpl = function* (ctx, node) {
             path.skip();
         }
     });
-    return new Block([...processed.children], ctx.env);
+    return new Block([...processed.children], ctx.scope);
 };
 
 /** `!x`: the boolean negation of the operand's truthiness. */
@@ -1289,13 +1289,13 @@ export const invertedPredicateImpl: FormImpl = function* (ctx, node) {
  */
 export const bodyExprsImpl: FormImpl = function* (ctx, node) {
     return node.children!.length > 0
-        ? new TailCall(node.children![0]!, ctx.env, ctx)
+        ? new TailCall(node.children![0]!, ctx.scope, ctx)
         : null;
 };
 
 /** `do ... end` / `begin ... end`: a block; its body's value is its own. */
 export const doImpl: FormImpl = function* (ctx, node) {
-    return new TailCall(node.children![0]!, ctx.env, ctx);
+    return new TailCall(node.children![0]!, ctx.scope, ctx);
 };
 
 /**
@@ -1306,9 +1306,9 @@ export const ifImpl: FormImpl = function* (ctx, node) {
     const { 0: condNode, 1: branch } = node.children!;
     const cond = yield* ctx.task.eval(condNode!, ctx, []);
     if (yield* bool(ctx, cond))
-        return new TailCall(branch!.children![0]!, ctx.env, ctx);
+        return new TailCall(branch!.children![0]!, ctx.scope, ctx);
     if (branch!.type === "if_else")
-        return new TailCall(branch!.children![1]!, ctx.env, ctx);
+        return new TailCall(branch!.children![1]!, ctx.scope, ctx);
     return null;
 };
 
@@ -1341,7 +1341,7 @@ const loopEnv = (
     continueTag: ControlToken,
 ): Env =>
     new Env(
-        [ctx.env],
+        [ctx.scope],
         new Map<Identifier, any>([
             [
                 "break",
@@ -1390,7 +1390,7 @@ const loopTags = () => {
 export const whileImpl: FormImpl = function* (ctx, node) {
     const { 0: condNode, 1: body } = node.children!;
     const { extent, breakTag, continueTag } = loopTags();
-    const bodyCtx = ctx.setEnv(loopEnv(ctx, breakTag, continueTag));
+    const bodyCtx = ctx.setScope(loopEnv(ctx, breakTag, continueTag));
     let result: any = null;
     let iterations = 0;
     try {
@@ -1438,7 +1438,7 @@ export const forImpl: FormImpl = function* (ctx, node) {
     const iterable = yield* ctx.task.eval(iterableNode!, ctx, []);
     const iterator = yield* getIterator(ctx, iterable);
     const { extent, breakTag, continueTag } = loopTags();
-    const bodyCtx = ctx.setEnv(loopEnv(ctx, breakTag, continueTag));
+    const bodyCtx = ctx.setScope(loopEnv(ctx, breakTag, continueTag));
     let result: any = null;
     let iterations = 0;
     try {
@@ -1469,8 +1469,8 @@ const evalWithIt = function* (
     form: CSTNode<any>,
     value: any,
 ): TaskGen<any> {
-    const env = new Env([ctx.env], new Map<Identifier, any>([["it", value]]));
-    return yield* ctx.task.eval(form, ctx.setEnv(env), []);
+    const env = new Env([ctx.scope], new Map<Identifier, any>([["it", value]]));
+    return yield* ctx.task.eval(form, ctx.setScope(env), []);
 };
 
 /**
@@ -1485,7 +1485,7 @@ export const normalPipeImpl: FormImpl = function* (ctx, node) {
     // using evalWithIt.
     return new TailCall(
         form!,
-        new Env([ctx.env], new Map<Identifier, any>([["it", value]])),
+        new Env([ctx.scope], new Map<Identifier, any>([["it", value]])),
         ctx,
     );
 };
@@ -1548,9 +1548,9 @@ export const reducePipeImpl: FormImpl = function* (ctx, node) {
         if (item === Ellipsis) break;
         acc = yield* ctx.task.eval(
             form!,
-            ctx.setEnv(
+            ctx.setScope(
                 new Env(
-                    [ctx.env],
+                    [ctx.scope],
                     new Map<Identifier, any>([
                         ["it", item],
                         ["_", acc],
@@ -1717,10 +1717,10 @@ export const alwaysImpl: FormImpl = function* (ctx, node) {
     }
     const result = yield* ctx.task.eval(body!, ctx, []);
     const watcher = new Builtin(function* (ctx2) {
-        yield* ctx2.task.eval(body!, ctx2.setEnv(ctx.env), []);
+        yield* ctx2.task.eval(body!, ctx2.setScope(ctx.scope), []);
     }, NO_ARGS_SIG);
     // TODO: should return the cancel handle?
-    for (const name of names) ctx.env.watch(name, watcher);
+    for (const name of names) ctx.scope.watch(name, watcher);
     return result;
 };
 
@@ -2007,11 +2007,11 @@ export function* lambdaDocstring(
  */
 export const fnImpl: FormImpl = function* (ctx, node) {
     const { 0: argsNode, 1: body } = node.children!;
-    const signature = yield* signatureFromParams(ctx, argsNode!, ctx.env);
+    const signature = yield* signatureFromParams(ctx, argsNode!, ctx.scope);
     const doc = yield* lambdaDocstring(ctx, body!);
     return new Lambda(
         body!,
-        ctx.env,
+        ctx.scope,
         ctx.task.vm,
         signature,
         doc,
@@ -2076,7 +2076,7 @@ export const trycatchImpl: FormImpl = function* (ctx, node) {
             }
             handlers.push({
                 cls,
-                handler: new Block([last(parts)], ctx.env),
+                handler: new Block([last(parts)], ctx.scope),
                 tag,
                 name,
             });
@@ -2161,8 +2161,8 @@ function* declareBindings(
         if (binding.type === "BAD") yield* ctx.task.eval(binding, ctx, []);
         if (binding.type === "name") {
             const name = leafText(binding);
-            yield* ctx.env.addG(name, null, ctx);
-            refs.push(new NameRef(ctx.env, name));
+            yield* ctx.scope.addG(name, null, ctx);
+            refs.push(new NameRef(ctx.scope, name));
             result = null;
         } else {
             const { 0: pattern, 1: valueNode } = binding.children!;
@@ -2204,9 +2204,9 @@ export const simpleLetImpl: FormImpl = function* (ctx, node) {
  */
 export const letBlockImpl: FormImpl = function* (ctx, node) {
     const { 0: bindings, 1: body } = node.children!;
-    const newCtx = ctx.setEnv(new Env([ctx.env]));
+    const newCtx = ctx.setScope(new Env([ctx.scope]));
     yield* declareBindings(newCtx, bindings!);
-    return new TailCall(body!, newCtx.env, newCtx);
+    return new TailCall(body!, newCtx.scope, newCtx);
 };
 
 /**
@@ -2261,7 +2261,7 @@ export const letLoopImpl: FormImpl = function* (ctx, node) {
         }
     }
     const loopName = leafText(nameNode!);
-    const loopEnv = new Env([ctx.env]);
+    const loopEnv = new Env([ctx.scope]);
     const bodyForm =
         prelude.length === 0
             ? body!
@@ -2322,5 +2322,5 @@ export const readerMacroImpl: FormImpl = function* (ctx, node) {
             ctx,
             new BTypeError("backolon.eval.cst_type_not_runnable", [node]),
         );
-    return new TailCall(child, ctx.env, ctx);
+    return new TailCall(child, ctx.scope, ctx);
 };

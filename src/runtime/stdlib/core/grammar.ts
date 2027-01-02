@@ -55,12 +55,14 @@ import {
 import { StackEntryKind } from "../../../errors/compress";
 import {
     Builtin,
+    CST_ENV_SIG,
     NO_ARGS_SIG,
     ONE_ARG_SIG,
     ONE_NODE_SIG,
     Signature,
 } from "../../../obj/builtin_function";
 import { Ref } from "../../../obj/ref";
+import { TailCall } from "../../../obj/wrapper";
 import { objectEntries, prototypeDefaults } from "../../../utils";
 import { stringValue } from "../../builtins/grammar_handlers";
 import type { BackolonGrammarHooks } from "../../builtins/hooks";
@@ -412,13 +414,18 @@ function* recordMany(
     return null;
 }
 
-/** Default run for an entry with none: value of the last named child. */
+/**
+ * Default run for an entry with none: value of the last named child, forwarded
+ * as a tail call so a chain of forwarding forms trampolines in Task.eval
+ * instead of nesting. The context carries the grammar mode, so the child
+ * dispatches through the same grammar.
+ */
 const defaultRun = new Builtin(function* (
     ctx: Context,
     node: any,
 ): TaskGen<any> {
     const c = (node.children ?? []).filter((c: any) => c.type !== null);
-    return c.length ? yield* ctx.task.eval(last(c), ctx, []) : null;
+    return c.length ? new TailCall(last(c), ctx.scope, ctx) : null;
 }, ONE_NODE_SIG);
 const withDefaultRun = (entry: Entry): Entry =>
     entry.run ? entry : { ...entry, run: defaultRun };
@@ -512,6 +519,9 @@ export class GrammarHandle extends Ref {
     declare __getattr__: Builtin<any, any>;
     declare __setattr__: Builtin<any, any>;
     declare __delattr__: Builtin<any, any>;
+    declare __getitem__: Builtin<any, any>;
+    declare __setitem__: Builtin<any, any>;
+    declare __delitem__: Builtin<any, any>;
     static {
         prototypeDefaults(this, {
             hasThis: true,
@@ -557,6 +567,13 @@ export class GrammarHandle extends Ref {
             ): TaskGen<any> {
                 return yield* new RuleHandle(this.target, name).del(ctx);
             }, ONE_ARG_SIG),
+        });
+        // computed access by name, for attaching handlers in a loop:
+        // rules.(name).override(...)
+        prototypeDefaults(this, {
+            __getitem__: this.prototype.__getattr__,
+            __setitem__: this.prototype.__setattr__,
+            __delitem__: this.prototype.__delattr__,
         });
     }
 }
@@ -903,7 +920,7 @@ export class IsolatedGrammar implements GrammarTarget {
             const entry = toEntry(value);
             if (!entry)
                 throw new BTypeError("backolon.grammar.not_an_entry", [value]);
-            this.grammar[name] = entry;
+            this.grammar[name] = withDefaultRun(entry);
         }
     }
     applyPatches(ops: PatchOp[]): void {
@@ -913,6 +930,8 @@ export class IsolatedGrammar implements GrammarTarget {
         >;
     }
     declare parse: Builtin<any, any>;
+    declare eval: Builtin<any, any>;
+    declare tail_eval: Builtin<any, any>;
     declare __repr__: Builtin<any, any>;
     static {
         prototypeDefaults(this, {
@@ -943,6 +962,67 @@ export class IsolatedGrammar implements GrammarTarget {
     ..param {string} source - the text to parse
     ..param {string} rule - the rule to start at
     ..returns {CSTNode} the condensed parse tree`,
+            ),
+            eval: new Builtin(
+                function* (
+                    this: IsolatedGrammar,
+                    ctx: Context,
+                    cst: any,
+                    env: any,
+                ): TaskGen<any> {
+                    if (!(cst instanceof CSTNode))
+                        return yield* handleError(
+                            ctx,
+                            new BTypeError("backolon.eval.not_a_cst_node", [
+                                cst,
+                            ]),
+                        );
+                    // enter this grammar's mode: forms dispatch through
+                    // its rules, handlers see env as ctx.env; a handler
+                    // is Backolon code and jumps back in with
+                    // ctx.eval/ctx.tail_eval
+                    return yield* ctx.task.eval(
+                        cst,
+                        ctx.setMode({
+                            owner: this,
+                            env: env === undefined ? {} : env,
+                        }),
+                        [],
+                    );
+                },
+                CST_ENV_SIG,
+                `Evaluate a CST (from [[parse]]) with this grammar: each node's type dispatches to that rule's run handler, ''run: fn(node, ctx) ... end'', through the ordinary evaluation machinery (tracebacks point into the parsed text, yield and audit hooks work). The handler's ctx carries this grammar and the env value (''ctx.env'', ''ctx.grammar'', ''ctx.rules''); a handler is Backolon code, and it evaluates a child node by jumping back in with ''ctx.eval(child)'', or forwards it in tail position with ''ctx.tail_eval(child)'' so tail recursion trampolines. One-argument handlers ''fn(node)'' work as before, and a rule with no run handler evaluates to its last named child. The same ctx shape is handed to a module grammar extension's run handlers, with ctx.env the lexical environment the form was evaluated in.
+    .func eval(cst, env)
+    ..param {CSTNode} cst - the tree to evaluate
+    ..param {any} [env] - the environment value handlers see as ctx.env; a fresh empty record if omitted, so pass one to keep state (variables) across evaluations
+    ..returns {any} the value the handlers produce`,
+            ),
+            tail_eval: new Builtin(
+                function (
+                    this: IsolatedGrammar,
+                    ctx: Context,
+                    cst: any,
+                    env: any,
+                ) {
+                    // a forwarding value for Task.eval's trampoline: only
+                    // meaningful returned from a run handler (or a function
+                    // it tail-calls), where it evaluates cst in this
+                    // grammar without nesting an eval per link
+                    return new TailCall(
+                        cst,
+                        ctx.scope,
+                        ctx.setMode({
+                            owner: this,
+                            env: env === undefined ? {} : env,
+                        }),
+                    );
+                },
+                CST_ENV_SIG,
+                `Forward a CST for evaluation in this grammar, in tail position, entering it from ordinary Backolon code: return it from a function and the evaluation trampolines instead of nesting. Inside a run handler, prefer ''ctx.tail_eval(child)'', which keeps the current environment; this form starts from the given env, as in [[eval]].
+    .func tail_eval(cst, env)
+    ..param {CSTNode} cst - the tree to evaluate
+    ..param {any} [env] - the environment value handlers see as ctx.env; a fresh empty record if omitted
+    ..returns {any} a forwarding value; return it, do not inspect it`,
             ),
             __repr__: new Builtin(function* (this: IsolatedGrammar) {
                 const names = keys(this.grammar);
@@ -1121,7 +1201,7 @@ export const createGrammarModule = (vm: BackolonVM) => {
         {
             Grammar: `An explicitly constructed grammar, isolated from every module's grammar, for embedding a sub-language whose syntax must not leak into the host program.
 ''Grammar::()'' starts empty; ''Grammar::([name: entry, ...])'' starts with those rules (combinators or entry records). It does not start from Backolon's grammar: rules it references must be defined in it.
-Patch it through ''.rules'', with the same operations as [[grammar]] (''kg.rules.k_expr = \\\\rule{...}'', ''+='', ''del'', ...); nothing is recorded and no module is affected. ''kg.parse(source, rule)'' parses with it alone and returns the condensed CST.
+Patch it through ''.rules'', with the same operations as [[grammar]] (''kg.rules.k_expr = \\\\rule{...}'', ''+='', ''del'', ...); nothing is recorded and no module is affected. ''kg.parse(source, rule)'' parses with it alone and returns the condensed CST. ''kg.eval(cst, env)'' evaluates a tree with it: a rule entry ''[def: ..., run: fn(node, ctx) ... end]'' handles its node type, with env as ''ctx.env''; a handler evaluates children by jumping back in with ''ctx.eval(child)'' (or ''ctx.tail_eval'' in tail position), and a rule with no handler evaluates to its last named child.
 Note ''\\\\rule{...}'' juxtaposition inserts ''blank'' rule references between items, so a grammar whose rules are written that way defines its own ''blank'' rule (its whitespace/comments); parenthesized sequences are exact and insert nothing.
 .class
 ..param {record} [entries] - initial rules, name to combinator or entry`,

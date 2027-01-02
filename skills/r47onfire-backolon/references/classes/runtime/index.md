@@ -9,12 +9,12 @@ one's value. |
 accumulated so far, and the error handlers in force.
 
 A context is immutable -- it is frozen on creation, and the operations that
-conceptually extend it (Context.setEnv, Context.addTraceback,
-Context.addHandler) return a new context and leave the original alone.
-A context is therefore only ever extended at the points where its contents
-actually change -- a new environment, a new stack entry, a new handler -- and
-a context captured at one point of the evaluation describes that point
-forever. |
+conceptually extend it (Context.setScope,
+Context.addTraceback, Context.addHandler) return a new context
+and leave the original alone. A context is therefore only ever extended at
+the points where its contents actually change -- a new environment, a new
+stack entry, a new handler -- and a context captured at one point of the
+evaluation describes that point forever. |
 | [Env](env.md) | Key-value store for managing an environment, with inheritance from parent
 environments. |
 | [Yielded](yielded.md) | A value a script `yield` hands to its consumer, JS-yielded up the

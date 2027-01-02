@@ -14,7 +14,7 @@ import type { PatchOp } from "./patch";
 
 /** The module the calling code lexically belongs to, if any. */
 export const currentModule = (ctx: Context): Module | undefined =>
-    ctx.env.get("__module__") as Module | undefined;
+    ctx.scope.get("__module__") as Module | undefined;
 
 /**
  * A Backolon module: one loaded (or still loading) source file, with its own
@@ -222,7 +222,7 @@ export class LazyBuiltinModule extends Module {
             ]);
         this.#state = LazyLoadState.loading;
         try {
-            yield* ctx.task.eval(this.#loadBody!(), ctx.setEnv(this), []);
+            yield* ctx.task.eval(this.#loadBody!(), ctx.setScope(this), []);
         } catch (e) {
             this.#state = LazyLoadState.unloaded;
             throw e;

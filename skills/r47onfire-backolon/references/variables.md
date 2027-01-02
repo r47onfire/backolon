@@ -97,6 +97,16 @@ to undefined.
 const ONE_ARG_OPT_SIG: Signature<["arg"], never, [], never>
 ```
 
+### `CST_ENV_SIG`
+The signature of a CST evaluation entry point (Grammar.eval, ctx.eval, and
+their tail forms): a tree and an optional environment value. The env default
+is a synthetic value form, which evaluates to undefined, because an optional
+parameter otherwise defaults to null -- and null is a real environment a
+caller may pass (''()''), distinct from omitting it (or passing ''void'').
+```ts
+const CST_ENV_SIG: Signature<["cst", "env"], never, [], never>
+```
+
 ### `ARGUMENTS_SIG`
 The signature of a raw function, called through its `__call__`: every
 argument is collected into the `arguments` positional rest parameter.
@@ -213,12 +223,12 @@ const all_tags: Set<string>
 
 ### `hexEscape`
 ```ts
-const hexEscape: Callable<Signature<["node"], Identifier, Identifier[], Identifier>, any> | undefined
+const hexEscape: Callable<any, any> | undefined
 ```
 
 ### `knownEscape`
 ```ts
-const knownEscape: Callable<Signature<["node"], Identifier, Identifier[], Identifier>, any> | undefined
+const knownEscape: Callable<any, any> | undefined
 ```
 
 ### `exprsImpl`
@@ -227,13 +237,13 @@ and the last is forwarded, so the sequence's value is its last statement's.
 Shared by `exprs` (a whole sequence) and `next_expr` (zero or one
 statements), which differ only in how much they parse.
 ```ts
-const exprsImpl: Callable<Signature<["node"], Identifier, Identifier[], Identifier>, any> | undefined
+const exprsImpl: Callable<any, any> | undefined
 ```
 
 ### `nextExprImpl`
 One loader round: an empty statement is Ellipsis, which the loader ignores.
 ```ts
-const nextExprImpl: Callable<Signature<["node"], Identifier, Identifier[], Identifier>, any> | undefined
+const nextExprImpl: Callable<any, any> | undefined
 ```
 
 ### `regexValue`
@@ -549,11 +559,5 @@ const reducePipeImpl: FormImpl
 ```
 
 ### `mapPipeImpl`
-`values |*&gt; form`: replace each item with the form's value, evaluated with
-`it` bound to the item. A Map keeps its keys and maps its entries' values; a
-string maps to a list of the results, since they need not be characters.
-```ts
-const mapPipeImpl: FormImpl
-```
 
 <!-- truncated -->

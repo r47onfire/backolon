@@ -10,10 +10,16 @@ export interface BackolonGrammarHooks {
      */
     doc?: string;
     /**
-     * Handler to handle when this grammar node is evaluated. The single
-     * argument is the node being evaluated.
+     * Handler to handle when this grammar node is evaluated, called as
+     * `run(node, ctx)` when its signature accepts two arguments, or the node
+     * only when the signature only accepts one argument. The context is the
+     * evaluation Context itself: ctx.env is the evaluation's environment (the
+     * lexical environment for a module grammar, the Grammar.eval env for an
+     * isolated one), ctx.grammar/ctx.rules the dispatching grammar, and
+     * ctx.eval/ctx.tail_eval evaluate child nodes in the same grammar and
+     * environment.
      */
-    run?: Callable<Signature<["node"]>, any>;
+    run?: Callable<any, any>;
     /**
      * Flag to note to a parent node that the result of evaluating this node is
      * safe to cache.
