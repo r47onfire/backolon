@@ -1,5 +1,4 @@
 import { CSTNode, Span } from "@r47onfire/nebula";
-import { last } from "lib0/array";
 import { id } from "lib0/function";
 import { BTypeError } from "../errors/classes";
 import { StackEntryKind } from "../errors/compress";
@@ -65,8 +64,10 @@ export function* doargs<P extends Signature>(
         form: CSTNode<any>;
         /** The already-computed value; unused when not computed */
         value?: any;
-        /** The keyword name, for kind "kw" */
+        /** The keyword name, for kind "kw" with a static key */
         name?: Identifier;
+        /** The key form to evaluate, for kind "kw" with a computed key */
+        keyForm?: CSTNode<any>;
         /**
          * True for an empty argument (a hole between commas): claims a slot,
          * but forces the default
@@ -83,13 +84,15 @@ export function* doargs<P extends Signature>(
     } else {
         for (let i = 0; i < args.length; i++) {
             const a = args[i] as CSTNode<any>;
-            if (a.type === "kw")
+            if (a.type === "kw") {
+                const name = staticKeyOf(a.children[0]!);
                 given.push({
                     kind: "kw",
                     form: a.children[1]!,
-                    name: keyOf(a.children[0]!),
+                    name,
+                    keyForm: name === undefined ? a.children[0]! : undefined,
                 });
-            else if (a.type === "splat" || a.type === "splat_kw") {
+            } else if (a.type === "splat" || a.type === "splat_kw") {
                 if (firstSplat < 0) firstSplat = i;
                 lastSplat = i;
                 given.push({
@@ -122,7 +125,7 @@ export function* doargs<P extends Signature>(
     // a positional argument never takes a parameter a keyword claimed.
     for (let i = 0; i < given.length; i++) {
         const g = given[i]!;
-        if (g.kind !== "kw") continue;
+        if (g.kind !== "kw" || g.keyForm !== undefined) continue;
         const name = g.name!;
         if (isParam(name)) {
             if (claimed.has(name))
@@ -263,7 +266,46 @@ export function* doargs<P extends Signature>(
     for (let i = 0; i < given.length; i++) {
         const g = given[i]!;
         if (g.kind === "kw") {
-            if (g.dest === REST) {
+            if (g.keyForm !== undefined) {
+                // A computed keyword claims its parameter dynamically, like
+                // a kw-splat entry: the key is only known once evaluated.
+                const key = yield* ctx.task.eval(g.keyForm, ctx, []);
+                if (
+                    (typeof key === "string" || typeof key === "symbol") &&
+                    isParam(key)
+                ) {
+                    if (claimed.has(key))
+                        return yield* handleError(
+                            tbParam(key, g.form.span),
+                            new BTypeError("backolon.call.duplicate_argument", [
+                                key,
+                            ]),
+                        );
+                    claimed.add(key);
+                    boundForms.set(key, g.form);
+                    bound.set(
+                        key,
+                        yield* supply(key, byName[key]!, g.form, ctx.scope),
+                    );
+                } else if (kwRest !== undefined) {
+                    kwRestForms.push(g.form);
+                    kwRecord[key] = yield* supply(
+                        kwRest,
+                        byName[kwRest]!,
+                        g.form,
+                        ctx.scope,
+                    );
+                } else
+                    return yield* handleError(
+                        tbParam(
+                            typeof key === "string" || typeof key === "symbol"
+                                ? key
+                                : undefined,
+                            g.form.span,
+                        ),
+                        new BTypeError("backolon.call.unknown_keyword", [key]),
+                    );
+            } else if (g.dest === REST) {
                 kwRestForms.push(computed ? undefined : g.form);
                 kwRecord[g.name!] = computed
                     ? g.value
@@ -492,12 +534,42 @@ export function* doargs<P extends Signature>(
 }
 
 /**
- * The keyword name carried by a `kw` argument's left-hand side: the text of its
- * innermost trailing leaf (a name, a symbol, or a member's name).
+ * The key a `kw` left-hand side denotes without evaluating anything, or
+ * undefined when the key is computed (a parenthesized expression, a symbol or
+ * option of one, ...) and must be evaluated to be known. A bare name or integer
+ * is its own text; `:name`/`::name` are the interned/unique symbol of that
+ * description; a quoted or option name (`` `name ``, `.name`) is the name as a
+ * string.
  */
-const keyOf = (form: CSTNode<any>): Identifier => {
+export const staticKeyOf = (form: CSTNode<any>): Identifier | undefined => {
+    const memberText = (node: CSTNode<any> | undefined) =>
+        node !== undefined && (node.type === "name" || node.type === "int")
+            ? leafTextOf(node)
+            : undefined;
+    switch (form.type) {
+        case "name":
+        case "int":
+            return leafTextOf(form);
+        case "sym": {
+            const text = memberText(form.children?.[0]);
+            return text === undefined ? undefined : Symbol.for(text);
+        }
+        case "unique_sym": {
+            const text = memberText(form.children?.[0]);
+            return text === undefined ? undefined : Symbol(text);
+        }
+        case "quote":
+        case "option":
+            return memberText(form.children?.[0]);
+        default:
+            return undefined;
+    }
+};
+
+/** The text of a leaf form's innermost first child chain. */
+const leafTextOf = (form: CSTNode<any>): string => {
     let node = form;
     while (node.text === null && node.children.length > 0)
-        node = last(node.children);
-    return node.text as Identifier;
+        node = node.children[0]!;
+    return node.text as string;
 };

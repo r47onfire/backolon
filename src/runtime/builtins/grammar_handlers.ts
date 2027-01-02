@@ -39,7 +39,7 @@ import {
 import { Block, BLOCK_SIG, formValue, makeValueForm } from "../block";
 import { callValue, constructValue } from "../call";
 import type { Context } from "../context";
-import { OPTIONS_KEY } from "../doargs";
+import { OPTIONS_KEY, staticKeyOf } from "../doargs";
 import { Env, gensym } from "../env";
 import { getIterator, iterateAll, lazyIterate, nextItem } from "../iterate";
 import { Lambda, THIS_KEY } from "../lambda";
@@ -124,16 +124,35 @@ const memberNameOf = (node: CSTNode<any>): string | undefined => {
 };
 
 /**
+ * The key a `kw` item's left-hand side denotes: its static key when it has one
+ * (a bare name is the string of itself, `:name` the interned symbol), otherwise
+ * the value the form evaluates to, so `[(:foo): 1]` and `[(k): 1]` key by the
+ * symbol `k` holds.
+ */
+function* collectionKey(ctx: Context, keyNode: CSTNode<any>): TaskGen<any> {
+    const key = staticKeyOf(keyNode);
+    return key !== undefined ? key : yield* ctx.task.eval(keyNode, ctx, []);
+}
+
+/**
  * The key a collection shorthand item stands for: the last member name of its
  * target, so `` [`foo.bar:] `` keys by `bar` and `` [`@x:] `` by `x`, exactly
- * as `` [`name:] `` keys by `name`.
+ * as `` [`name:] `` keys by `name`. A computed member keys by its value (``
+ * [`foo.(k):] ``), and a parenthesized target by its own value (`` [`(:foo):]
+ * `` keys by the symbol).
  */
-const shorthandKey = (node: CSTNode<any>): string => {
+function* shorthandKey(ctx: Context, node: CSTNode<any>): TaskGen<any> {
     if (node.type === "this" || node.type === "super_or_block")
         return memberNameOf(node) ?? leafText(node);
-    if (node.type === "indexing") return leafText(last(node.children!));
+    if (node.type === "indexing") {
+        const member = last(node.children!);
+        return member.type === "name" || member.type === "int"
+            ? leafText(member)
+            : yield* ctx.task.eval(member, ctx, []);
+    }
+    if (node.type === "par_exp") return yield* ctx.task.eval(node, ctx, []);
     return leafText(node);
-};
+}
 
 const pureValueCache = new WeakMap<CSTNode<any>, any>();
 
@@ -590,18 +609,19 @@ export const collectionValue: FormImpl = function* (ctx, node) {
             const item = children[i]!;
             if (item.type === "kw") {
                 const { 0: keyNode, 1: valueNode } = item.children!;
-                obj[leafText(keyNode!)] = yield* ctx.task.eval(
-                    valueNode!,
-                    ctx,
-                    [],
-                );
+                const key = yield* collectionKey(ctx, keyNode!);
+                obj[key] = yield* ctx.task.eval(valueNode!, ctx, []);
             } else if (item.type === "collection_shorthand") {
                 const keyNode = item.children![0]!;
-                obj[shorthandKey(keyNode)] = yield* ctx.task.eval(
-                    keyNode,
-                    ctx,
-                    [],
-                );
+                if (keyNode.type === "par_exp") {
+                    // The target's value is both key and value; evaluate
+                    // it once.
+                    const value = yield* ctx.task.eval(keyNode, ctx, []);
+                    obj[value] = value;
+                } else {
+                    const key = yield* shorthandKey(ctx, keyNode);
+                    obj[key] = yield* ctx.task.eval(keyNode, ctx, []);
+                }
             } else {
                 const value = yield* ctx.task.eval(item.children![0]!, ctx, []);
                 if (value instanceof Map)
@@ -686,8 +706,8 @@ export const collectionDestructure: DestructureImpl = function* (
             const ref = new AttrRef(
                 value,
                 item.type === "kw"
-                    ? leafText(keyNode!)
-                    : shorthandKey(keyNode!),
+                    ? yield* collectionKey(ctx, keyNode!)
+                    : yield* shorthandKey(ctx, keyNode!),
             );
             yield* destructure(
                 ctx,
@@ -717,7 +737,7 @@ export const collectionCapture: CaptureImpl = function* (ctx, node) {
                 item.type === "kw" || item.type === "collection_shorthand",
         )
     ) {
-        const obj: Record<string, CapturedTarget> = {};
+        const obj: Record<Identifier, CapturedTarget> = {};
         for (let i = 0; i < children.length; i++) {
             const item = children[i]!;
             if (item.type !== "kw" && item.type !== "collection_shorthand")
@@ -726,9 +746,11 @@ export const collectionCapture: CaptureImpl = function* (ctx, node) {
                 item.type === "kw"
                     ? item.children!
                     : [item.children![0]!, item.children![0]!];
-            obj[
-                item.type === "kw" ? leafText(keyNode!) : shorthandKey(keyNode!)
-            ] = yield* captureTarget(ctx, subpattern!);
+            const key =
+                item.type === "kw"
+                    ? yield* collectionKey(ctx, keyNode!)
+                    : yield* shorthandKey(ctx, keyNode!);
+            obj[key] = yield* captureTarget(ctx, subpattern!);
         }
         return obj;
     }
@@ -1948,7 +1970,8 @@ function* signatureFromParams(
                                 [item],
                             ),
                         );
-                    options[leafText(item.children![0]!)] = item.children![1]!;
+                    options[yield* collectionKey(ctx, item.children![0]!)] =
+                        item.children![1]!;
                 }
                 positional(name, {
                     kind,

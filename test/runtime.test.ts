@@ -856,6 +856,43 @@ describe("collections", () => {
         expectEval(vm, "[1: 2]", { "1": 2 }, []);
         expectEval(vm, "[1: 2, 3: 4]", { "1": 2, "3": 4 }, []);
     });
+    testTest(test, "symbol keys in map literals", (vm) => {
+        expectEval(vm, "dir [foo: 1]", ["foo"], []);
+        expectEval(vm, "dir [:foo: 1]", [Symbol.for("foo")], []);
+        expectEval(vm, "dir [(:foo): 1]", [Symbol.for("foo")], []);
+        expectEval(vm, "[:foo: 1].(:foo)", 1, []);
+        expectEval(vm, "repr [:foo: 1]", "[:foo: 1]", []);
+        expectEval(vm, "repr [::foo: 1]", "[::foo: 1]", []);
+        // Each ::foo is a fresh symbol, unlike the interned :foo.
+        expectEval(
+            vm,
+            "let a = [::foo: 1]; let b = [::foo: 1]; (dir a).0 == (dir b).0",
+            false,
+            [],
+        );
+        expectEval(vm, "repr (%[:foo: 1])", "%[:foo: 1]", []);
+    });
+    testTest(test, "computed keys in map literals", (vm) => {
+        expectEval(vm, "dir [(1 + 1): 2]", ["2"], []);
+        expectEval(vm, 'repr [("a" + "b"): 2]', "[ab: 2]", []);
+        expectEval(vm, "let k = :foo; dir [(k): 2]", [Symbol.for("foo")], []);
+        expectEval(vm, 'let k = "bar"; repr [(k): 2]', "[bar: 2]", []);
+        expectEval(vm, "let foo = 5; repr [`foo:]", "[foo: 5]", []);
+        expectEval(vm, "repr [`(:foo):]", "[:foo: :foo]", []);
+    });
+    testTest(test, "symbol and computed keys destructure", (vm) => {
+        expectEval(vm, "let [:foo: x] = [:foo: 7]; x", 7, []);
+        expectEval(vm, "let k = :foo; let [(k): x] = [:foo: 7]; x", 7, []);
+    });
+    testTest(test, "symbol and computed keyword arguments", (vm) => {
+        expectEval(
+            vm,
+            "let f = fn(...:kw) kw end; repr (f(:foo: 1))",
+            "[:foo: 1]",
+            [],
+        );
+        expectEval(vm, "let f = fn(foo) foo end; f((`foo): 4)", 4, []);
+    });
     testTest(test, "collections with dynamic values", (vm) => {
         expectEval(vm, "let x = 4; [x, x + 1, x + 2]", [4, 5, 6], []);
     });
