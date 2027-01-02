@@ -49,7 +49,7 @@ kr.random = kk "RANDOM"
 kr.unary = \rule{
     | >id
     | >not
-    | >to_int
+    | >neg
     | >nested
     | >head
     | >tail
@@ -63,7 +63,7 @@ kr.unary = \rule{
 }
 kr.id = kk ":"
 kr.not = kk "!"
-kr.to_int = kk "~"
+kr.neg = kk "~"
 kr.nested = kk ","
 kr.head = kk "["
 kr.tail = kk "]"
