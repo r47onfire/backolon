@@ -6,8 +6,8 @@
       "name": "@r47onfire/backolon",
       "dependencies": {
         "@r47onfire/game-math": "github:r47onfire/game-math",
-        "@r47onfire/lyra": "file:lyra",
-        "@r47onfire/nebula": "file:nebula",
+        "@r47onfire/lyra": "github:r47onfire/lyra",
+        "@r47onfire/nebula": "github:r47onfire/nebula",
         "argparse": "^3.0.5",
         "lib0": "^0.2.121",
         "sloink": "github:dragoncoder047/sloink",
@@ -44,6 +44,10 @@
     "@r47onfire/lyra",
     "sloink",
   ],
+  "overrides": {
+    "@r47onfire/lyra": "file:lyra",
+    "@r47onfire/nebula": "file:nebula",
+  },
   "packages": {
     "@ast-grep/napi": ["@ast-grep/napi@0.45.3", "", { "optionalDependencies": { "@ast-grep/napi-darwin-arm64": "0.45.3", "@ast-grep/napi-darwin-x64": "0.45.3", "@ast-grep/napi-linux-arm64-gnu": "0.45.3", "@ast-grep/napi-linux-arm64-musl": "0.45.3", "@ast-grep/napi-linux-x64-gnu": "0.45.3", "@ast-grep/napi-linux-x64-musl": "0.45.3", "@ast-grep/napi-win32-arm64-msvc": "0.45.3", "@ast-grep/napi-win32-ia32-msvc": "0.45.3", "@ast-grep/napi-win32-x64-msvc": "0.45.3" } }, "sha512-bjJsUt0g3UCwbn9bjv7MnoR15rszSm79yPCXn4DWWK0NuYUUqBU/srtNMR4WnpfR7TnfBRdYFoqSNx0pGCNWJg=="],
 

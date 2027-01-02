@@ -71,8 +71,8 @@
     "type": "module",
     "dependencies": {
         "@r47onfire/game-math": "github:r47onfire/game-math",
-        "@r47onfire/lyra": "file:lyra",
-        "@r47onfire/nebula": "file:nebula",
+        "@r47onfire/lyra": "github:r47onfire/lyra",
+        "@r47onfire/nebula": "github:r47onfire/nebula",
         "argparse": "^3.0.5",
         "lib0": "^0.2.121",
         "sloink": "github:dragoncoder047/sloink"
@@ -85,5 +85,9 @@
     ],
     "peerDependencies": {
         "fflate": "^0.8.4"
+    },
+    "overrides": {
+        "@r47onfire/lyra": "file:lyra",
+        "@r47onfire/nebula": "file:nebula"
     }
 }
