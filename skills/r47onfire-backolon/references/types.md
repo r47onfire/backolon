@@ -161,6 +161,8 @@ programs can add their own keys by declaration merging.
 - `backolon.class.no_setter: []`
 - `backolon.class.no_deleter: []`
 - `backolon.vars.no_vars: [obj: any]`
+- `backolon.types.cannot_convert: [obj: any, target: string]`
+- `backolon.types.bad_number: [text: string]`
 - `backolon.eval.bad_source: [source: any]`
 
 ### `BackolonErrorMessageKey`
@@ -369,6 +371,5 @@ A value whose items can be read and written with `x.(key)` access.
 - `__boring__: boolean | Callable<Signature<[], never, [], never>, boolean>` — True if the object is "boring" and should not be tracked for datum labels
 by `repr()`. Either a plain boolean, or a zero-argument method returning
 one, for types where boringness depends on the instance (interned symbols
-are boring, uninterned ones are not). The default on Object.prototype is
 
 <!-- truncated -->

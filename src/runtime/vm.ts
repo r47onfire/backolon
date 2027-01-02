@@ -41,6 +41,7 @@ import { createOopModule } from "./stdlib/core/oop";
 import { createRandomModule } from "./stdlib/core/random";
 import { createSortModule } from "./stdlib/core/sort";
 import { createSysModule } from "./stdlib/core/sys";
+import { createTypesModule } from "./stdlib/core/types";
 import { TaskEvents } from "./taskEvents";
 import { handleError, upgradeError } from "./trycatch";
 
@@ -134,6 +135,7 @@ export abstract class BackolonVM extends EventDispatcher<
         createRandomModule(this);
         createSortModule(this);
         createOopModule(this);
+        createTypesModule(this);
         // Force the builtins module to be loaded.
         const task = this.createTask("__builtins__", 0);
         task.gen = this.builtins.ensureLoaded(

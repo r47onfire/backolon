@@ -6,7 +6,7 @@
             "source": [
                 "# Standard library tour\n",
                 "\n",
-                "The standard library is seven `core:` modules. `core:builtins` is always in scope; the rest load with `import`, for example `let math = import \"core:math\"`. Modules are cached, so importing twice returns the same module object and its body runs once. This tour covers what is where; the [language reference](/docs) documents every member, and `help(module)` lists a module's members with their docstrings from inside a program.\n",
+                "The standard library is eight `core:` modules. `core:builtins` is always in scope; the rest load with `import`, for example `let math = import \"core:math\"`. Modules are cached, so importing twice returns the same module object and its body runs once. This tour covers what is where; the [language reference](/docs) documents every member, and `help(module)` lists a module's members with their docstrings from inside a program.\n",
                 "\n",
                 "Two of the modules also carry grammar patches, applied with `use` rather than `import`: `core:oop` (the `class` syntax) and `core:grammar` (the `\\rule{...}` metagrammar). See [Extending the grammar](/repl/?notebook=/docs/grammar-extension.json)."
             ]
@@ -197,6 +197,35 @@
             "metadata": {},
             "source": [
                 "This evaluates to `[[1, 2, 3], [3, 2, 1], [\"a\", \"bb\"], [1, 2, 3]]`."
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
+                "## core:types\n",
+                "\n",
+                "Naming, testing, and converting types. `typeof(obj)` returns an interned symbol -- `:null`, `:undefined`, `:bool`, `:number`, `:bigint`, `:string`, `:symbol`, `:list`, `:map`, `:set`, `:bytes`, `:function`, `:class`, `:module`, or `:object` for everything else -- and the `is_` predicates (`is_number`, `is_string`, `is_list`, `is_class`, and so on, plus `is_integer` and `is_iterable`) each test for one kind. The names partition the values: a bigint is not a number, a list is not an object, and a class is not a function. This is what a foreign-language evaluator needs to tell its values apart, since there is no `typeof` in the language itself and `core:oop`'s `isinstance` only accepts classes.\n",
+                "\n",
+                "The `to_` conversions (`to_bool`, `to_string`, `to_number`, `to_int`, `to_bigint`, `to_list`, `to_map`, `to_set`, `to_symbol`) are strict where JavaScript's are not: a string converts to a number only if the whole string is one, in the language's number-literal syntax, and a list does not convert to a number at all. `to_int` truncates towards zero and keeps big integers exact; `to_list` and `to_set` materialize any iterable; `to_map` takes a record or an iterable of `[key, value]` pairs."
+            ]
+        },
+        {
+            "cell_type": "code",
+            "execution_count": null,
+            "metadata": {},
+            "outputs": [],
+            "source": [
+                "let types = import \"core:types\"\n",
+                "[types.typeof(0), types.typeof(\"x\"), types.is_integer(2.5),\n",
+                " types.to_int(\"42\"), types.to_list(\"ab\"), types.to_map([[\"a\", 1]])]"
+            ]
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
+                "This evaluates to `[:number, :string, false, 42, [\"a\", \"b\"], %[\"a\": 1]]`."
             ]
         },
         {

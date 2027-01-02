@@ -105,6 +105,8 @@ export interface BackolonErrorArgs {
     "backolon.class.no_setter": [];
     "backolon.class.no_deleter": [];
     "backolon.vars.no_vars": [obj: any];
+    "backolon.types.cannot_convert": [obj: any, target: string];
+    "backolon.types.bad_number": [text: string];
     "backolon.eval.bad_source": [source: any];
 }
 
@@ -281,6 +283,10 @@ export const english: NestedCatalog<BackolonKey> = {
         },
         vars: {
             no_vars: "{0|type} has no vars",
+        },
+        types: {
+            cannot_convert: "cannot convert {0|type} to {1}",
+            bad_number: 'cannot parse "{0}" as a number',
         },
     },
 };

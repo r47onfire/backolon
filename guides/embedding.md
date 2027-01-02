@@ -14,9 +14,9 @@ on.
 hooks -- `printhook` for the `print` builtin and `inputhook` for `input` -- and
 passes an {@link backolon!Importer | Importer} (below) to the constructor. The
 constructor registers the `core:` modules (`core:builtins`, `core:sys`,
-`core:grammar`, `core:math`, `core:random`, `core:sort`, `core:oop`) in the
-module cache and runs the builtins module body, so a fresh VM is ready to
-evaluate code.
+`core:grammar`, `core:math`, `core:random`, `core:sort`, `core:oop`,
+`core:types`) in the module cache and runs the builtins module body, so a fresh
+VM is ready to evaluate code.
 
 ### Async handling
 
