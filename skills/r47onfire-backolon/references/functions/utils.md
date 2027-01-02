@@ -74,6 +74,15 @@ symbolRepr(sym: symbol): string
 - `sym: symbol`
 **Returns:** `string`
 
+### `unboundMethod`
+The function a bound-method wrapper wraps, or the value itself.
+```ts
+unboundMethod(value: any): any
+```
+**Parameters:**
+- `value: any`
+**Returns:** `any`
+
 ### `identifierRepr`
 An identifier as written: a name as-is, a symbol in symbol syntax.
 ```ts

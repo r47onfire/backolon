@@ -3,15 +3,15 @@ import { BTypeError, ValueError } from "../../../errors/classes";
 import { Builtin, ONE_ARG_SIG } from "../../../obj/builtin_function";
 import { Bytes } from "../../../obj/bytes";
 import { bool, str } from "../../../obj/protocol";
-import type { Context } from "../../context";
+import { objectEntries } from "../../../utils";
 import { decimalValue, integerValue } from "../../builtins/grammar_handlers";
-import { isClassValue } from "../../class";
-import { iterateAll } from "../../iterate";
+import { classOf, isClassValue } from "../../class";
+import type { Context } from "../../context";
+import { isIterableValue, iterateAll } from "../../iterate";
 import { Module } from "../../modules/module";
 import { handleError } from "../../trycatch";
 import type { BackolonVM } from "../../vm";
 import { moduleHelper } from "../moduleHelper";
-import { objectEntries } from "../../../utils";
 
 /**
  * The `core:types` module: naming a value's type, testing for a type, and
@@ -32,11 +32,14 @@ import { objectEntries } from "../../../utils";
  * The conversions are strict where Javascript's are not: a string converts to a
  * number only if the whole string is a number, and a list does not convert to a
  * number at all. A failed conversion is a resumable error, as with the other
- * builtins: resuming it supplies the conversion's result.
+ * builtins: resuming it supplies the conversion's result -- except the
+ * collection conversions, whose not-iterable error resumes with a replacement
+ * iterable or iterator (see getIterator), so resuming `to_list(0)` with `[1,
+ * 2]` gives `[1, 2]`.
  */
 
 /** The type name of a value, as `typeof` reports it. */
-export const typeNameOf = (value: any): string => {
+const typeNameOf = (value: any): string => {
     if (value === null) return "null";
     if (value === undefined) return "undefined";
     switch (typeof value) {
@@ -59,17 +62,6 @@ export const typeNameOf = (value: any): string => {
     if (isClassValue(value)) return "class";
     if (typeof value === "function") return "function";
     return "object";
-};
-
-/** Whether a value can be iterated: a host iterable, or its own `__iter__`. */
-const isIterable = (value: any): boolean => {
-    if (value === null || value === undefined) return false;
-    const boxed = Object(value);
-    return (
-        typeof boxed[Symbol.iterator] === "function" ||
-        (typeof boxed.__iter__ === "function" &&
-            boxed.__iter__ !== (Object.prototype as any).__iter__)
-    );
 };
 
 const predicate = (
@@ -116,7 +108,10 @@ const parseNumberString = (text: string): number | bigint | undefined => {
     if (/^0[xX][0-9a-fA-F]+$/.test(body))
         value = integerValue(body.slice(2), 16);
     else if (/^0[bB][01]+$/.test(body)) value = integerValue(body.slice(2), 2);
-    else if (/^(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(body))
+    else if (
+        /^(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(body) &&
+        !/^0\d/.test(body)
+    )
         value = decimalValue(body);
     else return undefined;
     return sign === -1 ? -value : value;
@@ -162,7 +157,7 @@ const members: Record<string, Builtin<any, any>> = {
         (_ctx: Context, value: any) => Symbol.for(typeNameOf(value)),
         ONE_ARG_SIG,
         `The type of a value, as an interned symbol: '':null'', '':undefined'', '':bool'', '':number'', '':bigint'', '':string'', '':symbol'', '':list'', '':map'', '':set'', '':bytes'', '':function'', '':class'', '':module'', or '':object'' for everything else (a plain record, a class instance, a host object).
-A bigint is not a number here, and a list is not an object. A class is '':class'', not '':function''; a duck-typed callable object is '':object'' ([[callable#core:types.callable]] is the can-be-called test).
+A bigint is not a number here, and a list is not an object. A class is '':class'', not '':function''; a duck-typed callable object is '':object'' ([[callable#core:builtins.callable]] is the can-be-called test).
 .func typeof(obj)
 ..param {any} obj - the value whose type to name
 ..returns {symbol} the type name`,
@@ -219,7 +214,7 @@ A bigint is not a number here, and a list is not an object. A class is '':class'
     ),
     is_iterable: predicate(
         "is_iterable",
-        isIterable,
+        isIterableValue,
         "An iterable value: a list, string, map, set, bytes, generator, or a value with its own ''__iter__''. The test [[to_list]] and [[to_set]] apply.",
     ),
     to_bool: conversion(
@@ -312,20 +307,19 @@ A bigint is not a number here, and a list is not an object. A class is '':class'
             if (
                 value !== null &&
                 typeof value === "object" &&
-                !isArray(value) &&
-                !(value instanceof Set) &&
-                !(value instanceof Bytes) &&
-                !(value instanceof Module) &&
-                !isIterable(value)
+                !isIterableValue(value) &&
+                (classOf(value) !== undefined ||
+                    Reflect.getPrototypeOf(value) === Object.prototype ||
+                    Reflect.getPrototypeOf(value) === null)
             )
                 return new Map(objectEntries(value));
-            if (typeof value === "string" || !isIterable(value))
+            if (typeof value === "string" || !isIterableValue(value))
                 return yield* cannotConvert(ctx, value, "a map");
             const map = new Map();
             for (const pair of yield* iterateAll(ctx, value)) {
                 const items = isArray(pair)
                     ? pair
-                    : isIterable(pair)
+                    : isIterableValue(pair)
                       ? yield* iterateAll(ctx, pair)
                       : undefined;
                 if (items === undefined || items.length !== 2)

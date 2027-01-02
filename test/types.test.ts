@@ -189,6 +189,44 @@ describe("core:types", () => {
             ).toThrow();
     });
 
+    test("is_iterable is accurate for class instances", async () => {
+        const vm = makeVMWithBuiltins();
+        // No per-class __iter__: an instance inherits Object.prototype's
+        // default, bound on access. That default only adapts host
+        // iterables, so a plain instance is not iterable.
+        expect(
+            await evalOop(
+                vm,
+                `let t = import "core:types"
+                 let P = class
+                     let __init__ = fn(@x) end
+                 end
+                 let Q = class
+                     let __iter__ = fn() [1, 2].__iter__() end
+                 end
+                 [t.is_iterable(P::(1)), t.is_iterable(Q::()),
+                  t.to_list(Q::()), t.to_map(P::(3))]`,
+            ),
+        ).toEqual([false, true, [1, 2], new Map([["x", 3]])]);
+    });
+
+    test("resuming a not-iterable error supplies a replacement", () => {
+        const vm = makeVMWithBuiltins();
+        // A list, a string, an iterator, and sorted's input all resume
+        // with an iterable; none of these may hang.
+        expect(
+            evalIn(
+                vm,
+                `let t = import "core:types"
+                 [try t.to_list(0) catch e = TypeError do resume([1, 2]) end end,
+                  try t.to_set(0) catch e = TypeError do resume([1, 2, 2]) end end,
+                  try sorted(0) catch e = TypeError do resume([2, 1]) end end,
+                  try t.to_list(0) catch e = TypeError do resume("ab") end end,
+                  try t.to_list(0) catch e = TypeError do resume([3].__iter__()) end end]`,
+            ),
+        ).toEqual([[1, 2], new Set([1, 2]), [1, 2], ["a", "b"], [3]]);
+    });
+
     test("members are exported and documented", () => {
         const vm = makeVMWithBuiltins();
         const t = types(vm);

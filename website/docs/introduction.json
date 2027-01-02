@@ -434,7 +434,7 @@
             "source": [
                 "## Modules: import, use, export\n",
                 "\n",
-                "`import \"some URL\"` loads a module and returns it as a value; its exported members are accessed like object fields, and destructuring can pull members straight into scope. Built-in modules live under `core:` names (`core:math`, `core:random`, `core:sort`, `core:sys`, and the two syntax modules below).\n",
+                "`import \"some URL\"` loads a module and returns it as a value; its exported members are accessed like object fields, and destructuring can pull members straight into scope. Built-in modules live under `core:` names (`core:math`, `core:random`, `core:sort`, `core:sys`, `core:types`, and the two syntax modules below).\n",
                 "\n",
                 "`use` is `import` plus one extra step: it applies the module's grammar patches to your module, which is how a library can give you new syntax. Plain `import` never changes how your code parses.\n",
                 "\n",

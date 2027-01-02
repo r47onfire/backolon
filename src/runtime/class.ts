@@ -15,6 +15,7 @@ import { BoundRef, Ref } from "../obj/ref";
 import { defaultNamedRepr, delegateToRepr } from "../obj/repr";
 import { RefWrapper } from "../obj/wrapper";
 import {
+    BOUND_METHOD,
     identifierRepr,
     instanceofBypassingSymbolHasInstance,
     isIdentifier,
@@ -111,8 +112,6 @@ interface ClassMeta {
 const metaByClass = new WeakMap<object, ClassMeta>();
 const metaByProto = new WeakMap<object, ClassMeta>();
 
-/** Marks a bound-method wrapper. */
-const BOUND = Symbol("core:oop.boundMethod");
 
 const metaOf = (cls: any): ClassMeta | undefined =>
     cls !== null && (typeof cls === "object" || typeof cls === "function")
@@ -133,7 +132,7 @@ export const isClassValue = (value: any): boolean => {
     if (
         typeof value !== "function" ||
         value instanceof NativelyCallable ||
-        value[BOUND]
+        value[BOUND_METHOD]
     )
         return false;
     const proto = value.prototype;
@@ -331,7 +330,7 @@ export const invokeSync = (
 ): any => {
     if (fn instanceof Lambda)
         return fn.vm.call(fn, thisArg, args, fn.closureEnv);
-    if (typeof fn === "function" && (isPlainJSFunction(fn) || fn[BOUND]))
+    if (typeof fn === "function" && (isPlainJSFunction(fn) || fn[BOUND_METHOD]))
         return Reflect.apply(fn, thisArg, args);
     const call = fn?.__call__;
     const vm = invoke?.vm ?? (call instanceof Lambda ? call.vm : undefined);
@@ -370,7 +369,7 @@ export const bindFunction = (
     if (typeof fn !== "function") return fn;
     if (
         isBackolonClass(fn) ||
-        fn[BOUND] ||
+        fn[BOUND_METHOD] ||
         /^class[\s{]/.test(Function.prototype.toString.call(fn))
     )
         return fn;
@@ -407,7 +406,7 @@ export const bindFunction = (
           );
     call.name = fn.name;
     Object.defineProperties(wrapper, {
-        [BOUND]: { value: true },
+        [BOUND_METHOD]: { value: fn },
         __call__: { value: call, writable: true, configurable: true },
         __new__: {
             value: new Builtin(function* (ctx: Context) {

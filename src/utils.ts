@@ -77,6 +77,22 @@ export const symbolRepr = (sym: symbol) => {
     }`;
 };
 
+/**
+ * Marks a bound-method wrapper (see bindFunction in runtime/class.ts); the
+ * value is the function it wraps. Instance access binds every method it hands
+ * out, Object.prototype's defaults included, so an identity check against a
+ * default must unwrap first or it never matches.
+ */
+export const BOUND_METHOD = "__bound__";
+
+/** The function a bound-method wrapper wraps, or the value itself. */
+export const unboundMethod = (value: any): any =>
+    value !== null &&
+    (typeof value === "object" || typeof value === "function") &&
+    value[BOUND_METHOD]
+        ? unboundMethod(value[BOUND_METHOD])
+        : value;
+
 /** An identifier as written: a name as-is, a symbol in symbol syntax. */
 export const identifierRepr = (x: Identifier): string =>
     typeof x === "string" ? x : symbolRepr(x);

@@ -5,9 +5,44 @@ import { callValue } from "./call";
 import type { Context } from "./context";
 import { BackolonGenerator, Yielded } from "./generator";
 import { handleError } from "./trycatch";
+import { unboundMethod } from "../utils";
 import type { TaskGen } from "./vm";
 
-/** Get an iterator for a value, or raise the not-iterable error. */
+/**
+ * Whether a value can be iterated: a host iterable, or an `__iter__` of its
+ * own. Every value inherits Object.prototype's default `__iter__`, which only
+ * adapts host iterables and raises not-iterable for the rest, so the default
+ * does not count -- and instance access binds it, so the identity check unwraps
+ * the bound wrapper first.
+ */
+export const isIterableValue = (value: any): boolean => {
+    if (value === null || value === undefined) return false;
+    const boxed = Object(value);
+    return (
+        typeof boxed[Symbol.iterator] === "function" ||
+        (typeof boxed.__iter__ === "function" &&
+            unboundMethod(boxed.__iter__) !==
+                (Object.prototype as any).__iter__)
+    );
+};
+
+/** Whether a value can serve as an iterator: it has a callable `__next__`. */
+const hasNext = (value: any): boolean =>
+    value !== null &&
+    value !== undefined &&
+    (typeof value.__next__ === "function" ||
+        (value.__next__ !== null &&
+            typeof value.__next__ === "object" &&
+            "__call__" in value.__next__));
+
+/**
+ * Get an iterator for a value, or raise the not-iterable error. Resuming that
+ * error supplies a replacement: an iterator, or any iterable, which is then
+ * iterated in the original's place -- so resuming a failed `to_list(0)` with
+ * `[1, 2]` gives `[1, 2]`. An `__iter__` that returns an iterable instead of an
+ * iterator is treated the same way, rather than handing the caller a value with
+ * no `__next__` to call.
+ */
 export function* getIterator(ctx: Context, value: any): TaskGen<any> {
     for (;;) {
         if (
@@ -22,13 +57,19 @@ export function* getIterator(ctx: Context, value: any): TaskGen<any> {
                 [],
                 true,
             );
-            if (iterator !== NotImplemented && iterator !== undefined)
-                return iterator;
+            if (iterator !== NotImplemented && iterator !== undefined) {
+                if (hasNext(iterator)) return iterator;
+                if (iterator !== value && isIterableValue(iterator)) {
+                    value = iterator;
+                    continue;
+                }
+            }
         }
         value = yield* handleError(
             ctx,
             new BTypeError("backolon.eval.not_iterable", [value]),
         );
+        if (hasNext(value)) return value;
     }
 }
 
@@ -38,6 +79,11 @@ export function* nextItem(
     iterator: any,
     send?: any,
 ): TaskGen<any> {
+    if (!hasNext(iterator))
+        return yield* handleError(
+            ctx,
+            new BTypeError("backolon.eval.not_iterable", [iterator]),
+        );
     return yield* callValue(
         ctx,
         iterator.__next__,

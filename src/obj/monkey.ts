@@ -14,10 +14,10 @@ import { callValue } from "../runtime/call";
 import type { Context } from "../runtime/context";
 import { handleError } from "../runtime/trycatch";
 import {
-    Identifier,
     isSymbolBoring,
     prototypeDefaults,
     symbolRepr,
+    unboundMethod
 } from "../utils";
 import {
     ARGUMENTS_SIG,
@@ -805,7 +805,7 @@ const deriveCompare = function* (
         const method = self[dunder];
         if (
             method === undefined ||
-            method === (Object.prototype as any)[dunder]
+            unboundMethod(method) === (Object.prototype as any)[dunder]
         ) {
             continue;
         }

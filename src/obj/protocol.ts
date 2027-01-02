@@ -3,7 +3,7 @@ import { BTypeError } from "../errors/classes";
 import type { Context, TaskGen } from "../runtime";
 import { callValue } from "../runtime/call";
 import { handleError } from "../runtime/trycatch";
-import { prototypeDefaults, type Identifier } from "../utils";
+import { prototypeDefaults, unboundMethod, type Identifier } from "../utils";
 import {
     Builtin,
     NativelyCallable,
@@ -274,7 +274,7 @@ const hasOrderingMethod = (obj: any): boolean =>
     orderingMethodNames.some(
         (name, _, __, dunder = `__${name}__`) =>
             obj[dunder] !== undefined &&
-            obj[dunder] !== (Object.prototype as any)[dunder],
+            unboundMethod(obj[dunder]) !== (Object.prototype as any)[dunder],
     );
 
 const safePrototypeOf = (value: any): object | null =>
